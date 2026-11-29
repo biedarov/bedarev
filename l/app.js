@@ -199,7 +199,7 @@ function setGirl(on){
 function homePlan(lang){
   const P = gPlanHead(), m = gMem(lang), cur = planCur(lang), debt = pDayOf(lang) - cur, next = P.nw.map(t => [t, 'новая']);
   // all reviews are ONE row: the topics listed through a middle dot; it opens the session (reviews come first there)
-  const rv = P.due.length ? `<a class="task" href="#s"><span class="gc ${memClass(Math.min(...P.due.map(t => m.cards[t.id] ? memOf(m.cards[t.id]) : 1)))}" style="flex:none"></span><b style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Повторение · ${P.due.map(t => esc(plainJ(t.t))).join(' · ')}</b><span class="r"><span>${P.due.length} ${pl(P.due.length, 'тема', 'темы', 'тем')}</span></span></a>` : '';
+  const vn = vNow(lang), rv = P.due.length ? `<a class="task" href="#s"><span class="gc ${memClass(Math.min(...P.due.map(t => m.cards[t.id] ? memOf(m.cards[t.id], vn) : 1)))}" style="flex:none"></span><b style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Повторение · ${P.due.map(t => esc(plainJ(t.t))).join(' · ')}</b><span class="r"><span>${P.due.length} ${pl(P.due.length, 'тема', 'темы', 'тем')}</span></span></a>` : '';
   const row = x => `<div class="task ${x.done ? 'done' : ''}" ${x.go ? `data-go="${x.go}"` : ''}><button class="chk" data-k="${x.id}" data-d="${x.d || ''}" ${x.man ? '' : 'disabled'} aria-label="${esc(x.t)}">${I.chk}</button><b>${esc(x.t)}</b><span class="r">${x.note ? `<span>${x.note}</span>` : ''}${(x.links || []).map(([u, l]) => `<a class="mini" href="${esc(u)}" target="_blank" rel="noopener">${l}</a>`).join('')}</span></div>`;
   const ph = lang === 'zh' ? phonRows() : [];
   return `<section class="card plan" aria-label="Сегодня">
@@ -527,11 +527,14 @@ function gBooks(){
   return [{name: 'Грамматика', rows}];   // Chinese grammar is one list
 }
 const BASE_JA = 12;   // Genki I goes without a daily limit (as in Genki), then perDay new topics
-function duePool(lang = S.lang, now = Date.now()){
+/* with a debt the day's grammar is the OWED day's: its reviews and its memory are counted on that day's date, and a review done
+   now is scheduled from that date (2 days after yesterday's owed day = tomorrow). The lessons list keeps the real today's values. */
+const vNow = (lang = S.lang) => Date.now() - Math.max(0, pDayOf(lang) - planCur(lang)) * DAYMS;
+function duePool(lang = S.lang, now = vNow(lang)){
   const m = gMem(lang), td = dayNo(now);
   return gTopics(lang).filter(t => { const c = m.cards[t.id]; return c && (c.relearn || c.due <= td); }).sort((a, b) => memOf(m.cards[a.id], now) - memOf(m.cards[b.id], now));
 }
-function newPool(lang = S.lang, now = Date.now()){
+function newPool(lang = S.lang, now = vNow(lang)){
   const m = gMem(lang), td = dayNo(now), left = gTopics(lang).filter(t => !m.cards[t.id]);
   return left.slice(0, Math.max(0, tgtD(lang, planCur(lang, now)) - (gTopics(lang).length - left.length)));   // one plan day at a time; owed days come one after another
 }
@@ -760,7 +763,7 @@ function gNext(){
 let toastT = null;
 function toast(html, ok){ const el = $('#toast'); el.innerHTML = html; el.classList.toggle('good', !!ok); el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 3200); }
 function rateTopic(it, g, sc){
-  const m = gMem(), now = Date.now(), was = m.cards[it.id], c = fsrs(was || null, g, now); c.first = was?.first ?? (was ? was.last : now); m.cards[it.id] = c;
+  const m = gMem(), now = Date.now(), was = m.cards[it.id], c = fsrs(was || null, g, Math.max(vNow(), was?.last || 0)); c.first = was?.first ?? (was ? was.last : now); if (!was) c.born = dayNo(now); m.cards[it.id] = c;   // scheduled from the owed day's date; «born» stays the real day (a late day is still late)
   const td = dayNo(now), lg = m.log[td] ??= {n: 0, r: 0}; it.mode === 'new' ? lg.n++ : lg.r++;
   SS.done++; if (g <= 2) SS.missed++; if (g === 1) SS.queue.push({id: it.id, mode: 'relearn'});
   SS.i++; SS.phase = null; add('gram', 0); track(); persist(); return c;
