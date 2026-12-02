@@ -1358,7 +1358,7 @@ function txCalc(lang){
         if (!seen && ty === 0) x.nw++; seen = true;
         if (dn === td - 1 && ms <= T0 - 864e5) ySame++;
       }
-      if ((now > 0) !== (prev > 0)) ev.push([ms, now > 0 ? 1 : -1, 0]); if ((now >= 21) !== (prev >= 21)) ev.push([ms, 0, now >= 21 ? 1 : -1]);
+      if ((now > 0) !== (prev > 0)) ev.push([ms, now > 0 ? 1 : -1, 0, cid]); if ((now >= 21) !== (prev >= 21)) ev.push([ms, 0, now >= 21 ? 1 : -1]);
       prev = now; due = now > 0 ? dn + now : ivl < 0 ? dn : null;
     }
     const sp = susp.has(String(cid)); cur.push({ivl: prev, due, sp});
@@ -1373,10 +1373,12 @@ function txCalc(lang){
   // retention by the place of the answer in a sitting (a pause of 30 min starts a new one); reviews of learned words only
   const pos = [[0, 0], [0, 0], [0, 0], [0, 0], [0, 0]]; let k = 0, last = 0;
   for (const [ms, ease, ty] of ans) { if (ms - last > 30 * 6e4) k = 0; k++; last = ms; if (ty !== 1) continue; const b = k <= 25 ? 0 : k <= 50 ? 1 : k <= 100 ? 2 : k <= 150 ? 3 : 4; pos[b][0]++; if (ease > 1) pos[b][1]++; }
-  return TX.calc[lang] = {key, D, td, d0, N, K, MT, fc, back, backOver, dr: D.dr || .9, gain, loss, day: dayArr, cur, rb, rb30, hr, pos, ySame};
+  return TX.calc[lang] = {key, ev, D, td, d0, N, K, MT, fc, back, backOver, dr: D.dr || .9, gain, loss, day: dayArr, cur, rb, rb30, hr, pos, ySame};
 }
 const txAgg = (C, a, b) => { const o = {n: 0, ms: 0, nw: 0, ry: [0, 0], rm: [0, 0], g: 0, l: 0};
-  for (let dn = Math.max(a, C.d0); dn <= Math.min(b, C.td); dn++) { const j = dn - C.d0, d = C.day[j]; o.n += d.n; o.ms += d.ms; o.nw += d.nw; o.ry[0] += d.ry[0]; o.ry[1] += d.ry[1]; o.rm[0] += d.rm[0]; o.rm[1] += d.rm[1]; o.g += C.gain[j]; o.l += C.loss[j]; }
+  for (let dn = Math.max(a, C.d0); dn <= Math.min(b, C.td); dn++) { const j = dn - C.d0, d = C.day[j]; o.n += d.n; o.ms += d.ms; o.nw += d.nw; o.ry[0] += d.ry[0]; o.ry[1] += d.ry[1]; o.rm[0] += d.rm[0]; o.rm[1] += d.rm[1]; }
+  { const A = new Map(), B = new Map(), F = new Set(); for (const e of C.ev) { if (!e[1]) continue; const dn = dayNo(e[0]); if (dn > b) break; if (dn < a) A.set(e[3], e[1] > 0); else if (e[1] < 0) F.add(e[3]); B.set(e[3], e[1] > 0); }
+    for (const [c, on] of B) if (on && !A.get(c)) o.g++; o.l = F.size; }   // each word once: gained = not learned at the start, learned at the end; forgotten = words forgotten at least once in the span
   o.r = txRet(o.ry[1] + o.rm[1], o.ry[0] + o.rm[0]); o.kA = C.K[Math.max(0, Math.min(C.N - 1, a - C.d0))][0]; o.kB = C.K[Math.max(0, Math.min(C.N - 1, b - C.d0))][1]; return o; };
 
 /* future load: every card keeps coming back with its interval growing ×2.5; a miss (1 − retention) costs one more answer the next day;
@@ -1557,14 +1559,16 @@ function stTiles(C){
 }
 function stChart(C){
   const m = AXS.m || 'known', P = AXS.p ?? 30, n = P ? Math.min(P, C.N) : C.N, s = C.N - n, Wd = 900, H = 210, PL = 6, PR = 50, PT = 14, PB = 24, pw = Wd - PL - PR, ph = H - PT - PB, st = pw / n, cx = j => PL + st * (j + .5), dr = C.dr * 100;
-  const val = j => { const d = C.day[s + j]; return m === 'known' ? C.K[s + j][1] : m === 'ans' ? d.n : txRet(d.ry[1] + d.rm[1], d.ry[0] + d.rm[0]); };
+  const val = j => { const d = C.day[s + j]; return m === 'known' ? C.K[s + j][1] : m === 'ans' ? d.n : m === 'min' ? Math.round(d.ms / 6e4) : txRet(d.ry[1] + d.rm[1], d.ry[0] + d.rm[0]); };
   const vals = Array.from({length: n}, (_, j) => val(j)), nn = vals.filter(v => v != null);
   let lo = m === 'ret' ? Math.min(dr - 10, ...nn) : 0, hi = m === 'ret' ? 100 : Math.max(1, ...nn); if (m === 'known' && nn.length) { lo = Math.max(0, Math.min(...nn) - (Math.max(...nn) - Math.min(...nn)) * .15 - 1); hi = Math.max(...nn) + (Math.max(...nn) - lo) * .08 + 1; }
   const Y = v => PT + ph * (1 - (v - lo) / (hi - lo || 1));
-  let g = ''; for (let k = 0; k <= 4; k++) { const v = lo + (hi - lo) * k / 4; g += `<line class="g" x1="${PL}" x2="${Wd - PR}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}"/><text x="${Wd - PR + 6}" y="${(Y(v) + 3.5).toFixed(1)}">${txN(v)}${m === 'ret' ? '%' : ''}</text>`; }
+  let g = ''; for (let k = 0; k <= 4; k++) { const v = lo + (hi - lo) * k / 4; g += `<line class="g" x1="${PL}" x2="${Wd - PR}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}"/><text x="${Wd - PR + 6}" y="${(Y(v) + 3.5).toFixed(1)}">${txN(v)}${m === 'ret' ? '%' : m === 'min' ? ' мин' : ''}</text>`; }
   const every = Math.max(1, Math.ceil(n / 12)); for (let j = 0; j < n; j++) if ((n - 1 - j) % every === 0) g += `<text x="${cx(j).toFixed(1)}" y="${H - 6}" text-anchor="middle">${txDay(C.d0 + s + j)}</text>`;
   let body = '';
-  if (m === 'ans') { const bw = Math.max(1, Math.min(26, st * .66));
+  if (m === 'min') { const bw = Math.max(1, Math.min(26, st * .66));
+    vals.forEach((v, j) => { if (!v) return; const hT = v / (hi - lo) * ph; body += `<rect class="bar" x="${(cx(j) - bw / 2).toFixed(1)}" y="${(PT + ph - hT).toFixed(1)}" width="${bw.toFixed(1)}" height="${hT.toFixed(1)}" rx="2"/><text x="${cx(j).toFixed(1)}" y="${(PT + ph - hT - 4).toFixed(1)}" text-anchor="middle">${n <= 31 ? v : ''}</text>`; }); }
+  else if (m === 'ans') { const bw = Math.max(1, Math.min(26, st * .66));
     vals.forEach((v, j) => { if (!v) return; const d = C.day[s + j], hA = d.again / (hi - lo) * ph, hT = v / (hi - lo) * ph, x0 = cx(j) - bw / 2;
       body += `<rect class="bar" x="${x0.toFixed(1)}" y="${(PT + ph - hT).toFixed(1)}" width="${bw.toFixed(1)}" height="${(hT - hA).toFixed(1)}" rx="2"/>${hA ? `<rect class="dn" x="${x0.toFixed(1)}" y="${(PT + ph - hA).toFixed(1)}" width="${bw.toFixed(1)}" height="${hA.toFixed(1)}"/>` : ''}`; }); }
   else { if (m === 'ret') body += `<line class="tgt" x1="${PL}" x2="${Wd - PR}" y1="${Y(dr)}" y2="${Y(dr)}"/><text class="tgtt" x="${PL + 4}" y="${Y(dr) - 5}">цель ${txN(dr)}%</text>`;
@@ -1579,8 +1583,8 @@ function stChart(C){
   const lastV = vals[n - 1];
   if (sel) { const o = txAgg(C, sel[0], sel[1]), nd = sel[1] - sel[0] + 1;
     var selTot = `<span class="stsel">${txDay(sel[0])} — ${txDay(sel[1])} · ${nd} ${pl(nd, 'день', 'дня', 'дней')}: <span class="mute">выучено</span> ${txDl(o.kB - o.kA) || '0'} <span class="mute">· ответов</span> ${txN(o.n)} <span class="mute">· удержание</span> ${o.r == null ? '—' : txN(o.r, 1) + '%'} <span class="mute">· время</span> ${txN(o.ms / 6e4)} мин <button class="mini" data-a="unsel">сбросить</button></span>`; }
-  const tot = sel ? selTot : m === 'known' ? `${txN(lastV)} <span class="mute">${txDl(lastV - vals[0])} за ${n} ${pl(n, 'день', 'дня', 'дней')}</span>` : m === 'ans' ? `${txN(nn.reduce((a, v) => a + v, 0))} <span class="mute">ответов за ${n} ${pl(n, 'день', 'дня', 'дней')}</span>` : (() => { const o = txAgg(C, C.d0 + s, C.td); return `${o.r == null ? '—' : txN(o.r, 1) + '%'} <span class="mute">за ${n} ${pl(n, 'день', 'дня', 'дней')}</span>`; })();
-  return `<section class="card wide stq"><div class="sth"><span class="eye">по дням</span><div class="stctl"><div class="seg">${[['known', 'Выучено'], ['ans', 'Ответы'], ['ret', 'Удержание']].map(([k, l]) => `<button data-m="${k}" aria-pressed="${m === k}">${l}</button>`).join('')}</div>
+  const tot = sel ? selTot : m === 'known' ? `${txN(lastV)} <span class="mute">${txDl(lastV - vals[0])} за ${n} ${pl(n, 'день', 'дня', 'дней')}</span>`   : m === 'min' ? (() => { const t = nn.reduce((a, v) => a + v, 0), act = nn.filter(v => v > 0).length; return `${txN(t)} мин <span class="mute">за ${n} ${pl(n, 'день', 'дня', 'дней')} · в среднем ${txN(act ? t / act : 0)} мин в день занятий</span>`; })() : m === 'ans' ? `${txN(nn.reduce((a, v) => a + v, 0))} <span class="mute">ответов за ${n} ${pl(n, 'день', 'дня', 'дней')}</span>` : (() => { const o = txAgg(C, C.d0 + s, C.td); return `${o.r == null ? '—' : txN(o.r, 1) + '%'} <span class="mute">за ${n} ${pl(n, 'день', 'дня', 'дней')}</span>`; })();
+  return `<section class="card wide stq"><div class="sth"><span class="eye">по дням</span><div class="stctl"><div class="seg">${[['known', 'Выучено'], ['min', 'Время'], ['ans', 'Ответы'], ['ret', 'Удержание']].map(([k, l]) => `<button data-m="${k}" aria-pressed="${m === k}">${l}</button>`).join('')}</div>
       <div class="seg">${[[7, 'Неделя'], [30, 'Месяц'], [0, 'Всё']].map(([k, l]) => `<button data-p="${k}" aria-pressed="${P === k}">${l}</button>`).join('')}</div></div></div>
     <p class="axtot num">${tot}</p><div class="chart axc stday"><svg viewBox="0 0 ${Wd} ${H}" role="img" aria-label="По дням">${band}${g}${body}${hit}</svg><div class="stro" hidden></div><div class="stvl" hidden></div></div>
     <p class="axfoot">Наведи на день — его цифры. Протяни мышью по графику — итоги за выделенные дни.</p></section>`;
