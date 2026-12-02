@@ -405,6 +405,40 @@ select,input[type=text]{font:inherit;font-weight:600;height:34px;padding:0 10px;
 :root[data-theme="dark"]{--ok:#3ccf82;--bad:#f06363;--warn:#f2ad3d;--m2c:#f2873f;--m4c:#8ad46b}
 .tok{color:var(--ok)} .tbad{color:var(--bad)} .twarn{color:var(--warn)}
 .fh .flt{margin-top:7px;display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 6px;font-size:12px;font-weight:600;color:var(--mute);line-height:1.35} .fh .flt i{font-style:normal} .fh .flt .zh{color:var(--ink);font-size:14px;margin-right:4px} .fh .flt em{font-style:normal;color:var(--dim)} .fh .flt .snd{font-style:italic}
+/* ---------- прописи (#write): the whole screen is Chinese practice paper, the list of characters on the left ---------- */
+body.wfull nav{display:none} body.wfull{padding:0!important;margin:0}
+body.wfull main{max-width:none!important;width:100vw;height:100vh;height:100dvh;padding:0!important;margin:0}
+.wp{display:grid;grid-template-columns:230px minmax(0,1fr);height:100%;width:100%}
+.wpl{display:flex;flex-direction:column;border-right:1px solid var(--line);background:var(--c1);min-height:0}
+.wpm{position:relative;margin:16px 16px 6px;aspect-ratio:1;border:1px solid var(--dim)}
+.wpm svg.gr{position:absolute;inset:0;width:100%;height:100%} .wpm .g{stroke:var(--dim);stroke-width:1;stroke-dasharray:5 5}
+.wpm .hw{position:absolute;inset:0}
+.wpi{padding:4px 16px 12px;border-bottom:1px solid var(--line);cursor:pointer}
+.wpi b{display:block;font-size:17px;font-weight:800} .wpi span{display:block;font-size:12px;color:var(--mute);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wps{flex:1;overflow:auto;padding:6px 8px;scrollbar-width:thin;scrollbar-color:var(--dim) transparent}
+.wpr{display:flex;align-items:center;gap:12px;width:100%;padding:6px 10px;border:0;border-radius:10px;background:none;color:var(--mute);text-align:left;font:inherit;cursor:pointer;transition:background .15s,color .15s}
+.wpr:hover,.wpr.on{background:var(--c2);color:var(--ink)}
+.wpr b{font-family:var(--zh);font-size:28px;font-weight:600;line-height:1.15;color:var(--ink)} .wpr span{font-size:12.5px;font-weight:700}
+.wpr em{margin-left:auto;font-style:normal;font-size:12px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--dim)} .wpr em.n{color:var(--ink)}
+.wpk{padding:10px 16px 14px;border-top:1px solid var(--line);font-size:11px;line-height:1.7;color:var(--dim);font-weight:700}
+.wpk kbd{font:inherit;color:var(--mute)} .wpk button{all:unset;cursor:pointer;color:var(--mute)} .wpk button:hover{color:var(--ink)} .wpk button.off{text-decoration:line-through}
+.wpz{position:relative;overflow:hidden;touch-action:none;cursor:crosshair;background:var(--bg)}
+body.wfull{background-image:none!important}
+.wpz svg,.wpz canvas{position:absolute;inset:0;width:100%;height:100%}
+.wpz .b{fill:none;stroke:var(--dim);stroke-width:1.2} .wpz .g{stroke:var(--dim);stroke-width:1;stroke-dasharray:7 7;opacity:.8}
+.wpz .k{fill:var(--ink);opacity:.085} .wpz text.k{font-family:var(--zh)}
+.wpe{display:grid;place-items:center;height:100%;text-align:center;color:var(--mute)} .wpe p{margin:0 0 14px}
+.hardb.wrb{display:flex;width:max-content;margin-top:8px}
+@media (max-width:700px){ .wp{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)} .wpl{border-right:0;border-bottom:1px solid var(--line)}
+  .wpm,.wpi,.wpk{display:none} .wps{display:flex;gap:4px;overflow-x:auto;padding:6px} .wpr{width:auto;flex:none;padding:4px 10px} .wpr span{display:none} }
+/* Word List: pick words for the прописи (Chinese) */
+.wpk2{position:absolute;right:10px;top:50%;width:22px;height:22px;margin-top:-11px;border-radius:7px;border:1px solid var(--dim);background:var(--c1);display:grid;place-items:center;opacity:0;transition:opacity .15s,background .15s;z-index:1}
+.wpk2 svg{width:12px;height:12px;stroke:var(--inv);stroke-width:3;fill:none;opacity:0}
+.row:hover .wpk2,.wpk2.on{opacity:1} .wpk2.on{background:var(--ink);border-color:var(--ink)} .wpk2.on svg{opacity:1}
+@media (hover:none){ .wpk2{opacity:.6} }
+.wbar{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);opacity:0;pointer-events:none;z-index:40;display:flex;align-items:center;gap:14px;padding:8px 8px 8px 18px;border-radius:999px;background:var(--ink);color:var(--inv);font-size:13px;font-weight:700;box-shadow:0 18px 40px -18px #000;transition:opacity .2s,transform .25s var(--ease)}
+.wbar.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.wbar button,.wbar a{all:unset;cursor:pointer;padding:7px 14px;border-radius:999px;font-weight:800} .wbar .x{color:color-mix(in srgb,var(--inv) 60%,transparent)} .wbar a{background:var(--inv);color:var(--ink)}
 /* трудные слова: a quiet pill under the date, and a list window */
 .hardb{margin-top:12px;display:inline-flex;align-items:center;gap:7px;height:26px;padding:0 10px 0 9px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--mute);font-size:11.5px;font-weight:700;transition:color .2s,border-color .2s,background .2s}
 .hardb i{width:6px;height:6px;border-radius:50%;background:var(--bad);opacity:.75} .hardb i.off{background:var(--dim)}

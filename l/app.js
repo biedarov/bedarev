@@ -207,7 +207,7 @@ function homePlan(lang){
   const row = x => `<div class="task ${x.done ? 'done' : ''}" ${x.go ? `data-go="${x.go}"` : ''}><button class="chk" data-k="${x.id}" data-d="${x.d || ''}" ${x.man ? '' : 'disabled'} aria-label="${esc(x.t)}">${I.chk}</button><b>${esc(x.t)}</b><span class="r">${x.note ? `<span>${x.note}</span>` : ''}${(x.links || []).map(([u, l]) => `<a class="mini" href="${esc(u)}" target="_blank" rel="noopener">${l}</a>`).join('')}</span></div>`;
   const ph = lang === 'zh' ? phonRows() : [];
   return `<section class="card plan" aria-label="Сегодня">
-    <div class="day"><h1 class="num">День ${cur}<span>/${LP()[lang].days}</span></h1><p class="mute" style="margin-top:8px">${P.date}${debt > 0 ? ` · <span class="tbad">долг ${debt} ${pl(debt, 'день', 'дня', 'дней')}</span>` : ''}</p>${hardBtn(lang)}
+    <div class="day"><h1 class="num">День ${cur}<span>/${LP()[lang].days}</span></h1><p class="mute" style="margin-top:8px">${P.date}${debt > 0 ? ` · <span class="tbad">долг ${debt} ${pl(debt, 'день', 'дня', 'дней')}</span>` : ''}</p>${hardBtn(lang)}${lang === 'zh' ? writeBtn() : ''}
 </div>
     <div class="tasks">${ph.length ? `<div class="grp"><div class="gh"><span class="eye">фонетика</span></div>${ph.map(row).join('')}</div>` : ''}
       <div class="grp"><div class="gh"><span class="eye">лексика</span></div>${lexRows(lang).map(row).join('')}</div>
@@ -315,12 +315,24 @@ function wlRender(){
   let h = `<div class="wct"><b>${list.length}</b> ${unit} · <span class="tok">выучено ${list.filter(x => x.st === 'known').length}</span></div><div class="lh"><span class="eye">${F.tab === 'w' ? 'слово' : 'знак'}</span><span class="eye pl">${A.rd}</span><span class="eye x">перевод</span></div>`, cur = null;
   for (const x of list) {
     if (x.g !== cur) { cur = x.g; const ti = A.title(cur); h += `<div class="dh"><b>${A.grp.toUpperCase()} ${cur}</b>${ti ? `<span lang="${lang}">${esc(ti)}</span>` : ''}<span class="num">· ${cnt[cur]}</span></div>`; }
-    h += `<div class="row ${x.st === 'known' ? 'learned' : ''} ${x.rd ? '' : 'nr'}" data-n="${x.n}">${x.word}${x.rd ? `<span class="${A.rdc}">${x.rd}</span>` : ''}<span class="en">${x.tr}</span></div>`;
+    const pk = lang === 'zh' ? (x.h || x.c) : null;
+    h += `<div class="row ${x.st === 'known' ? 'learned' : ''} ${x.rd ? '' : 'nr'}" data-n="${x.n}">${x.word}${x.rd ? `<span class="${A.rdc}">${x.rd}</span>` : ''}<span class="en">${x.tr}</span>${pk ? `<button class="wpk2 ${wSel().includes(pk) ? 'on' : ''}" data-pk="${esc(pk)}" aria-label="в прописи"><svg viewBox="0 0 12 12"><path d="M2 6.5 5 9.5 10 3"/></svg></button>` : ''}</div>`;
   }
   L.innerHTML = list.length ? h : h + '<p class="mute" style="padding:18px">Ничего не найдено.</p>'; L.scrollTop = 0;
   $$('.row', L).forEach(r => { const x = all[+r.dataset.n]; r.onmouseenter = () => { if (matchMedia('(hover:hover)').matches) wlFly(r, x); }; r.onclick = () => wlFly(r, x, true); });
   L.onmouseleave = () => { if (matchMedia('(hover:hover)').matches) hideFly(); };
+  $$('.wpk2', L).forEach(b => b.onclick = e => { e.stopPropagation(); const on = !b.classList.contains('on'); b.classList.toggle('on', on); wPick(b.dataset.pk, on); wBar(); });
+  wBar();
 }
+/* the bar under the Word List: how many characters are picked, and the way to the прописи */
+function wBar(){
+  let b = $('#wbar'); if (!b) { b = document.createElement('div'); b.id = 'wbar'; b.className = 'wbar'; document.body.appendChild(b); }
+  const n = wChars().length, on = S.lang === 'zh' && n > 0 && location.hash.startsWith('#words');
+  b.classList.toggle('on', on); if (!on) return;
+  b.innerHTML = `<span>${wSel().length} ${pl(wSel().length, 'слово', 'слова', 'слов')} · ${n} ${pl(n, 'иероглиф', 'иероглифа', 'иероглифов')}</span><button class="x" id="wbx">сбросить</button><a href="#write">Писать</a>`;
+  $('#wbx').onclick = () => { S.wsel = {list: [], at: Date.now()}; persist(); $$('.wpk2.on').forEach(x => x.classList.remove('on')); wBar(); };
+}
+addEventListener('hashchange', () => { if (!location.hash.startsWith('#words')) $('#wbar')?.classList.remove('on'); });
 function wlFly(r, x, tap){
   if (S.lang === 'zh') { if (x.h) r.dataset.h = x.h; else r.dataset.c = x.c; return openFly(r, tap); }
   const was = flyKey; S.lang === 'ja' ? jaFly(r, x.i) : deFly(r, x.i);
@@ -991,6 +1003,8 @@ function mergeS(a, b){
   o.ts = {...ta}; for (const k in tb) if ((tb[k] || 0) > (ta[k] || 0)) o.ts[k] = tb[k];
   for (const [l, ds] of Object.entries(b.dd || {})) for (const [k, v] of Object.entries(ds || {})) { const x = (o.dd ??= {})[l] ??= {}; if (!x[k] || v < x[k]) x[k] = v; }
   if ((b.setAt || 0) > (a.setAt || 0)) { o.settings = {...o.settings, ...b.settings}; o.setAt = b.setAt; }
+  if (b.wsel && (b.wsel.at || 0) > (o.wsel?.at || 0)) o.wsel = b.wsel;
+  for (const [c, n] of Object.entries(b.wr || {})) if ((b.wrT?.[c] || 0) > (o.wrT?.[c] || 0) || (o.wr?.[c] === undefined)) { (o.wr ??= {})[c] = n; (o.wrT ??= {})[c] = b.wrT?.[c] || 0; }   // each character's count: the newer one
   for (const [l, w] of Object.entries(b.wk || {})) if (!o.wk?.[l] || (w.at || 0) > (o.wk[l].at || 0)) (o.wk ??= {})[l] = w;   // Anki word numbers: the newer snapshot
   o.tv = Math.max(a.tv || 0, b.tv || 0); o.lang = a.lang;   // each device keeps the language it is on
   return o;
@@ -1690,13 +1704,109 @@ document.addEventListener('click', e => { if (!pop.contains(e.target) && e.targe
   if (innerWidth <= 860 && fly.classList.contains('on') && !fly.contains(e.target) && !e.target.closest('.row')) hideFly(true); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { pop.classList.add('hide'); hideFly(true); } });
 
+/* ---------- прописи: free writing on Chinese practice paper (田字格) over the whole screen ----------
+   No checking: you write anywhere, as much as you like. Every cell of the grid you write in counts once for the character
+   (S.wr[char], synced). The hint (a faint character in each cell + the stroke order on the left) goes on and off with H. */
+const wSel = () => S.wsel?.list || [];
+const wChars = () => { const o = []; for (const w of wSel()) for (const c of w) if (/[\u3400-\u9fff]/.test(c) && !o.includes(c)) o.push(c); return o; };
+function wPick(h, on){ const L = wSel().filter(x => x !== h); if (on) L.push(h); S.wsel = {list: L, at: Date.now()}; persist(); }
+const writeBtn = () => { const n = wChars().length; return `<a class="hardb wrb" href="${n ? '#write' : '#words'}"><i class="off"></i>учить иероглифы${n ? `<b>${n}</b>` : ''}</a>`; };
+const WR = {c: null, ink: {}, cur: null, model: null};
+let routeCur = '', routeLast = 'home';
+function writePage(){
+  const lang = S.lang, back = () => { location.hash = routeLast && routeLast !== 'write' ? routeLast : 'home'; };
+  if (lang !== 'zh') { location.hash = 'home'; return; }
+  if (!CH) { loadChars().then(() => location.hash === '#write' && writePage()); return; }
+  const chars = wChars();
+  if (!chars.length) {
+    show(`<div class="wpe"><div><p>Отметь слова в Word List — их иероглифы появятся здесь.</p><a class="btn main" href="#words">Открыть Word List</a></div></div>`, '', () => keys(e => { if (e.key === 'Escape') back(); }));
+    return;
+  }
+  if (!chars.includes(WR.c)) WR.c = chars[0];
+  const st = S.settings, COLS = 10, hint = () => st.wrHint !== false;   // always 10 cells in a row; as many rows as the height holds
+  show(`<div class="wp">
+    <aside class="wpl"><div class="wpm" id="wpm"><svg class="gr" viewBox="0 0 100 100" preserveAspectRatio="none"><line class="g" x1="50" y1="0" x2="50" y2="100"/><line class="g" x1="0" y1="50" x2="100" y2="50"/></svg><div class="hw" id="wph"></div></div>
+      <div class="wpi" id="wpi" title="послушать"></div>
+      <div class="wps" id="wps"></div>
+      <div class="wpk"><button id="wkh">H подсказка</button> · <button id="wkc">C стереть</button><br><kbd>Ctrl Z</kbd> назад · <kbd>↑ ↓</kbd> знак<br><button id="wke">Esc выход</button></div></aside>
+    <div class="wpz" id="wpz"><svg id="wpg"></svg><canvas id="wpc"></canvas></div></div>`, '', () => {
+    const Z = $('#wpz'), cv = $('#wpc'), ctx = cv.getContext('2d'), G = $('#wpg');
+    let geo = {z: 100, ox: 0, oy: 0, w: 0, h: 0}, drawing = null;
+    const ink = () => WR.ink[WR.c] ??= [];
+    const cellsOf = L => new Set(L.map(k => { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const [x, y] of k.p) { a = Math.min(a, x); b = Math.max(b, x); c = Math.min(c, y); d = Math.max(d, y); } return Math.floor((a + b) / 2) + ',' + Math.floor((c + d) / 2); }));
+    const cnt = c => (S.wr || {})[c] || 0;
+    const bump = (c, d) => { if (!d) return; (S.wr ??= {})[c] = Math.max(0, cnt(c) + d); (S.wrT ??= {})[c] = Date.now(); persist(); list(); };   // wrT: when each count changed (sync keeps the newer)
+    function list(){
+      $('#wps').innerHTML = chars.map(c => `<button class="wpr ${c === WR.c ? 'on' : ''}" data-c="${c}"><b>${c}</b><span>${esc((CH[c]?.py || [])[0] || '')}</span><em class="${cnt(c) ? 'n' : ''}">${cnt(c)}</em></button>`).join('');
+      $$('#wps .wpr').forEach(b => b.onclick = () => pick(b.dataset.c));
+    }
+    function info(){
+      const c = WR.c, w = WORDS.find(x => x.h.includes(c));
+      $('#wpi').innerHTML = `<b>${esc((CH[c]?.py || []).join(', '))}</b><span>${esc(CH[c]?.def || '')}</span>${w && w.h !== c ? `<span>${esc(w.h)} · ${esc(w.p)} · ${esc(w.e)}</span>` : ''}`;
+      $('#wpi').onclick = () => { const ww = WORDS.find(x => x.h === c) || w; if (ww) sayW(ww.h); };
+      try { WR.model?.pauseAnimation(); } catch (e) {} $('#wph').innerHTML = ''; $('#wpm').style.visibility = hint() ? '' : 'hidden';
+      if (window.HanziWriter && CH[c] && hint()) { const el = $('#wph'), z = el.clientWidth || 190, cs = getComputedStyle(document.documentElement);
+        WR.model = HanziWriter.create(el, c, {width: z, height: z, padding: z * .08, showCharacter: false, showOutline: true, outlineColor: cs.getPropertyValue('--line').trim(), strokeColor: cs.getPropertyValue('--ink').trim(),
+          strokeAnimationSpeed: 1, delayBetweenStrokes: 220, delayBetweenLoops: 1600, charDataLoader: (ch, ok) => ok({strokes: CH[ch].s, medians: CH[ch].m, radStrokes: CH[ch].r})});
+        WR.model.loopCharacterAnimation(); }
+      $('#wkh').classList.toggle('off', !hint());
+    }
+    function grid(){
+      const R = Z.getBoundingClientRect(), pad = 16, z = Math.floor((R.width - 2 * pad) / COLS), rws = Math.max(1, Math.floor((R.height - 2 * pad) / z));
+      geo = {z, w: R.width, h: R.height, ox: Math.round((R.width - COLS * z) / 2), oy: Math.round((R.height - rws * z) / 2), rws};
+      const c = WR.c, hex = c.codePointAt(0).toString(16); if (CH[c]) symbol(c);
+      const hk = !hint() ? '' : CH[c] ? `<use class="k" href="#c${hex}" x="${z * .08}" y="${z * .08}" width="${z * .84}" height="${z * .84}"/>` : `<text class="k" x="${z / 2}" y="${z * .8}" font-size="${z * .78}" text-anchor="middle">${esc(c)}</text>`;
+      G.innerHTML = `<defs><pattern id="wpp" x="${geo.ox}" y="${geo.oy}" width="${z}" height="${z}" patternUnits="userSpaceOnUse">${hk}<line class="g" x1="${z / 2}" y1="0" x2="${z / 2}" y2="${z}"/><line class="g" x1="0" y1="${z / 2}" x2="${z}" y2="${z / 2}"/><rect class="b" x="0" y="0" width="${z}" height="${z}"/></pattern></defs><rect x="${geo.ox}" y="${geo.oy}" width="${COLS * z}" height="${geo.rws * z}" fill="url(#wpp)"/><rect class="b" x="${geo.ox}" y="${geo.oy}" width="${COLS * z}" height="${geo.rws * z}"/>`;
+      const dpr = devicePixelRatio || 1; cv.width = Math.round(R.width * dpr); cv.height = Math.round(R.height * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      paint();
+    }
+    const X = x => geo.ox + x * geo.z, Y = y => geo.oy + y * geo.z;
+    function seg(k, i){   // one piece of a stroke: a smooth curve through the midpoints, width from the pen's pressure
+      const P = k.p, a = P[i - 1], b = P[i], z = geo.z, base = Math.max(1.6, z * .026);   // a pen line, not a brush
+      ctx.lineWidth = Math.max(1.2, base * (k.pen ? .5 + b[2] : 1));
+      ctx.beginPath();
+      if (i === 1) ctx.moveTo(X(a[0]), Y(a[1])); else { const o = P[i - 2]; ctx.moveTo(X((o[0] + a[0]) / 2), Y((o[1] + a[1]) / 2)); }
+      ctx.quadraticCurveTo(X(a[0]), Y(a[1]), X((a[0] + b[0]) / 2), Y((a[1] + b[1]) / 2)); ctx.stroke();
+    }
+    function dot(k){ const a = k.p[0]; ctx.beginPath(); ctx.arc(X(a[0]), Y(a[1]), Math.max(.9, geo.z * .013), 0, 7); ctx.fill(); }
+    function paint(){
+      ctx.clearRect(0, 0, geo.w, geo.h); const col = getComputedStyle(document.documentElement).getPropertyValue('--ink').trim();
+      ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      for (const k of ink()) { if (k.p.length < 2) dot(k); for (let i = 1; i < k.p.length; i++) seg(k, i); }
+    }
+    const pt = e => { const R = cv.getBoundingClientRect(); return [(e.clientX - R.left - geo.ox) / geo.z, (e.clientY - R.top - geo.oy) / geo.z, e.pressure || .5]; };
+    cv.onpointerdown = e => { if (e.button > 0) return; e.preventDefault(); cv.setPointerCapture(e.pointerId);
+      drawing = {p: [pt(e)], pen: e.pointerType === 'pen'}; ink().push(drawing); paint(); };
+    cv.onpointermove = e => { if (!drawing) return; for (const ev of (e.getCoalescedEvents?.() || [e])) { const q = pt(ev), l = drawing.p[drawing.p.length - 1]; if (Math.hypot(q[0] - l[0], q[1] - l[1]) * geo.z < 1.2) continue; drawing.p.push(q); seg(drawing, drawing.p.length - 1); } };
+    const up = () => { if (!drawing) return; const L = ink(), before = cellsOf(L.slice(0, -1)).size; drawing = null; bump(WR.c, cellsOf(L).size - before); };
+    cv.onpointerup = up; cv.onpointercancel = up;
+    function pick(c){ if (!c || c === WR.c) return; WR.c = c; list(); info(); grid(); $('.wpr.on')?.scrollIntoView({block: 'nearest'}); }
+    const undo = () => { const L = ink(); if (!L.length) return; const before = cellsOf(L).size; L.pop(); bump(WR.c, cellsOf(L).size - before); paint(); };
+    const clear = () => { WR.ink[WR.c] = []; paint(); };   // what was written stays counted
+    const toggleHint = () => { st.wrHint = !hint(); S.setAt = Date.now(); persist(); info(); grid(); };
+    $('#wkh').onclick = toggleHint; $('#wkc').onclick = clear; $('#wke').onclick = back;
+    keys(e => {
+      if (e.key === 'Escape') { e.preventDefault(); back(); return; }
+      if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') { e.preventDefault(); undo(); return; }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.code === 'KeyH') toggleHint();
+      else if (e.code === 'KeyC' || e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); clear(); }
+      else if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { e.preventDefault(); pick(chars[chars.indexOf(WR.c) + 1]); }
+      else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { e.preventDefault(); pick(chars[chars.indexOf(WR.c) - 1]); }
+    });
+    const ro = new ResizeObserver(() => { if (!Z.isConnected) return ro.disconnect(); grid(); }); ro.observe(Z);
+    list(); info(); grid();
+  });
+}
 /* ---------- router ---------- */
 let swUntil = 0, swDefer = null;
 function route(silent){
   document.body.classList.toggle('sess', location.hash === '#s' || (location.hash.startsWith('#t-') && !DESK()));   // computer: the topic page keeps the menu
+  document.body.classList.toggle('wfull', location.hash === '#write');   // прописи: the whole screen
   if (!PLAN || switching) return;
   if (silent && Date.now() < swUntil) return;   // the switch has just drawn this language with its data: a second redraw would only restart the animations
   const h = decodeURIComponent(location.hash.slice(1)) || 'home';
+  if (h !== routeCur) { routeLast = routeCur; routeCur = h; }   // Esc on the прописи goes back where you came from
   const tab = /^(lesson|pinyin|review|start|s$|t-|jsheet|jmap)/.test(h) ? 'lessons' : h.startsWith('words') ? 'words' : h.startsWith('stats') ? 'stats' : h;
   $$('nav a[data-tab]').forEach(a => a.dataset.tab === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   keys(null); busy = false; hideFly(true);
@@ -1713,6 +1823,7 @@ function route(silent){
   if (h === 'stats') return stAnki();
   if (h === 'stats-anki') { location.replace('#stats'); return; }
   if (h === 'hard') return hardPage();
+  if (h === 'write') return writePage();
   home();
 }
 addEventListener('hashchange', () => route());
