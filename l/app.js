@@ -1695,6 +1695,8 @@ if (SITE) addEventListener('popstate', () => { const k = LK.find(x => location.p
 setLang((STANDALONE ? S.lang : SITE) || S.lang || 'zh'); brandTo(LANGS[S.lang]);
 
 
+addEventListener('keydown', e => { if (busy || location.hash === '#write' || e.target.closest?.('input,textarea,select')) return; const k = {Numpad7: 'zh', Numpad8: 'de', Numpad9: 'ja'}[e.code]; if (k) { e.preventDefault(); switchLang(k, true); } });   // numpad 7 8 9 = languages (kept on the computer: the user wants it)
+
 /* ---------- settings ---------- */
 const pop = $('#pop');
 $('#gear').onclick = e => { e.stopPropagation(); pop.classList.toggle('hide'); akUI(); };
