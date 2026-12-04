@@ -328,11 +328,11 @@ function wlRender(){
 function wBar(){
   let b = $('#wbar'); if (!b) { b = document.createElement('div'); b.id = 'wbar'; b.className = 'wbar'; document.body.appendChild(b); }
   const n = wChars().length, on = S.lang === 'zh' && n > 0 && location.hash.startsWith('#words');
-  b.classList.toggle('on', on); if (!on) return;
+  b.classList.toggle('on', on); document.body.classList.toggle('wbaron', on); if (!on) return;   // the list gets room at the bottom so the bar covers nothing
   b.innerHTML = `<span>${wSel().length} ${pl(wSel().length, 'слово', 'слова', 'слов')} · ${n} ${pl(n, 'иероглиф', 'иероглифа', 'иероглифов')}</span><button class="x" id="wbx">сбросить</button><a href="#write">Писать</a>`;
   $('#wbx').onclick = () => { S.wsel = {list: [], at: Date.now()}; persist(); $$('.wpk2.on').forEach(x => x.classList.remove('on')); wBar(); };
 }
-addEventListener('hashchange', () => { if (!location.hash.startsWith('#words')) $('#wbar')?.classList.remove('on'); });
+addEventListener('hashchange', () => { if (!location.hash.startsWith('#words')) { $('#wbar')?.classList.remove('on'); document.body.classList.remove('wbaron'); } });
 function wlFly(r, x, tap){
   if (S.lang === 'zh') { if (x.h) r.dataset.h = x.h; else r.dataset.c = x.c; return openFly(r, tap); }
   const was = flyKey; S.lang === 'ja' ? jaFly(r, x.i) : deFly(r, x.i);
