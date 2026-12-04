@@ -920,7 +920,7 @@ async function akSync(){
     // Anki time goes into today's hours (the larger of the timer and Anki's own count)
     akTime(out.bd); akWords(out);
     akApply(); track(); persist();
-    if (!busy && /^#?(home|words.*|hard)?$/.test(location.hash.replace('#', ''))) refresh();
+    bgRedraw();
   } catch (e) { AK_URL = null; akErr = e.name === 'AbortError' || /fetch|network|Failed/i.test(e.message) ? 'нет связи' : e.message; akCloudGet(); }
   finally { akBusy = false; akUI(); }
 }
@@ -978,8 +978,7 @@ async function akCloudGet(){
   if (!d || d.day !== today() || (AK && AK.day === today() && AK.at >= d.at)) return;
   AK = d; hardSave(d); try { localStorage.setItem('lcm-anki', JSON.stringify(AK)); } catch (e) {}
   akTime(d.bd); akWords(d);
-  akApply(); track(); persist(); akUI();
-  if (!busy && /^#?(home|words.*|hard)?$/.test(location.hash.replace('#', ''))) refresh();
+  akApply(); track(); persist(); akUI(); bgRedraw();
 }
 /* ---------- the whole progress in the cloud: phone and computer show the same ----------
    Every change goes up at once, on top of the revision this device saw last; if another device wrote in between, the
@@ -1035,9 +1034,14 @@ async function stPush(){
   finally { stBusy = false; if (stDirty) window.stSchedule(3000); stUI(); }
 }
 window.stSchedule = (ms = 800) => { if (!akCode || stApplying) return; stDirty = true; clearTimeout(stT); stT = setTimeout(() => { stT = null; stPush(); }, ms); };
-function stApply(){ if (!busy && !SS && PLAN && /^#?(home|words.*|lessons|hard)?$/.test(location.hash.replace('#', ''))) { stApplying = true; try { refresh(); } finally { stApplying = false; } } }
+/* NO background redraw (asked many times, 4 Dec): synced or Anki data only mark the page stale; it is redrawn when the user
+   opens another page (route draws from fresh data) or comes back to the tab. Never on a timer while the user looks at it. */
+let bgStale = false; const bgRedraw = () => { bgStale = true; };
+function bgFlush(){ if (!bgStale) return; bgStale = false; stApplyNow(); }
+function stApply(){ bgRedraw(); }
+function stApplyNow(){ if (!busy && !SS && PLAN && /^#?(home|words.*|lessons|hard)?$/.test(location.hash.replace('#', ''))) { stApplying = true; try { refresh(); } finally { stApplying = false; } } }
 async function stSync(){ const ch = await stPull(); if (ch) stApply(); if (stDirty) stPush(); stUI(); }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') stSync(); else if (stT) { clearTimeout(stT); stT = null; stPush(); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') stSync().then(bgFlush); else if (stT) { clearTimeout(stT); stT = null; stPush(); } });
 setInterval(() => { if (document.visibilityState === 'visible' && !stBusy) stSync(); }, 15e3);
 function stJoin(code){
   code = String(code || '').trim().replace(/^.*#sync=/, ''); if (!/^[A-Za-z0-9]{12,64}$/.test(code)) return false;
@@ -1327,13 +1331,13 @@ async function txLoad(mode){
   const l = S.lang;
   try {
     if (!TX.data[l]) { const c = await txDB.get('tx:' + l).catch(() => null); if (c?.v === 1) TX.data[l] = c; }
-    stDraw();
+    if (mode !== 'auto') stDraw();
     if (!await akEnsure()) { TX.ok = false; TX.msg = ''; return; }
     TX.ok = true; const D = TX.data[l];
     await txFetch(l, mode === 'full' || !D || Date.now() - (D.full || 0) > 20 * 36e5);
     TX.msg = ''; TX.live = Date.now();
   } catch (e) { TX.ok = false; TX.msg = 'Anki не ответил: ' + (e.name === 'AbortError' ? 'слишком долго' : e.message); }
-  finally { TX.busy = false; stDraw(); txStatus(); if (S.lang !== l && location.hash === '#stats') setTimeout(txLoad, 0); }
+  finally { TX.busy = false; if (mode === 'auto' && $('.st.axp')) TX.stale = true; else { TX.stale = false; stDraw(); } txStatus(); if (S.lang !== l && location.hash === '#stats') setTimeout(txLoad, 0); }
 }
 
 /* ---------- one pass over the log ---------- */
@@ -1425,7 +1429,7 @@ function stAnki(){
   const ld = txLoad();
   stDraw(true);
   clearInterval(TX.timer);
-  TX.timer = setInterval(() => { if (location.hash !== '#stats') { clearInterval(TX.timer); TX.timer = null; return; } if (document.visibilityState === 'visible' && !TX.busy) txLoad('live'); }, 30000);
+  TX.timer = setInterval(() => { if (location.hash !== '#stats') { clearInterval(TX.timer); TX.timer = null; return; } if (document.visibilityState === 'visible' && !TX.busy) txLoad('auto'); }, 30000);
   return ld;
 }
 function stDraw(first){
@@ -1438,7 +1442,7 @@ function stDraw(first){
   const sc = el.scrollTop; el.outerHTML = stHtml(C); const n = $('.st.axp'); n.scrollTop = sc; stBind();
 }
 const stStatus = () => { const D = TX.data[S.lang];
-  const t = TX.busy ? (TX.msg || 'смотрю, что нового в Anki…') : TX.msg ? TX.msg : TX.ok === false ? `Anki закрыт${D?.at ? ' · данные на ' + new Date(D.at).toLocaleString('ru', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}) : ''}` : TX.live ? 'Anki · обновлено в ' + txHM(TX.live) : '';
+  const t = TX.busy ? (TX.msg || 'смотрю, что нового в Anki…') : TX.msg ? TX.msg : TX.ok === false ? `Anki закрыт${D?.at ? ' · данные на ' + new Date(D.at).toLocaleString('ru', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}) : ''}` : TX.live ? 'Anki · обновлено в ' + txHM(TX.live) + (TX.stale ? ' · есть новые ответы' : '') : '';
   return `<span class="akdot ${TX.ok ? 'on' : ''}"></span>${esc(t)}${TX.busy ? '' : ` <button class="mini" data-a="live">обновить</button>`}`; };
 function txStatus(){ const el = $('#axst'); if (el) el.innerHTML = stStatus(); }
 const stCard = (q, answer, body, cls = '') => `<section class="card wide stq ${cls}"><span class="eye">${q}</span><p class="sta">${answer}</p>${body}</section>`;
@@ -1807,6 +1811,7 @@ function writePage(){
 /* ---------- router ---------- */
 let swUntil = 0, swDefer = null;
 function route(silent){
+  bgStale = false;   // the new page is drawn from the current data anyway
   document.body.classList.toggle('sess', location.hash === '#s' || (location.hash.startsWith('#t-') && !DESK()));   // computer: the topic page keeps the menu
   document.body.classList.toggle('wfull', location.hash === '#write');   // прописи: the whole screen
   if (!PLAN || switching) return;
