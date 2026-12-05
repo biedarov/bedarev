@@ -130,16 +130,22 @@ const wordStats = (lang = S.lang) => lang === 'ja' ? (JA ? {known: JA.words.filt
 const TL = (date, lang = S.lang) => ((S.time[date] ??= {})[lang] ??= {});
 // grammar minutes are kept per device («gram:<device>») and added up, so the phone and the computer never overwrite each other
 const DEV = localStorage.getItem('lcm-dev') || (() => { const d = Math.random().toString(36).slice(2, 8); try { localStorage.setItem('lcm-dev', d); } catch (e) {} return d; })();
-const sec = (date, k, lang = S.lang) => { const o = S.time[date]?.[lang]; if (!o) return 0; if (k !== 'gram') return o[k] || 0; let t = 0; for (const x in o) if (x === 'gram' || x.startsWith('gram:')) t += o[x] || 0; return t; };
-const dayT = (date, lang = S.lang) => ['anki', 'phon', 'gram'].reduce((a, k) => a + sec(date, k, lang), 0);
+const sec = (date, k, lang = S.lang) => { const o = S.time[date]?.[lang]; if (!o) return 0; if (k !== 'gram' && k !== 'self') return o[k] || 0; let t = 0; for (const x in o) if (x === k || x.startsWith(k + ':')) t += o[x] || 0; return t; };
+const dayT = (date, lang = S.lang) => ['anki', 'phon', 'gram', 'self'].reduce((a, k) => a + sec(date, k, lang), 0);
 const h2 = (s, p = 2) => (s / 3600).toFixed(p);
-const add = (k, s, lang = S.lang) => { const o = TL(today(), lang), key = k === 'gram' ? 'gram:' + DEV : k; o[key] = (o[key] || 0) + s; };
+const add = (k, s, lang = S.lang) => { const o = TL(today(), lang), key = k === 'gram' || k === 'self' ? k + ':' + DEV : k; o[key] = (o[key] || 0) + s; };
 let tk = Date.now(), lastAct = 0;
 ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(e => addEventListener(e, () => lastAct = Date.now(), {passive: true, capture: true}));
-setInterval(() => { const now = Date.now(); if (document.visibilityState === 'visible' && now - lastAct < 90e3 && /^#(s|t-|lessons|jsheet|jmap|pinyin)/.test(location.hash)) { add('gram', Math.min(10, (now - tk) / 1000)); persist(); } tk = now; }, 5000);
+setInterval(() => { const now = Date.now(); if (document.visibilityState === 'visible' && now - lastAct < 90e3) { const g = /^#(s|t-|lessons|jsheet|jmap|pinyin)/.test(location.hash) ? 'gram' : /^#(write|words|hard)/.test(location.hash) ? 'self' : null; if (g) { add(g, Math.min(10, (now - tk) / 1000)); persist(); } } tk = now; }, 5000);
 /* one-time clean-up (25 Nov): the old timer counted grammar while a page was merely open, and one bucket held all three languages.
    Grammar minutes before 25 November go (nobody studied then, the pages were open); phonetics belongs to Chinese;
    Anki is filled in again from Anki's own log by language. The old state is kept in localStorage «lcm40-backup-v2». */
+/* the phonetics watched 23 Nov - 4 Dec without ticks (5 Dec): days 1-8 the syllables parts, days 9-12 tone pairs 1-4.
+   «phon» of that date is raised to the video length (never added: running it again changes nothing; the merge keeps the larger). */
+function phonPast(){
+  const L = [600, 600, 600, 469, 600, 600, 600, 469, 1113, 1052, 1138, 1256];
+  L.forEach((v, i) => { const o = TL(addDays('2026-11-23', i), 'zh'); if (!(o.phon >= v)) o.phon = v; });
+}
 function migrateTime(X){
   const S0 = S; if (X) S = X;
   try { migrate1(); } finally { if (X) S = S0; }
@@ -272,7 +278,7 @@ let charsP; const loadChars = () => charsP ??= fetch('/l/data/chars.json').then(
 /* ---------- Word List: one page for every language (a second tab for the script's signs where there are any) ---------- */
 const strip = s => s.normalize('NFD').replace(new RegExp('[\\u0300-\\u036f]', 'g'), '').toLowerCase().replace(/[\s']/g, '');
 const WF = {zh: {tab: 'w', grp: 0, st: 'all', q: ''}, ja: {tab: 'w', grp: 0, st: 'all', q: ''}, de: {tab: 'w', grp: 0, st: 'all', q: ''}};
-const stZh = w => (akOn() && AK.langs.zh?.st?.[w.h]) || (learned(w.d) ? 'known' : 'new');
+const stZh = w => AK?.langs?.zh?.st?.[w.h] || 'new';   // the last Anki data, even of an earlier day; never a guess from the plan days
 const WLA = {
   zh: {cls: '', grp: 'день', tabs: [['w', 'Слова'], ['c', 'Иероглифы']], rd: 'чтение', rdc: 'py', ph: 'pinyin · english', load: () => (loadTones(), loadChars()), ok: () => !!CH,
     groups: () => PLAN.days.filter(x => !x.review).map(x => x.d), title: () => '',
@@ -315,7 +321,7 @@ function wlRender(){
   const list = all.filter(x => (q || !F.grp || x.g === F.grp) && (F.st === 'all' || (F.st === 'known' ? x.st === 'known' : x.st !== 'known')) && (!q || x.s.includes(qa) || x.s.includes(qb)));
   const cnt = {}; list.forEach(x => cnt[x.g] = (cnt[x.g] || 0) + 1);
   const unit = F.tab === 'w' ? pl(list.length, 'слово', 'слова', 'слов') : lang === 'ja' ? 'кандзи' : pl(list.length, 'знак', 'знака', 'знаков');
-  let h = `<div class="wct"><b>${list.length}</b> ${unit} · <span class="tok">выучено ${list.filter(x => x.st === 'known').length}</span></div><div class="lh"><span class="eye">${F.tab === 'w' ? 'слово' : 'знак'}</span><span class="eye pl">${A.rd}</span><span class="eye x">перевод</span></div>`, cur = null;
+  let h = `<div class="wct"><b>${list.length}</b> ${unit} · <span class="tok">выучено ${list.filter(x => x.st === 'known').length}</span> · учу ${list.filter(x => x.st === 'learning').length}${!AK ? ' · <span class="mute">нет данных Anki</span>' : AK.day !== today() ? ` · <span class="mute">Anki на ${new Date(AK.at).toLocaleString('ru', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'})}</span>` : ''} <span class="mute">· выучено = интервал от 21 дня</span></div><div class="lh"><span class="eye">${F.tab === 'w' ? 'слово' : 'знак'}</span><span class="eye pl">${A.rd}</span><span class="eye x">перевод</span></div>`, cur = null;
   for (const x of list) {
     if (x.g !== cur) { cur = x.g; const ti = A.title(cur); h += `<div class="dh"><b>${A.grp.toUpperCase()} ${cur}</b>${ti ? `<span lang="${lang}">${esc(ti)}</span>` : ''}<span class="num">· ${cnt[cur]}</span></div>`; }
     const pk = lang === 'zh' ? (x.h || x.c) : null;
@@ -891,7 +897,7 @@ async function akSync(){
       const span = Math.min(365, dIdx(PLAN_START, today()) + 1), t0 = Date.parse(PLAN_START + 'T04:00:00');
       const due = await akCall('findCards', {query: q + ' is:due'}), rated = await akCall('findCards', {query: q + ' rated:1'}), ratedAll = await akCall('findCards', {query: q + ' rated:' + span}),
         all = ratedAll.length ? Object.values(await akCall('getReviewsOfCards', {cards: ratedAll})).flat().filter(r => r.id >= t0) : [], revs = all.filter(r => r.id >= td.getTime()), nids = await akCall('findNotes', {query: q}),
-        revN = await akCall('findNotes', {query: q + ' is:review'}), lrnN = await akCall('findNotes', {query: q + ' is:learn'});
+        revN = await akCall('findNotes', {query: q + ' is:review'}), lrnN = await akCall('findNotes', {query: q + ' is:learn'}), matN = await akCall('findNotes', {query: q + ' prop:ivl>=21'});   // learned = interval of 21+ days (5 Dec): one pass out of the learning steps is not «learned»
       const rd = {}; all.forEach(r => { const k = isoD(dayDate(dayNo(r.id))), x = rd[k] ??= [0, 0, 0, 0]; x[0]++; if (r.ease === 1) x[1]++; if (r.type === 1) { x[2]++; if (r.ease > 1) x[3]++; } });   // per day: answers, «again», reviews, reviews right
       const bl = bd[lang] = {}; all.forEach(r => { const k = isoD(dayDate(dayNo(r.id))); bl[k] = (bl[k] || 0) + (r.time || 0) / 1000; });
       const L = out.langs[lang] = {due: due.length, rated: rated.length, secs: Math.round(revs.reduce((a, r) => a + (r.time || 0), 0) / 1000)};
@@ -907,7 +913,7 @@ async function akSync(){
       }
       if (lang === 'de') { L.wNew = (await akCall('findCards', {query: q + ' is:new'})).length; L.wIntro = (await akCall('findCards', {query: q + ' introduced:1'})).length; L.since = (await akCall('findCards', {query: q + ' introduced:' + span})).length; L.newAll = L.wNew; }
       // word states by note: zh = Hanzi field; ja words = Kanji or reading, ja kanji = third field of «Kanji» notes
-      const rv = new Set(revN), lr = new Set(lrnN), info = await akCall('notesInfo', {notes: nids}), st = {}, kst = {};
+      const rv = new Set(matN), lr = new Set([...revN, ...lrnN]), info = await akCall('notesInfo', {notes: nids}), st = {}, kst = {};
       for (const n of info) { if (!n || !n.fields) continue; const f = akFields(n), s = rv.has(n.noteId) ? 'known' : lr.has(n.noteId) ? 'learning' : 'new', get = k => (f.find(x => x[0] === k) || [])[1];
         if (lang === 'zh') { const h = get('Hanzi'); if (h) st[h] = s; }
         else if (n.modelName === 'Kanji') { const k = f[2]?.[1]; if (k) kst[k] = s; }
@@ -978,7 +984,7 @@ function akCloudPut(){ if (!akOn()) return; if (!akCode) { akCode = akNewCode();
 async function akCloudGet(){
   if (!akCode) return;
   let d = null; try { d = await akRpc('lcm_get', {p_code: akCode}); } catch (e) { return; }
-  if (!d || d.day !== today() || (AK && AK.day === today() && AK.at >= d.at)) return;
+  if (!d || (AK && AK.at >= d.at)) return;   // the newest Anki data wins, of any day (word states); today's numbers still need akOn()
   AK = d; hardSave(d); try { localStorage.setItem('lcm-anki', JSON.stringify(AK)); } catch (e) {}
   akTime(d.bd); akWords(d);
   akApply(); track(); persist(); akUI(); bgRedraw();
@@ -1066,9 +1072,9 @@ function akTime(bd){ if (!bd) return; for (const [l, o] of Object.entries(bd)) {
 function akWords(A){ for (const l of ['ja', 'de']) { const x = A?.langs?.[l]; if (x?.since != null && x.newAll != null) (S.wk ??= {})[l] = {since: x.since, total: x.since + x.newAll, at: A.at}; } }
 /* word states from Anki override the ones baked into the site */
 function akApply(){
-  const ja = akOn() && AK.langs.ja;
+  const ja = AK?.langs?.ja;
   if (ja && JA) { JA.words.forEach(w => { const s = ja.st?.[w.h]; if (s) w.s = s; }); JA.chars.forEach(c => { const s = ja.kst?.[c.h]; if (s) c.s = s; }); }
-  const de = akOn() && AK.langs.de;   // German cards keep the word with its article in «Back»
+  const de = AK?.langs?.de;   // German cards keep the word with its article in «Back»
   if (de?.st && DE) DE.words.forEach(w => { const s = de.st[(w.a ? w.a + ' ' : '') + w.h] || de.st[w.h]; if (s) w.s = s; });
 }
 /* ---------- трудные слова: forgotten after being learned (lapses), tagged leech, or stuck in learning ----------
@@ -1172,7 +1178,7 @@ function hardPage(){
     $('#hpt').onclick = e => { const s = e.target.closest('[data-s]'); if (!s) return; const k = s.dataset.s; hardSort = hardSort.k === k ? {k, d: -hardSort.d} : {k, d: ['w', 'm', 'n', 'p'].includes(k) ? 1 : -1}; rows(); };
   });
 }
-const wKnown = w => akOn() && AK.langs.zh?.st?.[w.h] ? AK.langs.zh.st[w.h] === 'known' : learned(w.d);
+const wKnown = w => AK?.langs?.zh?.st?.[w.h] === 'known';
 function akUI(){
   const el = $('#ak'); if (!el) return;
   el.innerHTML = akOn() ? `<span class="akdot on"></span><span>Подключено · ${new Date(AK.at).toTimeString().slice(0, 5)}</span><button class="mini" id="akr">обновить</button>`
@@ -1406,7 +1412,7 @@ function stats(){
   // hours of THIS language, every day from the plan's start to today
   const ds = []; for (let d = P.start; d <= t; d = addDays(d, 1)) ds.push(d);
   const show21 = ds.slice(-21), mx = Math.max(.5, ...show21.map(d => dayT(d) / 3600)), Wd = 900, H = 170, bw = Math.min(30, (Wd - 40) / Math.max(show21.length, 1) - 6);
-  const KC = [['anki', 'var(--ink)', 'Anki'], ['phon', 'var(--mute)', 'фонетика'], ['gram', 'var(--ok)', 'грамматика']].filter(([k]) => k !== 'phon' || lang === 'zh');
+  const KC = [['anki', 'var(--ink)', 'Anki'], ['phon', 'var(--mute)', 'фонетика'], ['gram', 'var(--ok)', 'грамматика'], ['self', 'var(--dim)', 'иероглифы и слова']].filter(([k]) => k !== 'phon' || lang === 'zh');
   let bars = '';
   show21.forEach((d, i) => { let y = H - 20; const x = 30 + i * (bw + 6);
     KC.forEach(([k, c]) => { const hh = sec(d, k) / 3600 / mx * (H - 40); if (hh > .5) { y -= hh; bars += `<rect x="${x}" y="${y}" width="${bw}" height="${hh}" rx="3" fill="${c}"><title>${d.slice(8)}.${d.slice(5, 7)} · ${k} ${Math.round(sec(d, k) / 60)} мин</title></rect>`; } });
@@ -1463,7 +1469,7 @@ function stDeadline(C){
   const span = Math.min(14, C.N - 1), pace = span > 0 ? (known - C.K[i - span][1]) / span : 0, paceP = C.N > 28 ? (C.K[i - 14][1] - C.K[i - 28][1]) / 14 : null;
   const proj = Math.round(known + pace * left), need = Math.max(0, (target - known) / left), exam = isoDn(AX_EXAM), projE = Math.round(known + pace * Math.max(0, exam - t));
   const ok = proj >= target;
-  const answer = known >= target ? `Всё уже выучено: ${txN(known)} из ${txN(target)}.`
+  const answer = known >= target ? `Всё уже начато: ${txN(known)} из ${txN(target)}.`
     : ok ? `Успеваешь. При темпе <b>+${txN(pace, 1)}</b> в день к ${txDay(end)} будет около <b>${txN(Math.min(proj, target))}</b> из ${txN(target)}.`
     : `Не успеваешь. При темпе <b>+${txN(pace, 1)}</b> в день к ${txDay(end)} будет около <b>${txN(Math.max(known, proj))}</b> из ${txN(target)} — не хватит <b class="tbad">${txN(target - Math.max(known, proj))}</b>. Нужно <b>+${txN(Math.ceil(need))}</b> в день.`;
   // chart: the line so far, my pace to the deadline (dashed), what is needed (green dashed), the target
@@ -1480,10 +1486,10 @@ function stDeadline(C){
       <line class="${ok ? 'pace' : 'pace bad'}" x1="${X(t)}" y1="${Y(known)}" x2="${X(end)}" y2="${Y(Math.max(0, proj))}"/>
       ${!ok && known < target ? `<line class="need" x1="${X(t)}" y1="${Y(known)}" x2="${X(end)}" y2="${Y(target)}"/>` : ''}
       <circle cx="${X(t)}" cy="${Y(known)}" r="4"/></svg></div>
-    <div class="stkv">${[['выучено сейчас', txN(known), `из ${txN(target)}`], ['темп за 2 недели', (pace >= 0 ? '+' : '') + txN(pace, 1) + ' / день', paceP != null ? txDl(pace - paceP, 1, false, ' к прошлым 2 нед.') : ''],
+    <div class="stkv">${[['начато сейчас', txN(known), `из ${txN(target)}`], ['темп за 2 недели', (pace >= 0 ? '+' : '') + txN(pace, 1) + ' / день', paceP != null ? txDl(pace - paceP, 1, false, ' к прошлым 2 нед.') : ''],
       ['нужно до ' + txDay(end), '+' + txN(need, 1) + ' / день', `осталось ${left} ${pl(left, 'день', 'дня', 'дней')}`], ['к экзамену 1 июня', '≈ ' + txN(Math.min(target, Math.max(known, projE))), projE >= target ? 'все слова' : `при этом темпе`]]
       .map(([l, v, s]) => `<div><span class="eye">${l}</span><b class="num">${v}</b><small>${s}</small></div>`).join('')}</div>
-    <div class="calg"><span><i style="background:var(--ink)"></i>выучено</span><span><i style="background:${ok ? 'var(--ok)' : 'var(--bad)'}"></i>если учить как сейчас</span>${!ok && known < target ? '<span><i style="background:var(--warn)"></i>как нужно, чтобы успеть</span>' : ''}</div>`;
+    <div class="calg"><span><i style="background:var(--ink)"></i>начато</span><span><i style="background:${ok ? 'var(--ok)' : 'var(--bad)'}"></i>если учить как сейчас</span>${!ok && known < target ? '<span><i style="background:var(--warn)"></i>как нужно, чтобы успеть</span>' : ''}</div>`;
   return stCard('успеваю ли к сроку', answer, body);
 }
 
@@ -1515,9 +1521,9 @@ function stCost(C){
   const t = C.td, W = []; for (let w = 0; w < 8; w++) { const b = t - w * 7, a = b - 6; if (b < C.d0) break; const o = txAgg(C, a, b); W.push({a, b, o, net: o.kB - o.kA, min: o.ms / 6e4}); }
   const cost = w => w.net > 0 ? w.min / w.net : null, perH = w => w.min > 0 ? w.net / (w.min / 60) : null;
   const w0 = W[0], w1 = W[1], c0 = cost(w0), c1 = w1 ? cost(w1) : null;
-  const answer = c0 == null ? `За эту неделю выученных слов не прибавилось — потрачено ${txN(w0.min)} мин.`
-    : `Одно выученное слово стоит <b>${txN(c0, 1)} мин</b>${c1 != null ? `, неделю назад стоило ${txN(c1, 1)} мин — ${c0 < c1 ? '<span class="tok">дешевле</span>' : c0 > c1 ? '<span class="tbad">дороже</span>' : 'так же'}` : ''}. За час Anki прибавляется ${txN(perH(w0), 1)} слова.`;
-  const body = `<table class="axt"><tr><th>неделя</th><th>время</th><th>новых</th><th>выучено</th><th>мин/слово</th><th>слов/час</th></tr>
+  const answer = c0 == null ? `За эту неделю начатых слов не прибавилось — потрачено ${txN(w0.min)} мин.`
+    : `Одно начатое слово стоит <b>${txN(c0, 1)} мин</b>${c1 != null ? `, неделю назад стоило ${txN(c1, 1)} мин — ${c0 < c1 ? '<span class="tok">дешевле</span>' : c0 > c1 ? '<span class="tbad">дороже</span>' : 'так же'}` : ''}. За час Anki прибавляется ${txN(perH(w0), 1)} слова.`;
+  const body = `<table class="axt"><tr><th>неделя</th><th>время</th><th>новых</th><th>начато</th><th>мин/слово</th><th>слов/час</th></tr>
     ${W.map((w, k) => `<tr class="${k ? '' : 'on'}"><td>${k ? `${txDay(w.a)} — ${txDay(w.b)}` : '7 дней'}</td><td class="num">${txN(w.min)} мин</td><td class="num">${txN(w.o.nw)}</td><td class="num ${w.net < 0 ? 'tbad' : ''}">${w.net > 0 ? '+' : ''}${txN(w.net)}</td><td class="num"><b>${cost(w) == null ? '—' : txN(cost(w), 1)}</b></td><td class="num">${perH(w) == null ? '—' : txN(perH(w), 1)}</td></tr>`).join('')}</table>`;
   return stCard('сколько стоит одно слово', answer, body, 'half');
 }
@@ -1526,11 +1532,11 @@ function stCost(C){
 function stLeak(C){
   const t = C.td, W = []; for (let w = 7; w >= 0; w--) { const b = t - w * 7, a = b - 6; if (b < C.d0) continue; const o = txAgg(C, a, b); W.push({a, b, g: o.g, l: o.l}); }
   const w0 = W[W.length - 1], share = w0.g ? w0.l / w0.g * 100 : null;
-  const answer = !w0.g && !w0.l ? 'За неделю ничего не выучено и не забыто.' : `За неделю выучено <b class="tok">+${txN(w0.g)}</b>, забыто <b class="tbad">−${txN(w0.l)}</b>${share != null ? ` — на каждые 10 новых выученных ${txN(share / 10, 1)} старых теряется` : ''}.`;
+  const answer = !w0.g && !w0.l ? 'За неделю ничего не начато и не забыто.' : `За неделю начато <b class="tok">+${txN(w0.g)}</b>, забыто <b class="tbad">−${txN(w0.l)}</b>${share != null ? ` — на каждые 10 новых ${txN(share / 10, 1)} старых теряется` : ''}.`;
   const Wd = 440, H = 200, PT = 14, PB = 24, mid = PT + (H - PT - PB) * .6, mx = Math.max(1, ...W.map(w => Math.max(w.g, w.l))), st = Wd / W.length, bw = st * .5, sc = v => v / mx * (mid - PT);
-  const bars = W.map((w, k) => { const x = k * st + (st - bw) / 2; return `<g><title>${txDay(w.a)} — ${txDay(w.b)}: выучено +${w.g}, забыто −${w.l}</title><rect class="up" x="${x}" y="${(mid - sc(w.g)).toFixed(1)}" width="${bw}" height="${sc(w.g).toFixed(1)}" rx="2"/><rect class="dn" x="${x}" y="${mid}" width="${bw}" height="${(sc(w.l) * .66).toFixed(1)}" rx="2"/>
+  const bars = W.map((w, k) => { const x = k * st + (st - bw) / 2; return `<g><title>${txDay(w.a)} — ${txDay(w.b)}: начато +${w.g}, забыто −${w.l}</title><rect class="up" x="${x}" y="${(mid - sc(w.g)).toFixed(1)}" width="${bw}" height="${sc(w.g).toFixed(1)}" rx="2"/><rect class="dn" x="${x}" y="${mid}" width="${bw}" height="${(sc(w.l) * .66).toFixed(1)}" rx="2"/>
     ${w.g ? `<text x="${x + bw / 2}" y="${(mid - sc(w.g) - 4).toFixed(1)}" text-anchor="middle">+${w.g}</text>` : ''}${w.l ? `<text x="${x + bw / 2}" y="${(mid + sc(w.l) * .66 + 11).toFixed(1)}" text-anchor="middle">−${w.l}</text>` : ''}<text x="${x + bw / 2}" y="${H - 5}" text-anchor="middle">${txDay(w.a)}</text></g>`; }).join('');
-  return stCard('сколько забываю', answer, `<div class="chart axc"><svg viewBox="0 0 ${Wd} ${H}" role="img" aria-label="Выучено и забыто по неделям"><line class="g" x1="0" x2="${Wd}" y1="${mid}" y2="${mid}"/>${bars}</svg></div><div class="calg"><span><i style="background:var(--ok)"></i>стало выученным</span><span><i style="background:var(--bad)"></i>было выучено и забыто</span></div>`, 'half');
+  return stCard('сколько забываю', answer, `<div class="chart axc"><svg viewBox="0 0 ${Wd} ${H}" role="img" aria-label="Начато и забыто по неделям"><line class="g" x1="0" x2="${Wd}" y1="${mid}" y2="${mid}"/>${bars}</svg></div><div class="calg"><span><i style="background:var(--ok)"></i>стало начатым</span><span><i style="background:var(--bad)"></i>было начато и забыто</span></div>`, 'half');
 }
 
 /* 5 · where memory is lost */
@@ -1552,7 +1558,7 @@ function stWhere(C){
       return `<g><title>${h}:00 — удержание ${p == null ? '—' : txN(p, 1) + '%'}, ответов ${x[0]}</title>${x[0] >= 15 ? `<rect class="${p >= 85 ? 'up' : p >= 70 ? 'mid' : 'dn'}" x="${xx}" y="${Y(p).toFixed(1)}" width="${bw}" height="${(H - PB - Y(p)).toFixed(1)}" rx="2"/><text x="${xx + bw / 2}" y="${(Y(p) - 4).toFixed(1)}" text-anchor="middle">${txN(p)}</text>` : ''}<text x="${xx + bw / 2}" y="${H - 5}" text-anchor="middle">${h}</text></g>`; }).join('')}</svg></div>`; })();
   const body = `<div class="stw"><div><span class="eye">по тому, когда слово было повторено</span>${C.rb.map((x, k) => row(AGE[k], x[1], x[0])).join('')}</div>
       <div><span class="eye">по месту в сессии</span>${C.pos.map((x, k) => row(POS[k], x[1], x[0])).join('')}</div></div>
-    ${hrSvg ? `<span class="eye sth2">по часам · последние 60 дней</span>${hrSvg}` : ''}<p class="axfoot">Удержание — сколько уже выученных слов вспомнил на повторении. Показаны только группы, где хотя бы 15 ответов.</p>`;
+    ${hrSvg ? `<span class="eye sth2">по часам · последние 60 дней</span>${hrSvg}` : ''}<p class="axfoot">Удержание — сколько начатых слов вспомнил на повторении. Показаны только группы, где хотя бы 15 ответов.</p>`;
   return stCard('где теряется память', answer, body);
 }
 /* the parts of the earlier Anki tab that stay: four numbers, one chart by day, the forecast, the retention table */
@@ -1560,7 +1566,7 @@ function stTiles(C){
   const i = C.N - 1, x = C.day[i], K = C.K[i], M = C.MT[i], t = C.td, dr = C.dr * 100, w7 = txAgg(C, t - 6, t), p7 = txAgg(C, t - 13, t - 7);
   const tile = (v, unit, label, sub, cls = '') => `<div class="card k ${cls}"><b class="num">${v}${unit ? `<span>${unit}</span>` : ''}</b><span class="eye">${label}</span><small class="axk">${sub}</small></div>`;
   const dayCh = d => d ? `${txDl(d)} за сегодня` : '<span class="mute">за сегодня без изменений</span>';
-  return `<div class="sttiles">${tile(txN(K[1]), '', 'выучено', dayCh(K[1] - K[0])) + tile(txN(M[1]), '', 'зрелые · от 21 дня', dayCh(M[1] - M[0]))
+  return `<div class="sttiles">${tile(txN(K[1]), '', 'начато', dayCh(K[1] - K[0])) + tile(txN(M[1]), '', 'зрелые · от 21 дня', dayCh(M[1] - M[0]))
     + tile(w7.r == null ? '—' : txN(w7.r, 1), w7.r == null ? '' : '%', 'удержание · 7 дней', w7.r != null && p7.r != null ? `${txDl(w7.r - p7.r, 1, false, ' п.п.')} к прошлой неделе` : `цель ${txN(dr)}%`, w7.r == null ? '' : w7.r >= dr ? 'kgood' : w7.r < dr - 10 ? 'kbad' : 'kmid')
     + tile(txN(x.n), '', 'ответов сегодня', `${txDl(x.n - C.ySame)} к этому часу вчера`)}</div>`;
 }
@@ -1589,9 +1595,9 @@ function stChart(C){
   STG = {PL, st, n, s, Wd, H, PT, ph};
   const lastV = vals[n - 1];
   if (sel) { const o = txAgg(C, sel[0], sel[1]), nd = sel[1] - sel[0] + 1;
-    var selTot = `<span class="stsel">${txDay(sel[0])} — ${txDay(sel[1])} · ${nd} ${pl(nd, 'день', 'дня', 'дней')}: <span class="mute">выучено</span> ${txDl(o.kB - o.kA) || '0'} <span class="mute">· ответов</span> ${txN(o.n)} <span class="mute">· удержание</span> ${o.r == null ? '—' : txN(o.r, 1) + '%'} <span class="mute">· время</span> ${txN(o.ms / 6e4)} мин <button class="mini" data-a="unsel">сбросить</button></span>`; }
+    var selTot = `<span class="stsel">${txDay(sel[0])} — ${txDay(sel[1])} · ${nd} ${pl(nd, 'день', 'дня', 'дней')}: <span class="mute">начато</span> ${txDl(o.kB - o.kA) || '0'} <span class="mute">· ответов</span> ${txN(o.n)} <span class="mute">· удержание</span> ${o.r == null ? '—' : txN(o.r, 1) + '%'} <span class="mute">· время</span> ${txN(o.ms / 6e4)} мин <button class="mini" data-a="unsel">сбросить</button></span>`; }
   const tot = sel ? selTot : m === 'known' ? `${txN(lastV)} <span class="mute">${txDl(lastV - vals[0])} за ${n} ${pl(n, 'день', 'дня', 'дней')}</span>`   : m === 'min' ? (() => { const t = nn.reduce((a, v) => a + v, 0), act = nn.filter(v => v > 0).length; return `${txN(t)} мин <span class="mute">за ${n} ${pl(n, 'день', 'дня', 'дней')} · в среднем ${txN(act ? t / act : 0)} мин в день занятий</span>`; })() : m === 'ans' ? `${txN(nn.reduce((a, v) => a + v, 0))} <span class="mute">ответов за ${n} ${pl(n, 'день', 'дня', 'дней')}</span>` : (() => { const o = txAgg(C, C.d0 + s, C.td); return `${o.r == null ? '—' : txN(o.r, 1) + '%'} <span class="mute">за ${n} ${pl(n, 'день', 'дня', 'дней')}</span>`; })();
-  return `<section class="card wide stq"><div class="sth"><span class="eye">по дням</span><div class="stctl"><div class="seg">${[['known', 'Выучено'], ['min', 'Время'], ['ans', 'Ответы'], ['ret', 'Удержание']].map(([k, l]) => `<button data-m="${k}" aria-pressed="${m === k}">${l}</button>`).join('')}</div>
+  return `<section class="card wide stq"><div class="sth"><span class="eye">по дням</span><div class="stctl"><div class="seg">${[['known', 'Начато'], ['min', 'Время'], ['ans', 'Ответы'], ['ret', 'Удержание']].map(([k, l]) => `<button data-m="${k}" aria-pressed="${m === k}">${l}</button>`).join('')}</div>
       <div class="seg">${[[7, 'Неделя'], [30, 'Месяц'], [0, 'Всё']].map(([k, l]) => `<button data-p="${k}" aria-pressed="${P === k}">${l}</button>`).join('')}</div></div></div>
     <p class="axtot num">${tot}</p><div class="chart axc stday"><svg viewBox="0 0 ${Wd} ${H}" role="img" aria-label="По дням">${band}${g}${body}${hit}</svg><div class="stro" hidden></div><div class="stvl" hidden></div></div>
     <p class="axfoot">Наведи на день — его цифры. Протяни мышью по графику — итоги за выделенные дни.</p></section>`;
@@ -1611,14 +1617,14 @@ function stRetention(C){
 }
 let STG = null;
 function stDayHtml(C, dn){ const j = dn - C.d0, d = C.day[j], k = C.K[j], r = txRet(d.ry[1] + d.rm[1], d.ry[0] + d.rm[0]);
-  return `<b>${dayDate(dn).toLocaleDateString('ru', {weekday: 'short', day: 'numeric', month: 'long'})}</b><span>выучено <b>${txN(k[1])}</b> ${txDl(k[1] - k[0]) || ''}</span><span>ответов <b>${d.n}</b>${d.again ? ` · «снова» ${d.again}` : ''}</span><span>удержание <b>${r == null ? '—' : txN(r, 1) + '%'}</b></span><span>новых ${d.nw} · ${txN(d.ms / 6e4)} мин</span>`; }
+  return `<b>${dayDate(dn).toLocaleDateString('ru', {weekday: 'short', day: 'numeric', month: 'long'})}</b><span>начато <b>${txN(k[1])}</b> ${txDl(k[1] - k[0]) || ''}</span><span>ответов <b>${d.n}</b>${d.again ? ` · «снова» ${d.again}` : ''}</span><span>удержание <b>${r == null ? '—' : txN(r, 1) + '%'}</b></span><span>новых ${d.nw} · ${txN(d.ms / 6e4)} мин</span>`; }
 function stChartBind(){
   const box = $('.stday'), sv = box && $('svg', box), ro = box && $('.stro', box), vl = box && $('.stvl', box), C = txCalc(S.lang); if (!sv || !C || !STG) return;
   const at = e => { const r = sv.getBoundingClientRect(), k = r.width / STG.Wd, x = (e.clientX - r.left) / k; return {k, j: Math.max(0, Math.min(STG.n - 1, Math.floor((x - STG.PL) / STG.st))), x}; };
   let drag = null;
   box.onmousemove = e => { const {k, j} = at(e), dn = C.d0 + STG.s + j, cx = (STG.PL + STG.st * (j + .5)) * k;
     vl.hidden = ro.hidden = false; vl.style.left = cx + 'px'; vl.style.top = STG.PT * k + 'px'; vl.style.height = STG.ph * k + 'px';
-    ro.innerHTML = drag ? (() => { const a = Math.min(drag, dn), b = Math.max(drag, dn), o = txAgg(C, a, b); return `<b>${txDay(a)} — ${txDay(b)}</b><span>выучено ${txDl(o.kB - o.kA) || '0'}</span><span>ответов <b>${txN(o.n)}</b></span><span>удержание <b>${o.r == null ? '—' : txN(o.r, 1) + '%'}</b></span>`; })() : stDayHtml(C, dn);
+    ro.innerHTML = drag ? (() => { const a = Math.min(drag, dn), b = Math.max(drag, dn), o = txAgg(C, a, b); return `<b>${txDay(a)} — ${txDay(b)}</b><span>начато ${txDl(o.kB - o.kA) || '0'}</span><span>ответов <b>${txN(o.n)}</b></span><span>удержание <b>${o.r == null ? '—' : txN(o.r, 1) + '%'}</b></span>`; })() : stDayHtml(C, dn);
     const w = ro.offsetWidth, bw = box.clientWidth; ro.style.left = Math.min(bw - w - 4, Math.max(4, cx + 14 + w > bw ? cx - w - 14 : cx + 14)) + 'px'; ro.style.top = STG.PT * k + 'px'; };
   box.onmouseleave = () => { if (!drag) vl.hidden = ro.hidden = true; };
   box.onmousedown = e => { if (e.button) return; e.preventDefault(); drag = C.d0 + STG.s + at(e).j;
@@ -1844,7 +1850,7 @@ addEventListener('hashchange', () => route());
 Promise.all(['/l/data/plan.json', '/l/data/words.json', '/l/data/lessons.json', '/l/data/pinyin.json', '/l/audio/map.json', '/l/data/zh_topics.json'].map(u => fetch(u, {cache: 'no-cache'}).then(r => r.json())))
   .then(([p, w, l, pin, am, zt]) => { PLAN = p; WORDS = w.words; LES = l.lessons; PIN = pin; AMAP = am; buildZT(zt);
     const need = S.lang === 'ja' ? [loadJa(), loadJg()] : S.lang === 'de' ? [loadDe(), loadDg()] : [];   // the language on screen loads before the first paint
-    migrateTime(); try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {}
+    migrateTime(); phonPast(); try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {}
     Promise.all(need).catch(() => {}).then(() => { route(); akSync(); stSync(); loadChars(); loadJa(); loadDe(); }); })
   .catch(() => { app.innerHTML = '<p class="mute" style="text-align:center;margin-top:30vh">Не удалось загрузить данные. Обнови страницу.</p>'; });
 })();
