@@ -120,8 +120,10 @@ function lexRows(lang){
   return R;
 }
 /* words known / all, for the rings and the statistics */
-const wordStats = (lang = S.lang) => lang === 'ja' ? (JA ? {known: JA.words.filter(w => w.s === 'known').length, total: JA.words.length} : {known: 0, total: 1})
-  : lang === 'de' ? (DE ? {known: DE.words.filter(w => w.s === 'known').length, total: DE.words.length} : {known: 0, total: 1}) : {known: WORDS.filter(wKnown).length, total: WORDS.length};
+// the home ring: words STARTED in Anki (on review or learning) of all words: the number that shows the pace of a 40-day plan
+// (5 Dec: «learned» = 21+ days stays near zero for weeks and is shown only in the Word List)
+const wordStats = (lang = S.lang) => lang === 'ja' ? (JA ? {known: JA.words.filter(w => w.s && w.s !== 'new').length, total: JA.words.length} : {known: 0, total: 1})
+  : lang === 'de' ? (DE ? {known: DE.words.filter(w => w.s && w.s !== 'new').length, total: DE.words.length} : {known: 0, total: 1}) : {known: WORDS.filter(w => stZh(w) !== 'new').length, total: WORDS.length};
 
 /* ---------- time: per language and day (the day ends at 04:00) ----------
    S.time[date][lang] = {anki, phon, gram} in seconds. Anki comes from Anki's own review log, phonetics = length of the
@@ -320,7 +322,7 @@ function wlRender(){
   const list = all.filter(x => (q || !F.grp || x.g === F.grp) && (F.st === 'all' || (F.st === 'known' ? x.st === 'known' : x.st !== 'known')) && (!q || x.s.includes(qa) || x.s.includes(qb)));
   const cnt = {}; list.forEach(x => cnt[x.g] = (cnt[x.g] || 0) + 1);
   const unit = F.tab === 'w' ? pl(list.length, 'слово', 'слова', 'слов') : lang === 'ja' ? 'кандзи' : pl(list.length, 'знак', 'знака', 'знаков');
-  let h = `<div class="wct"><b>${list.length}</b> ${unit} · <span class="tok">выучено ${list.filter(x => x.st === 'known').length}</span> · учу ${list.filter(x => x.st === 'learning').length}${!AK ? ' · <span class="mute">нет данных Anki</span>' : AK.day !== today() ? ` · <span class="mute">Anki на ${new Date(AK.at).toLocaleString('ru', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'})}</span>` : ''} <span class="mute">· выучено = интервал от 21 дня</span></div><div class="lh"><span class="eye">${F.tab === 'w' ? 'слово' : 'знак'}</span><span class="eye pl">${A.rd}</span><span class="eye x">перевод</span></div>`, cur = null;
+  let h = `<div class="wct"><b>${list.length}</b> ${unit} · <span class="tok">начато ${list.filter(x => x.st && x.st !== 'new').length}</span> · выучено ${list.filter(x => x.st === 'known').length}${!AK ? ' · <span class="mute">нет данных Anki</span>' : AK.day !== today() ? ` · <span class="mute">Anki на ${new Date(AK.at).toLocaleString('ru', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'})}</span>` : ''} <span class="mute">(выучено = интервал от 21 дня)</span></div><div class="lh"><span class="eye">${F.tab === 'w' ? 'слово' : 'знак'}</span><span class="eye pl">${A.rd}</span><span class="eye x">перевод</span></div>`, cur = null;
   for (const x of list) {
     if (x.g !== cur) { cur = x.g; const ti = A.title(cur); h += `<div class="dh"><b>${A.grp.toUpperCase()} ${cur}</b>${ti ? `<span lang="${lang}">${esc(ti)}</span>` : ''}<span class="num">· ${cnt[cur]}</span></div>`; }
     const pk = lang === 'zh' ? (x.h || x.c) : null;
