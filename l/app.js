@@ -41,7 +41,8 @@ function playRef(ref, btn){
   const a = audio = new Audio(SIL); a.play().catch(() => {});
   const [k, f] = ref.split('/');
   PACKS[k] ??= fetch(`/l/audio/pack_${k}.json`, {cache: 'no-cache'}).then(r => r.json()).catch(e => { delete PACKS[k]; throw e; });
-  PACKS[k].then(p => { if (audio !== a || !p[f]) return; a.src = 'data:audio/mpeg;base64,' + p[f]; a.onended = () => btn?.classList.remove('on'); return a.play(); }).catch(() => btn?.classList.remove('on'));
+  PACKS[k].then(p => { if (audio !== a || !p[f]) { a.dataset.gone = 1; return; } a.src = 'data:audio/mpeg;base64,' + p[f]; a.onended = () => btn?.classList.remove('on'); return a.play(); }).catch(() => { a.dataset.gone = 1; btn?.classList.remove('on'); });
+  return a;
 }
 const sayT = (t, b) => playRef(AMAP?.l[t], b), sayW = (h, b) => playRef(AMAP?.w[h]?.[0], b);
 let touched = false; addEventListener('pointerdown', () => touched = true, true); addEventListener('keydown', () => touched = true, true);
@@ -1238,6 +1239,10 @@ function quiz(items, o){
       refit();
       if (o.back === location.hash) P.querySelector('a').onclick = e => { e.preventDefault(); route(); }; return; }
     const {q, key} = items[i], me = i; let ans = false;
+    // after ANY answer the sentence is played first (5 Dec); a right answer moves on only when it has been heard
+    const HZQ = /[一-鿿][一-鿿，。？！、…]*/g, qSay = () => { if (S.lang !== 'zh') return null;
+      if (q.k === 'listen') return q.zh; if (q.k === 'fill') return q.zh.replace('＿', q.o[q.a]); if (q.k === 'order') return q.t.join('');
+      if (q.k === 'choice') { const a = q.o[q.a]; if (/[一-鿿]/.test(a)) return a; const m = q.q.match(HZQ); return m ? m.reduce((x, y) => y.length > x.length ? y : x) : null; } return null; };
     const next = () => { if (i !== me) return; i++; step(); };
     const fin = (good, extra = '') => { if (ans) return; ans = true; res[i] = good; if (good) ok++;
       const own = $('#wok', P) || $('#ock', P);   // write / order: their own button turns into «Дальше», no second one
@@ -1245,7 +1250,8 @@ function quiz(items, o){
       $('#fb').innerHTML = (good ? '<b class="tok">Верно</b> ' : '<b class="tbad">Неверно</b> ') + extra + (good ? '' : `${own ? '' : ' <button class="btn main nx" id="nx">Дальше</button>'} <button class="btn ovr" id="ovr" title="Мой ответ тоже правильный">Засчитать</button>`); bindPlay(P);
       $('#nx', P) && ($('#nx', P).onclick = next);
       $('#ovr', P) && ($('#ovr', P).onclick = () => { if (i !== me || res[i]) return; res[i] = true; ok++; $('#wa', P)?.classList.replace('wrong', 'right'); $$('.o.wrong', P).forEach(x => x.classList.remove('wrong')); next(); });
-      if (good) setTimeout(next, 900); };
+      const t = qSay(), a = t && AMAP?.l[t] ? sayT(t) : null;
+      if (good) { if (!a) return setTimeout(next, 900); const t0 = Date.now(), w = () => { if (i !== me) return; if (audio !== a || (a.ended && a.src !== SIL) || a.dataset.gone || Date.now() - t0 > 10000) return setTimeout(next, 450); setTimeout(w, 120); }; setTimeout(w, 300); } };
     const JA = S.lang === 'ja', DEq = S.lang === 'de', LC = JA ? 'ja' : DEq ? 'de' : 'zh', tx = x => JA || DEq ? rich(x) : esc(x), sent = q.ja ?? q.de ?? q.zh;
     const opts = (arr, allZh) => { const ord = shuffle(arr.map((x, j) => [x, j])); return [ord, `<div class="opts">${ord.map(([x, j], n) => `<button class="o ${allZh || HAN.test(x) ? LC : ''} in" style="animation-delay:${n * 50}ms" data-j="${j}"><kbd>${n + 1}</kbd><span>${tx(x)}</span></button>`).join('')}</div>`]; };
     let ord = [], body = '';
