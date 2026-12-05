@@ -93,16 +93,15 @@ const learned = d => !!S.done[d]?.a2;
 /* manual ticks (when Anki is not connected): per language and date */
 const tickOn = (lang, id) => !!S.tick?.[lang]?.[today()]?.[id];
 const tickSet = (lang, id, on) => { (((S.tick ??= {})[lang] ??= {})[today()] ??= {})[id] = on; };
-/* Chinese phonetics, by the plan day of the calendar (5 Dec): days 1-8 the syllables video in 10-minute parts, twice through;
-   days 9-20 one tone-pair video a day (1, 2, 3, 4 going round, each 3 times). Days before today are done (watched);
-   today's tick is kept per date (S.tick.zh[date].ph3). */
+/* Chinese phonetics, by the CURRENT plan day (planCur, the day you are on): days 1-8 the syllables video in 10-minute parts,
+   twice through; days 9-20 one tone-pair video a day (1, 2, 3, 4 going round). The row says only which video: no counters. */
 function phonRows(){
-  const P = PLAN.phonetics.pairs, v = PLAN.phonetics.syllables, k = pDayOf('zh'), done = tickOn('zh', 'ph3');
-  if (k <= v.until) { const parts = PH_PARTS(), p = (k - 1) % parts + 1, st = (p - 1) * v.perDay, end = Math.min(p * v.perDay * 60, v.sec), mm = s => Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0');
-    return [{id: 'ph3', man: true, done, t: `Слоги · часть ${p} из ${parts}`, links: [[v.video + '&t=' + st * 60 + 's', 'смотреть']], sec: end - st * 60, note: `${st}:00–${mm(end)}`}]; }
+  const P = PLAN.phonetics.pairs, v = PLAN.phonetics.syllables, k = planCur('zh'), done = !!S.done[k]?.ph3;
+  if (k <= v.until) { const parts = PH_PARTS(), p = (k - 1) % parts + 1, st = (p - 1) * v.perDay;
+    return [{id: 'ph3', d: k, man: true, done, t: `Слоги · часть ${p}`, links: [[v.video + '&t=' + st * 60 + 's', 'смотреть']], sec: Math.min(p * v.perDay * 60, v.sec) - st * 60}]; }
   const i = k - P.from; if (!P || i < 0 || i >= P.order.length) return [];
-  const n = P.order[i], x = P.videos[n - 1], seen = P.order.slice(0, i + 1).filter(y => y === n).length;
-  return [{id: 'ph3', man: true, done, t: `${x.t} · ${seen}-й раз из ${P.times}`, links: [[x.video, 'смотреть']], sec: x.sec, note: `${Math.round(x.sec / 60)} мин · до ${P.from + P.order.length - 1}-го дня`}];
+  const x = P.videos[P.order[i] - 1];
+  return [{id: 'ph3', d: k, man: true, done, t: `Тоновые пары · часть ${P.order[i]}`, links: [[x.video, 'смотреть']], sec: x.sec}];
 }
 /* Anki rows: the same for every language; with Anki connected they tick themselves, without it by hand. Words never hold the plan day. */
 function lexRows(lang){
