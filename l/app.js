@@ -73,7 +73,7 @@ function wordsDone(lang, k){
 }
 function dayDone(lang, k, L = learnedN(lang)){
   if (tgtD(lang, k) > L || !wordsDone(lang, k)) return false;
-  return lang !== 'zh' || k > PH_DAYS() || !!S.done[k]?.ph2;
+  return true;   // phonetics no longer holds a plan day (5 Dec): the tone-pair videos go by the calendar, one a day
 }
 function planCur(lang = S.lang, now = Date.now()){ if (lang === 'zh') zhSyncDays(); const L = learnedN(lang), s = pDayOf(lang, now); for (let k = 1; k <= s; k++) if (!dayDone(lang, k, L)) return k; return s; }
 /* the date each plan day was finished (for the calendar and the statistics: a late day stays a debt of ITS day) */
@@ -93,13 +93,15 @@ const learned = d => !!S.done[d]?.a2;
 /* manual ticks (when Anki is not connected): per language and date */
 const tickOn = (lang, id) => !!S.tick?.[lang]?.[today()]?.[id];
 const tickSet = (lang, id, on) => { (((S.tick ??= {})[lang] ??= {})[today()] ??= {})[id] = on; };
-/* Chinese phonetics: one long video (the syllables), 10 minutes a day for the first days; the next part follows the last ticked one */
+/* Chinese phonetics (5 Dec): 4 tone-pair videos, each 3 times, ONE video a day. Video 1 was already watched twice before;
+   then 1 once more and 2, 3, 4 going round (spacing: the same video comes back every 3 days). A tick is kept per date
+   (S.tick.zh[date].ph3), so the next video follows the days really watched, not the plan day. */
+const phDates = () => Object.entries(S.tick?.zh || {}).filter(([d, k]) => d < today() && k?.ph3).length;
 function phonRows(){
-  const ph = PLAN.phonetics, v = ph.syllables, n = PH_DAYS(); let d = 1; while (d <= n && S.done[d]?.ph2) d++;
-  d = Math.min(d, planCur('zh')); if (d > n) return [];   // an owed part first; once today's part is watched it stays ticked until the next plan day
-  const P = PH_PARTS(), p = (d - 1) % P + 1;   // the parts go round: day 5 = part 1 again
-  const st = (p - 1) * v.perDay, end = Math.min(p * v.perDay * 60, v.sec), mm = s => Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0'), len = end - st * 60;
-  return [{id: 'ph2', d, man: true, done: !!S.done[d]?.ph2, t: `Слоги · часть ${p} из ${P} · день ${d} из ${n}`, links: [[v.video + '&t=' + st * 60 + 's', 'смотреть']], sec: len, note: `${st}:00–${mm(end)}`}];
+  const P = PLAN.phonetics.pairs; if (!P) return [];
+  const c = phDates(), done = tickOn('zh', 'ph3'); if (c >= P.order.length) return [];
+  const n = P.order[c], v = P.videos[n - 1], seen = (P.before[n] || 0) + P.order.slice(0, c).filter(x => x === n).length + 1;
+  return [{id: 'ph3', man: true, done, t: `${v.t} · ${seen}-й раз из ${P.times}`, links: [[v.video, 'смотреть']], sec: v.sec, note: `${Math.round(v.sec / 60)} мин · день ${c + 1} из ${P.order.length}`}];
 }
 /* Anki rows: the same for every language; with Anki connected they tick themselves, without it by hand. Words never hold the plan day. */
 function lexRows(lang){
@@ -247,7 +249,7 @@ function home(){
       tp.onmouseleave = () => { pim.style.setProperty('--px', '0px'); pim.style.setProperty('--py', '0px'); }; }
     $$('.chk[data-k]').forEach(b => b.onclick = e => { e.stopPropagation(); if (b.disabled) return; const k = b.dataset.k, d = +b.dataset.d; let on;
       if (d) { const x = phonRows().find(r => r.id === k && r.d === d); on = !S.done[d]?.[k]; (S.done[d] ??= {})[k] = on; stamp('done:' + d + ':' + k); if (x?.sec) { const o = TL(t, 'zh'); o.phon = Math.max(0, (o.phon || 0) + (on ? x.sec : -x.sec)); } }   // a watched part counts its length   // a watched video counts its length
-      else { on = !tickOn(lang, k); tickSet(lang, k, on); stamp('tick:' + lang + ':' + today() + ':' + k); if (lang === 'zh' && k === 'a2') { const pd = planCur('zh'); for (let j = 1; j <= pd; j++) if (on || j === pd) { (S.done[j] ??= {}).a2 = on; stamp('done:' + j + ':a2'); } } }
+      else { on = !tickOn(lang, k); tickSet(lang, k, on); stamp('tick:' + lang + ':' + today() + ':' + k); if (k === 'ph3') { const x = phonRows()[0]; if (x?.sec) { const o = TL(t, 'zh'); o.phon = Math.max(0, (o.phon || 0) + (on ? x.sec : -x.sec)); } } if (lang === 'zh' && k === 'a2') { const pd = planCur('zh'); for (let j = 1; j <= pd; j++) if (on || j === pd) { (S.done[j] ??= {}).a2 = on; stamp('done:' + j + ':a2'); } } }
       persist(); b.closest('.task').classList.toggle('done', on); setTimeout(() => refresh(), 400); });
     $$('.task[data-go]').forEach(r => r.onclick = e => { if (!e.target.closest('a,button')) location.hash = r.dataset.go; });
     $('.sybar') && ($('.sybar').onclick = e => { e.stopPropagation(); pop.classList.remove('hide'); akUI(); setTimeout(() => $('#syi')?.focus(), 50); });
