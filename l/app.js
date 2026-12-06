@@ -323,7 +323,7 @@ function wlRender(){
   const list = all.filter(x => (q || !F.grp || x.g === F.grp) && (F.st === 'all' || (F.st === 'known' ? x.st === 'known' : x.st !== 'known')) && (!q || x.s.includes(qa) || x.s.includes(qb)));
   const cnt = {}; list.forEach(x => cnt[x.g] = (cnt[x.g] || 0) + 1);
   const unit = F.tab === 'w' ? pl(list.length, 'слово', 'слова', 'слов') : lang === 'ja' ? 'кандзи' : pl(list.length, 'знак', 'знака', 'знаков');
-  let h = `<div class="wct"><b>${list.length}</b> ${unit} · <span class="tok">начато ${list.filter(x => x.st && x.st !== 'new').length}</span> · выучено ${list.filter(x => x.st === 'known').length}${!AK ? ' · <span class="mute">нет данных Anki</span>' : AK.day !== today() ? ` · <span class="mute">Anki на ${new Date(AK.at).toLocaleString('ru', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'})}</span>` : ''} <span class="mute">(выучено = интервал от 21 дня)</span></div><div class="lh"><span class="eye">${F.tab === 'w' ? 'слово' : 'знак'}</span><span class="eye pl">${A.rd}</span><span class="eye x">перевод</span></div>`, cur = null;
+  let h = `<div class="wct"><b>${list.length}</b> ${unit} · <span class="tok">знаю ${list.filter(x => x.st === 'known').length}</span>${AK?.langs?.[lang]?.mat != null ? ` · <span class="mute">из них зрелых (от 21 дня) ${AK.langs[lang].mat}</span>` : ''}${!AK ? ' · <span class="mute">нет данных Anki</span>' : AK.day !== today() ? ` · <span class="mute">Anki на ${new Date(AK.at).toLocaleString('ru', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'})}</span>` : ''}</div><div class="lh"><span class="eye">${F.tab === 'w' ? 'слово' : 'знак'}</span><span class="eye pl">${A.rd}</span><span class="eye x">перевод</span></div>`, cur = null;
   for (const x of list) {
     if (x.g !== cur) { cur = x.g; const ti = A.title(cur); h += `<div class="dh"><b>${A.grp.toUpperCase()} ${cur}</b>${ti ? `<span lang="${lang}">${esc(ti)}</span>` : ''}<span class="num">· ${cnt[cur]}</span></div>`; }
     const pk = lang === 'zh' ? (x.h || x.c) : null;
@@ -915,12 +915,12 @@ async function akSync(){
       }
       if (lang === 'de') { L.wNew = (await akCall('findCards', {query: q + ' is:new'})).length; L.wIntro = (await akCall('findCards', {query: q + ' introduced:1'})).length; L.since = (await akCall('findCards', {query: q + ' introduced:' + span})).length; L.newAll = L.wNew; }
       // word states by note: zh = Hanzi field; ja words = Kanji or reading, ja kanji = third field of «Kanji» notes
-      const rv = new Set(matN), lr = new Set([...revN, ...lrnN]), info = await akCall('notesInfo', {notes: nids}), st = {}, kst = {};
+      const rv = new Set(revN), lr = new Set(lrnN), info = await akCall('notesInfo', {notes: nids}), st = {}, kst = {};
       for (const n of info) { if (!n || !n.fields) continue; const f = akFields(n), s = rv.has(n.noteId) ? 'known' : lr.has(n.noteId) ? 'learning' : 'new', get = k => (f.find(x => x[0] === k) || [])[1];
         if (lang === 'zh') { const h = get('Hanzi'); if (h) st[h] = s; }
         else if (n.modelName === 'Kanji') { const k = f[2]?.[1]; if (k) kst[k] = s; }
         else { const k = get('Kanji') || get('Back'); if (k) st[k] = s; } }
-      L.st = st; if (lang === 'ja') L.kst = kst; L.rd = rd; L.started = new Set([...revN, ...lrnN]).size; L.revd = revN.length;
+      L.st = st; L.mat = matN.length; if (lang === 'ja') L.kst = kst;   // marks: «знаю» = on review in Anki (6 Dec: 21+ days marked only 5 words); 21+ days only counted L.rd = rd; L.started = new Set([...revN, ...lrnN]).size; L.revd = revN.length;
       try { L.hard = await akHard(q, lang); } catch (e) {}
     }
     try { out.plan = await akPlan(out); } catch (e) { out.plan = {err: e.message}; }
