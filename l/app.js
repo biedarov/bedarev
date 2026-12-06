@@ -307,11 +307,12 @@ function wordlist(arg){
         <label><span class="eye">${A.grp}</span><select id="fg">${opts()}</select>${lang === 'zh' ? `<button class="ftoday" id="ftd">↓ сегодня · день ${planCur('zh')}</button>` : ''}</label>
         <label><span class="eye">статус</span>${seg('fs', F.st, [['all', 'все'], ['known', 'знаю'], ['learn', 'учу']])}</label>
         <label><span class="eye">поиск</span><input type="text" id="fq" value="${esc(F.q)}" placeholder="${A.ph}"></label>
+        ${lang === 'zh' ? '<div class="wbox"><span class="eye">прописи</span><div class="wbar" id="wbar"></div></div>' : ''}
       </div></div>
     <section class="card list" id="list"></section></div>`, '', () => {
     $$('.tabs button').forEach(b => b.onclick = () => { F.tab = b.dataset.tab; $$('.tabs button').forEach(x => x.setAttribute('aria-pressed', x === b)); wlRender(); });
     $('#fg').onchange = e => { F.grp = +e.target.value; wlRender(); };
-    $('#ftd') && ($('#ftd').onclick = e => { e.preventDefault(); const d = planCur('zh'); if (F.grp || F.q) { F.grp = 0; F.q = ''; $('#fg').value = '0'; $('#fq').value = ''; wlRender(); } $(`.dh[data-g="${d}"]`)?.scrollIntoView({block: 'start', behavior: 'smooth'}); });
+    $('#ftd') && ($('#ftd').onclick = e => { e.preventDefault(); const d = planCur('zh'); if (F.grp || F.q) { F.grp = 0; F.q = ''; $('#fg').value = '0'; $('#fq').value = ''; wlRender(); } const hs = $$('.dh[data-g]'), h = hs.filter(x => +x.dataset.g <= d).pop() || hs[0]; h?.scrollIntoView({block: 'start', behavior: 'smooth'}); });   // a day without words (review day 7, 14...): the last day before it
     $$('#fs button').forEach(b => b.onclick = () => { F.st = b.dataset.v; $$('#fs button').forEach(x => x.setAttribute('aria-pressed', x === b)); wlRender(); });
     $('#fq').oninput = e => { F.q = e.target.value; wlRender(); };
     Promise.resolve(A.load()).then(() => { const sel = $('#fg'); if (sel && sel.options.length < 2) sel.innerHTML = opts(); wlRender(); });
@@ -338,14 +339,12 @@ function wlRender(){
 }
 /* the bar under the Word List: how many characters are picked, and the way to the прописи */
 function wBar(){
-  const side = $('.wl .side'); let b = $('#wbar'); if (!side) { b?.classList.remove('on'); return; }
-  if (!b || b.parentNode !== side) { b?.remove(); b = document.createElement('div'); b.id = 'wbar'; b.className = 'wbar'; side.appendChild(b); }
-  const n = wChars().length, on = S.lang === 'zh' && n > 0 && location.hash.startsWith('#words');
-  b.classList.toggle('on', on); if (!on) return;   // the list gets room at the bottom so the bar covers nothing
-  b.innerHTML = `<span>${wSel().length} ${pl(wSel().length, 'слово', 'слова', 'слов')} · ${n} ${pl(n, 'иероглиф', 'иероглифа', 'иероглифов')}</span><button class="x" id="wbx">сбросить</button><a href="#write">Писать</a>`;
-  $('#wbx').onclick = () => { S.wsel = {list: [], at: Date.now()}; persist(); $$('.wpk2.on').forEach(x => x.classList.remove('on')); wBar(); };
+  const b = $('#wbar'); if (!b) return;
+  const n = wChars().length, w = wSel().length;
+  b.innerHTML = n ? `<span class="wt">${w} ${pl(w, 'слово', 'слова', 'слов')} · ${n} ${pl(n, 'иероглиф', 'иероглифа', 'иероглифов')}</span><button class="x" id="wbx">сбросить</button><a href="#write">Писать</a>`
+    : `<span class="wt mute">отметь слова галочкой</span><a href="#write" aria-disabled="true">Писать</a>`;
+  $('#wbx', b) && ($('#wbx', b).onclick = () => { S.wsel = {list: [], at: Date.now()}; persist(); $$('.wpk2.on').forEach(x => x.classList.remove('on')); wBar(); });
 }
-addEventListener('hashchange', () => { if (!location.hash.startsWith('#words')) { $('#wbar')?.classList.remove('on'); document.body.classList.remove('wbaron'); } });
 function wlFly(r, x, tap){
   if (S.lang === 'zh') { if (x.h) r.dataset.h = x.h; else r.dataset.c = x.c; return openFly(r, tap); }
   const was = flyKey; S.lang === 'ja' ? jaFly(r, x.i) : deFly(r, x.i);

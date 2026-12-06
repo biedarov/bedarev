@@ -158,7 +158,7 @@ main:has(>.wl){max-width:none}
 .tabs button{height:30px;padding:0 14px;border:1px solid var(--line);border-bottom:0;border-radius:11px 11px 0 0;background:var(--c2);font-size:12px;font-weight:800;color:var(--mute);position:relative;top:1px;transition:color .2s}
 .tabs button[aria-pressed="true"]{background:var(--c1);color:var(--ink)}
 .filters{padding:16px;display:flex;flex-direction:column;gap:14px;border-top-left-radius:6px}
-.filters label{display:flex;flex-direction:column;gap:6px}
+.filters label,.filters .wbox{display:flex;flex-direction:column;gap:6px}
 .seg{display:flex;gap:2px;padding:2px;border-radius:10px;border:1px solid var(--line);background:var(--c2)}
 .seg button{flex:1;height:28px;border:0;border-radius:8px;background:none;font-size:11.5px;font-weight:800;color:var(--mute);transition:background .2s,color .2s}
 .seg button[aria-pressed="true"]{background:var(--c1);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
@@ -436,10 +436,13 @@ body.wfull{background-image:none!important}
 .wpk2 svg{width:12px;height:12px;stroke:var(--inv);stroke-width:3;fill:none;opacity:0}
 .row:hover .wpk2,.wpk2.on{opacity:1} .wpk2.on{background:var(--ink);border-color:var(--ink)} .wpk2.on svg{opacity:1}
 @media (hover:none){ .wpk2{opacity:.6} }
-.wbar{display:none;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-top:12px;padding:12px 12px 12px 16px;border-radius:16px;background:var(--ink);color:var(--inv);font-size:13px;font-weight:700;box-shadow:0 18px 40px -18px #000;transition:opacity .2s,transform .25s var(--ease)}
-.wbar.on{display:flex} .wbar span{flex:1 1 100%} .wbar .x{margin-left:-14px}
+/* прописи block: always in the filters card, nothing pops in or out; only the text and the button state change */
+.wbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;font-size:13px;font-weight:700;color:var(--ink)}
+.wbar .wt{order:-2;flex:1 1 100%;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:color .2s} .wbar .wt.mute{color:var(--mute);font-weight:600}
+.wbar button,.wbar a{all:unset;cursor:pointer;font-size:12.5px;font-weight:800;border-radius:999px;transition:opacity .2s,background .2s,color .2s}
+.wbar .x{color:var(--mute);padding:6px 4px} .wbar .x:hover{color:var(--ink)}
+.wbar a{order:-1;flex:1;text-align:center;padding:9px 14px;background:var(--ink);color:var(--inv)} .wbar a[aria-disabled=true]{opacity:.3;pointer-events:none}
 .ftoday{all:unset;cursor:pointer;margin-top:8px;font-size:12.5px;font-weight:800;color:var(--mute)} .ftoday:hover{color:var(--ink)}
-.wbar button,.wbar a{all:unset;cursor:pointer;padding:7px 14px;border-radius:999px;font-weight:800} .wbar .x{color:color-mix(in srgb,var(--inv) 60%,transparent)} .wbar a{background:var(--inv);color:var(--ink)}
 /* трудные слова: a quiet pill under the date, and a list window */
 .hardb{margin-top:12px;display:inline-flex;align-items:center;gap:7px;height:26px;padding:0 10px 0 9px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--mute);font-size:11.5px;font-weight:700;transition:color .2s,border-color .2s,background .2s}
 .hardb i{width:6px;height:6px;border-radius:50%;background:var(--bad);opacity:.75} .hardb i.off{background:var(--dim)}
@@ -576,7 +579,7 @@ body.wfull{background-image:none!important}
   .gc{width:14px;height:14px;border-radius:4px}
   .gkey{display:none}
   .wl .tabs{padding-left:8px}
-  .filters{display:grid;grid-template-columns:76px minmax(0,1fr);gap:8px;padding:10px} .filters .eye{display:none} .filters label{gap:0}
+  .filters{display:grid;grid-template-columns:76px minmax(0,1fr);gap:8px;padding:10px} .filters .eye{display:none} .filters label{gap:0} .filters .wbox{grid-column:1/-1;order:4;gap:0}
   .filters label:nth-child(2){grid-column:1/-1;order:3}
   .lh{display:none} .wct{padding:10px 14px 2px}
   .fly{max-height:62vh;overflow:auto}
