@@ -875,7 +875,7 @@ function fitPanel(P){
 // 8765 is AnkiConnect's default; on this computer it is taken, so AnkiConnect is set to 8766 (webBindPort)
 const AK_PORTS = [8766, 8765], AK_DECK = {zh: 'Mandarin', ja: 'Japanese', de: 'German'};
 let AK = null, akBusy = false, akErr = '', AK_URL = null;
-try { const t = JSON.parse(localStorage.getItem('lcm-anki') || 'null'); if (t && t.day === today()) AK = t; } catch (e) {}
+try { const t = JSON.parse(localStorage.getItem('lcm-anki') || 'null'); if (t?.langs) AK = t; } catch (e) {}   // the last Anki data of any day (word marks); today's numbers check akOn()
 let akQ = Promise.resolve();
 function akCall(action, params = {}, ms = 8000){ const run = akQ.then(() => akCall1(action, params, ms)); akQ = run.catch(() => {}); return run; }
 async function akCall1(action, params, ms){
@@ -1047,7 +1047,7 @@ async function stPush(){
 window.stSchedule = (ms = 800) => { if (!akCode || stApplying) return; stDirty = true; clearTimeout(stT); stT = setTimeout(() => { stT = null; stPush(); }, ms); };
 /* NO background redraw (asked many times, 4 Dec): synced or Anki data only mark the page stale; it is redrawn when the user
    opens another page (route draws from fresh data) or comes back to the tab. Never on a timer while the user looks at it. */
-let bgStale = false; const bgRedraw = () => { bgStale = true; };
+let bgStale = false; const BOOT = Date.now(); const bgRedraw = () => { if (Date.now() - BOOT < 20000) { bgStale = false; stApplyNow(); } else bgStale = true; };   // the first data right after opening the page is drawn at once; later only marked
 function bgFlush(){ if (!bgStale) return; bgStale = false; stApplyNow(); }
 function stApply(){ bgRedraw(); }
 function stApplyNow(){ if (!busy && !SS && PLAN && /^#?(home|words.*|lessons|hard)?$/.test(location.hash.replace('#', ''))) { stApplying = true; try { refresh(); } finally { stApplying = false; } } }
