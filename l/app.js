@@ -304,13 +304,14 @@ function wordlist(arg){
   show(`<div class="wl ${A.cls}">
     <div class="side"><div class="tabs">${A.tabs.map(([v, l]) => `<button data-tab="${v}" aria-pressed="${F.tab === v}">${l}</button>`).join('')}</div>
       <div class="card filters">
-        <label><span class="eye">${A.grp}</span><select id="fg">${opts()}</select></label>
+        <label><span class="eye">${A.grp}</span><select id="fg">${opts()}</select>${lang === 'zh' ? `<button class="ftoday" id="ftd">↓ сегодня · день ${planCur('zh')}</button>` : ''}</label>
         <label><span class="eye">статус</span>${seg('fs', F.st, [['all', 'все'], ['known', 'знаю'], ['learn', 'учу']])}</label>
         <label><span class="eye">поиск</span><input type="text" id="fq" value="${esc(F.q)}" placeholder="${A.ph}"></label>
       </div></div>
     <section class="card list" id="list"></section></div>`, '', () => {
     $$('.tabs button').forEach(b => b.onclick = () => { F.tab = b.dataset.tab; $$('.tabs button').forEach(x => x.setAttribute('aria-pressed', x === b)); wlRender(); });
     $('#fg').onchange = e => { F.grp = +e.target.value; wlRender(); };
+    $('#ftd') && ($('#ftd').onclick = e => { e.preventDefault(); const d = planCur('zh'); if (F.grp || F.q) { F.grp = 0; F.q = ''; $('#fg').value = '0'; $('#fq').value = ''; wlRender(); } $(`.dh[data-g="${d}"]`)?.scrollIntoView({block: 'start', behavior: 'smooth'}); });
     $$('#fs button').forEach(b => b.onclick = () => { F.st = b.dataset.v; $$('#fs button').forEach(x => x.setAttribute('aria-pressed', x === b)); wlRender(); });
     $('#fq').oninput = e => { F.q = e.target.value; wlRender(); };
     Promise.resolve(A.load()).then(() => { const sel = $('#fg'); if (sel && sel.options.length < 2) sel.innerHTML = opts(); wlRender(); });
@@ -325,7 +326,7 @@ function wlRender(){
   const unit = F.tab === 'w' ? pl(list.length, 'слово', 'слова', 'слов') : lang === 'ja' ? 'кандзи' : pl(list.length, 'знак', 'знака', 'знаков');
   let h = `<div class="wct"><b>${list.length}</b> ${unit} · <span class="tok">знаю ${list.filter(x => x.st === 'known').length}</span>${AK?.langs?.[lang]?.mat != null ? ` · <span class="mute">из них зрелых (от 21 дня) ${AK.langs[lang].mat}</span>` : ''}${!AK ? ' · <span class="mute">нет данных Anki</span>' : AK.day !== today() ? ` · <span class="mute">Anki на ${new Date(AK.at).toLocaleString('ru', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'})}</span>` : ''}</div><div class="lh"><span class="eye">${F.tab === 'w' ? 'слово' : 'знак'}</span><span class="eye pl">${A.rd}</span><span class="eye x">перевод</span></div>`, cur = null;
   for (const x of list) {
-    if (x.g !== cur) { cur = x.g; const ti = A.title(cur); h += `<div class="dh"><b>${A.grp.toUpperCase()} ${cur}</b>${ti ? `<span lang="${lang}">${esc(ti)}</span>` : ''}<span class="num">· ${cnt[cur]}</span></div>`; }
+    if (x.g !== cur) { cur = x.g; const ti = A.title(cur); h += `<div class="dh" data-g="${cur}"><b>${A.grp.toUpperCase()} ${cur}</b>${ti ? `<span lang="${lang}">${esc(ti)}</span>` : ''}<span class="num">· ${cnt[cur]}</span></div>`; }
     const pk = lang === 'zh' ? (x.h || x.c) : null;
     h += `<div class="row ${x.st === 'known' ? 'learned' : ''} ${x.rd ? '' : 'nr'}" data-n="${x.n}">${x.word}${x.rd ? `<span class="${A.rdc}">${x.rd}</span>` : ''}<span class="en">${x.tr}</span>${pk ? `<button class="wpk2 ${wSel().includes(pk) ? 'on' : ''}" data-pk="${esc(pk)}" aria-label="в прописи"><svg viewBox="0 0 12 12"><path d="M2 6.5 5 9.5 10 3"/></svg></button>` : ''}</div>`;
   }
@@ -337,9 +338,10 @@ function wlRender(){
 }
 /* the bar under the Word List: how many characters are picked, and the way to the прописи */
 function wBar(){
-  let b = $('#wbar'); if (!b) { b = document.createElement('div'); b.id = 'wbar'; b.className = 'wbar'; document.body.appendChild(b); }
+  const side = $('.wl .side'); let b = $('#wbar'); if (!side) { b?.classList.remove('on'); return; }
+  if (!b || b.parentNode !== side) { b?.remove(); b = document.createElement('div'); b.id = 'wbar'; b.className = 'wbar'; side.appendChild(b); }
   const n = wChars().length, on = S.lang === 'zh' && n > 0 && location.hash.startsWith('#words');
-  b.classList.toggle('on', on); document.body.classList.toggle('wbaron', on); if (!on) return;   // the list gets room at the bottom so the bar covers nothing
+  b.classList.toggle('on', on); if (!on) return;   // the list gets room at the bottom so the bar covers nothing
   b.innerHTML = `<span>${wSel().length} ${pl(wSel().length, 'слово', 'слова', 'слов')} · ${n} ${pl(n, 'иероглиф', 'иероглифа', 'иероглифов')}</span><button class="x" id="wbx">сбросить</button><a href="#write">Писать</a>`;
   $('#wbx').onclick = () => { S.wsel = {list: [], at: Date.now()}; persist(); $$('.wpk2.on').forEach(x => x.classList.remove('on')); wBar(); };
 }

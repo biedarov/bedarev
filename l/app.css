@@ -436,9 +436,9 @@ body.wfull{background-image:none!important}
 .wpk2 svg{width:12px;height:12px;stroke:var(--inv);stroke-width:3;fill:none;opacity:0}
 .row:hover .wpk2,.wpk2.on{opacity:1} .wpk2.on{background:var(--ink);border-color:var(--ink)} .wpk2.on svg{opacity:1}
 @media (hover:none){ .wpk2{opacity:.6} }
-.wbar{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);opacity:0;pointer-events:none;z-index:40;display:flex;align-items:center;gap:14px;padding:8px 8px 8px 18px;border-radius:999px;background:var(--ink);color:var(--inv);font-size:13px;font-weight:700;box-shadow:0 18px 40px -18px #000;transition:opacity .2s,transform .25s var(--ease)}
-.wbar.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
-body.wbaron .wl::after{content:'';display:block;height:84px}
+.wbar{display:none;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-top:12px;padding:12px 12px 12px 16px;border-radius:16px;background:var(--ink);color:var(--inv);font-size:13px;font-weight:700;box-shadow:0 18px 40px -18px #000;transition:opacity .2s,transform .25s var(--ease)}
+.wbar.on{display:flex} .wbar span{flex:1 1 100%} .wbar .x{margin-left:-14px}
+.ftoday{all:unset;cursor:pointer;margin-top:8px;font-size:12.5px;font-weight:800;color:var(--mute)} .ftoday:hover{color:var(--ink)}
 .wbar button,.wbar a{all:unset;cursor:pointer;padding:7px 14px;border-radius:999px;font-weight:800} .wbar .x{color:color-mix(in srgb,var(--inv) 60%,transparent)} .wbar a{background:var(--inv);color:var(--ink)}
 /* трудные слова: a quiet pill under the date, and a list window */
 .hardb{margin-top:12px;display:inline-flex;align-items:center;gap:7px;height:26px;padding:0 10px 0 9px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--mute);font-size:11.5px;font-weight:700;transition:color .2s,border-color .2s,background .2s}
