@@ -304,7 +304,7 @@ function wordlist(arg){
   show(`<div class="wl ${A.cls}">
     <div class="side"><div class="tabs">${A.tabs.map(([v, l]) => `<button data-tab="${v}" aria-pressed="${F.tab === v}">${l}</button>`).join('')}</div>
       <div class="card filters">
-        <label><span class="eye">${A.grp}</span><select id="fg">${opts()}</select>${lang === 'zh' ? `<button class="ftoday" id="ftd">↓ сегодня · день ${planCur('zh')}</button>` : ''}</label>
+        <label><span class="eye">${A.grp}</span><select id="fg">${opts()}</select></label>
         <label><span class="eye">статус</span>${seg('fs', F.st, [['all', 'все'], ['known', 'знаю'], ['learn', 'учу']])}</label>
         <label><span class="eye">поиск</span><input type="text" id="fq" value="${esc(F.q)}" placeholder="${A.ph}"></label>
         ${lang === 'zh' ? '<div class="wbox"><span class="eye">прописи</span><div class="wbar" id="wbar"></div></div>' : ''}
@@ -312,7 +312,6 @@ function wordlist(arg){
     <section class="card list" id="list"></section></div>`, '', () => {
     $$('.tabs button').forEach(b => b.onclick = () => { F.tab = b.dataset.tab; $$('.tabs button').forEach(x => x.setAttribute('aria-pressed', x === b)); wlRender(); });
     $('#fg').onchange = e => { F.grp = +e.target.value; wlRender(); };
-    $('#ftd') && ($('#ftd').onclick = e => { e.preventDefault(); const d = planCur('zh'); if (F.grp || F.q) { F.grp = 0; F.q = ''; $('#fg').value = '0'; $('#fq').value = ''; wlRender(); } const hs = $$('.dh[data-g]'), h = hs.filter(x => +x.dataset.g <= d).pop() || hs[0]; h?.scrollIntoView({block: 'start', behavior: 'smooth'}); });   // a day without words (review day 7, 14...): the last day before it
     $$('#fs button').forEach(b => b.onclick = () => { F.st = b.dataset.v; $$('#fs button').forEach(x => x.setAttribute('aria-pressed', x === b)); wlRender(); });
     $('#fq').oninput = e => { F.q = e.target.value; wlRender(); };
     Promise.resolve(A.load()).then(() => { const sel = $('#fg'); if (sel && sel.options.length < 2) sel.innerHTML = opts(); wlRender(); });
@@ -1720,6 +1719,30 @@ if (SITE) addEventListener('popstate', () => { const k = LK.find(x => location.p
 setLang((STANDALONE ? S.lang : SITE) || S.lang || 'zh'); brandTo(LANGS[S.lang]);
 
 
+// Word List (zh): the ↓ key brings today's plan day to the top, just under the column header; once there, ↓ scrolls as usual
+function wlToday(){
+  let d; try { d = planCur('zh'); } catch (e) { return false; }   // the plan may still be loading
+  const hs = $$('.dh[data-g]'), h = hs.filter(x => +x.dataset.g <= d).pop() || hs[0]; if (!h || !h.offsetParent) return false;
+  // whichever box really scrolls in this layout: the list itself, the Word List block, or the whole page
+  let sc = h.parentElement;
+  while (sc && !(sc.scrollHeight > sc.clientHeight + 2 && (sc === document.documentElement || /(auto|scroll)/.test(getComputedStyle(sc).overflowY)))) sc = sc.parentElement;
+  sc = sc || document.scrollingElement || document.documentElement; const page = sc === document.body || sc === document.documentElement;
+  // where the day header must stop: under the top bar (page scroll) and under the sticky column header
+  let top = page ? 0 : sc.getBoundingClientRect().top;
+  const nav = $('nav'); if (page && nav && /sticky|fixed/.test(getComputedStyle(nav).position)) top = Math.max(top, nav.getBoundingClientRect().bottom);
+  // the column header counts only where it really sticks: its scrolling box is the one we move
+  let lh = $('.lh'), lp = lh?.parentElement; while (lp && lp !== document.documentElement && getComputedStyle(lp).overflowY === 'visible') lp = lp.parentElement;
+  if (!lh || !lh.offsetParent || getComputedStyle(lh).position !== 'sticky' || !(lp === sc || (page && (lp === document.body || lp === document.documentElement)))) lh = null;
+  if (lh) top += lh.getBoundingClientRect().height + (parseFloat(getComputedStyle(lh).top) || 0);
+  const y = Math.round(h.getBoundingClientRect().top - top);
+  if (y <= 2) return false;
+  sc.scrollTo({top: sc.scrollTop + y, behavior: 'smooth'});
+  // when the scroll stops: line it up exactly (the list moves by a few pixels once its header sticks)
+  let done = false; const fix = () => { if (done) return; done = true; const t = lh ? lh.getBoundingClientRect().bottom : top, z = Math.round(h.getBoundingClientRect().top - t); if (Math.abs(z) > 1) sc.scrollBy({top: z, behavior: 'instant'}); };
+  (sc === document.documentElement ? window : sc).addEventListener('scrollend', fix, {once: true}); setTimeout(fix, 1500);
+  return true;
+}
+addEventListener('keydown', e => { if (e.key !== 'ArrowDown' || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || S.lang !== 'zh' || !location.hash.startsWith('#words') || e.target.closest?.('input,textarea,select')) return; if (wlToday()) e.preventDefault(); });
 addEventListener('keydown', e => { if (busy || location.hash === '#write' || e.target.closest?.('input,textarea,select')) return; const k = {Numpad7: 'zh', Numpad8: 'de', Numpad9: 'ja'}[e.code]; if (k) { e.preventDefault(); switchLang(k, true); } });   // numpad 7 8 9 = languages (kept on the computer: the user wants it)
 
 /* ---------- settings ---------- */
