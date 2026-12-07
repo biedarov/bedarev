@@ -327,7 +327,7 @@ async function door(note) {
     <div class="lift in">${c ? '<div class="shade"></div>' + passHTML(c) : '<div class="blank">' + CAVE.star() + '</div>'}</div>
     <div class="below in" style="animation-delay:.05s">${c ? '<div class="slot"></div>' : ''}
      <h1>${c ? L('Вставьте пропуск', 'Insert your pass') : L('Пропуска пока нет', 'No pass yet')}</h1>
-     <p>${c ? L('Опустите его в щель. Нажмите на него, чтобы осмотреть.', 'Slide it into the slot. Tap it to look at it.') : session ? L('Вы вошли в аккаунт. Выпустите пропуск для этого устройства.', 'You are signed in. Issue a pass for this device.') : L('Пропуск заменяет логин и пароль. Чтобы выпустить его, один раз войдите в свой аккаунт bedarev.', 'The pass replaces login and password. To issue it, sign in to your bedarev account once.')}</p>
+     <p>${c ? L('Опустите его в щель.', 'Slide it into the slot.') : session ? L('Вы вошли в аккаунт. Выпустите пропуск для этого устройства.', 'You are signed in. Issue a pass for this device.') : L('Пропуск заменяет логин и пароль. Чтобы выпустить его, один раз войдите в свой аккаунт bedarev.', 'The pass replaces login and password. To issue it, sign in to your bedarev account once.')}</p>
      ${c ? `<div class="st" id="st"><span class="chk"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 6.5l2.6 2.5L10 3.5"/></svg></span><span id="stt">${L('ждёт пропуск', 'waiting for the pass')}</span></div>`
       : `<form class="issue" onsubmit="return false">${session ? '' : `<input id="em" type="email" autocomplete="username" placeholder="${L('почта', 'email')}"><input id="pw0" type="password" autocomplete="current-password" placeholder="${L('пароль', 'password')}">`}<button class="btn main" id="iss">${L('Выпустить пропуск', 'Issue a pass')}</button></form><div class="ist${note ? ' bad' : ''}" id="ist">${note ? esc(note) : ''}</div>`}
      <div class="links">${c ? '' : `<a href="../math/">${L('Нет аккаунта? Создать', 'No account? Create one')}</a>`}</div>
@@ -363,7 +363,7 @@ async function door(note) {
     dy = Math.min(Math.max(0, e.clientY - y0), deep()); if (dy > 4) moved = true; pose(dy, Math.max(-8, Math.min(8, (e.clientX - x0) / 12)));
   };
   card.onpointerup = () => { if (!card.classList.contains('drag')) return; card.classList.remove('drag');
-    if (!moved) { pose(0); look(c); return; }
+    if (!moved) { pose(0); return; }
     if (dy > deep() * .35) go(); else pose(0); };
 }
 
@@ -490,6 +490,8 @@ function home() {
     const { data } = await sb.from('cave_cards').select('id, level').eq('id', me.id).is('revoked_at', null).maybeSingle();
     if (data) { if (data.level !== me.level) { me.level = data.level; await put('card', me); } user = session.user; home(); return; }
   }
+  // a pass the server no longer knows is dropped at once, before anyone tries to insert it
+  if (me) { try { await call({ action: 'challenge', card: me.id }); } catch (e) { if (e.message === 'unknown pass') { await del('card'); me = null; await sb.auth.signOut({ scope: 'local' }); } } }
   door();
 })();
 </script></body></html>
