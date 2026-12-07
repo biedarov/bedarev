@@ -1,4 +1,4 @@
-/* cave pass card: the star, and the back's guilloche drawn from the card's seed.
+/* cave: the star, the member card's guilloche drawn from its seed, the seal and the devices' patterns.
    The pattern is a picture of the card, not its key: it only says «this is your card». Same seed, same picture, on any device. */
 (() => {
   const STAR = 'M661 1239 c-91 -236 -168 -429 -172 -429 -3 0 -55 53 -115 118 -59 64 -113 122 -120 128 -9 7 -46 6 -125 -3 -62 -8 -115 -16 -118 -19 -3 -3 88 -98 202 -212 l208 -208 -115 -299 c-64 -164 -114 -300 -113 -302 2 -1 115 81 252 182 137 102 252 185 255 185 3 0 97 -75 209 -166 111 -91 205 -164 207 -161 3 2 -18 131 -46 285 l-50 280 62 59 c35 33 131 122 213 198 83 77 152 143 153 147 2 4 -25 8 -60 8 -34 0 -85 3 -113 6 l-50 5 -119 -105 c-66 -58 -121 -104 -122 -103 -2 1 -35 182 -74 402 -39 220 -74 408 -78 417 -5 11 -62 -126 -171 -413z m153 -510 c4 -23 -2 -32 -52 -67 l-57 -40 -32 27 -31 26 61 160 62 160 22 -120 c12 -66 24 -132 27 -146z';
@@ -72,5 +72,28 @@
     return `<svg class="cvback" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${s}</svg>`;
   }
 
-  window.CAVE = { star, mark, word, back, rng, rose };
+  // the star inside another svg: its top-left at x, y and h tall
+  const starIn = (x, y, h, cls = '') => `<svg class="${cls}" x="${f(x)}" y="${f(y)}" width="${f(h * 146 / 168)}" height="${f(h)}" viewBox="0 0 146 168"><path transform="translate(0,168) scale(.1,-.1)" d="${STAR}"/></svg>`;
+
+  /* the seal: a round dark seal with a guilloche and the star in the middle; the ring around it draws while it is checked */
+  function seal() {
+    let g = '';
+    const n = 16, p = 7;
+    for (let i = 0; i < n; i++) g += `<path d="${rose(60, 60, 31, 8.5, p, 3, 2 * p + 1, .8, i * 2 * Math.PI / (n * p), 420)}"/>`;
+    return `<svg class="sg" viewBox="0 0 120 120" aria-hidden="true"><circle class="ring" cx="60" cy="60" r="57" transform="rotate(-90 60 60)"/><circle class="disk" cx="60" cy="60" r="50"/><circle class="rim" cx="60" cy="60" r="46.5"/><g class="gl">${g}</g><circle class="hub" cx="60" cy="60" r="14.5"/>${starIn(51.6, 50.6, 19, 'sst')}</svg>`;
+  }
+
+  /* a device's pattern: one seed, one picture; three of them must be easy to tell apart at a glance */
+  function glyph(seed) {
+    const r = rng(String(seed));
+    const p = pick(r, [3, 4, 5, 6, 7, 8, 9]), q = p * pick(r, [2, 3]) + pick(r, [-1, 0, 1]);
+    const n = pick(r, [5, 8, 12, 16]), R = 22 + r() * 6, A = 6 + r() * 9, B = 2 + r() * 4.5, ph = r() * 6.28;
+    let s = '';
+    for (let i = 0; i < n; i++) s += `<path d="${rose(50, 50, R, A, p, B, q, ph, i * 2 * Math.PI / (n * p), 480)}"/>`;
+    const k = 1 + Math.floor(r() * 3);
+    for (let i = 0; i < k; i++) s += `<circle cx="50" cy="50" r="${f(3.5 + i * 3.5)}"/>`;
+    return `<svg class="glyph" viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width=".7">${s}</g></svg>`;
+  }
+
+  window.CAVE = { star, mark, word, back, rng, rose, starIn, seal, glyph };
 })();
