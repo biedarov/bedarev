@@ -835,7 +835,7 @@ function dropMath() { Object.keys(localStorage).filter(MATH_KEYS).forEach(k => l
 function gather(skipMath) {
   const N = 30, now = Date.now(), keys = Array.from({ length: N }, (_, i) => dkey(now - (N - 1 - i) * DAY)), at = Object.fromEntries(keys.map((k, i) => [k, i]));
   const M = { min: Array(N).fill(0), total: 0, days: new Set(), sites: [] };
-  for (const [id, name, key, path] of [['math', 'Math', 'lcm_state_v1', '../math/app/'], ['applied', 'Applied', 'lam_state_v1', null], ['biology', 'Biology', 'lbi_state_v1', null]]) {
+  for (const [id, name, key, path] of [['math', 'Math', 'lcm_state_v1', '../math/app/'], ['applied', 'Applied', 'lam_state_v1', '../math/applied/'], ['biology', 'Biology · beta', 'lbi_state_v1', '../math/biology/']]) {
     const st = skipMath ? {} : readJSON(key) || {}, sum = skipMath ? null : readJSON('bm_prof_' + id);
     const off = new Set(Object.values(st.sessions || {}).filter(r => r && r.off).map(r => r.id));
     let time = 0;

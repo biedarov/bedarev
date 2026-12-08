@@ -1,0 +1,93 @@
+/* The chapter's algorithms (#method/<chapter>): see applied/algos.js */
+.mt-math{font-family:KaTeX_Main,"Cambria Math","Times New Roman",serif;font-size:1.06em;letter-spacing:.005em}
+
+.al-banner{display:flex;align-items:center;gap:16px;margin-top:12px;padding:16px 20px;border:1px solid var(--accent3);border-radius:16px;background:var(--accent2);color:var(--text);text-decoration:none;transition:border-color .2s,transform .2s}
+.al-banner:hover{border-color:var(--accent);transform:translateY(-2px)}
+.al-banner div{flex:1;min-width:0}
+.al-banner b{display:block;font-size:1.04rem}
+.al-banner span{font-size:.84rem;color:var(--muted)}
+.al-banner em{font-family:var(--fd);font-style:normal;font-weight:600;font-size:.86rem;color:var(--accent);white-space:nowrap}
+
+.al-h1{margin:0;font-family:var(--fd);font-weight:800;font-size:clamp(1.3rem,3vw,1.9rem);letter-spacing:-.03em;line-height:1.18}
+.al-rec{margin:8px 0 0;color:var(--muted);font-size:.92rem;line-height:1.45;max-width:72ch}
+.al-now{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-top:16px;padding:18px 20px;border-radius:16px;background:var(--accent);color:#fff}
+.al-now>div:first-child{flex:1 1 260px;min-width:0}
+.al-now small{display:block;font-size:.74rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;opacity:.8}
+.al-now b{display:block;margin:3px 0;font-size:1.14rem;line-height:1.25}
+.al-now span{font-size:.86rem;opacity:.88}
+.al-now .btn{background:#fff;color:#0d0d10;border-color:#fff}
+.al-sec{margin-top:24px}
+.al-sec h2{margin:0 0 8px;font-size:.98rem;font-weight:700}
+.al-row{display:grid;grid-template-columns:12px minmax(0,1fr) auto 104px;gap:12px;align-items:center;padding:12px 14px;margin-top:6px;border:1px solid var(--border);border-radius:12px;background:var(--panel);color:var(--text);text-decoration:none;transition:border-color .15s}
+.al-row:hover{border-color:var(--accent)}
+.al-dot{width:10px;height:10px;border-radius:50%;background:var(--panel2);border:2px solid var(--border)}
+.al-dot.mid{background:var(--accent3);border-color:var(--accent)}
+.al-dot.ok{background:var(--accent);border-color:var(--accent)}
+.al-dot.due{background:var(--c2);border-color:var(--c2)}
+.al-rn{font-size:.93rem;font-weight:600;line-height:1.3}
+.al-rq{font-size:.76rem;color:var(--muted);white-space:nowrap}
+.al-rs{font-size:.76rem;color:var(--muted);text-align:right}
+.al-rs.ok{color:var(--accent)}
+.al-rs.due{color:var(--c2);font-weight:700}
+.al-pickrow,.al-next{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-top:24px;padding:16px 18px;border:1px solid var(--border);border-radius:14px;background:var(--panel)}
+.al-pickrow>div:first-child,.al-next>div:first-child{flex:1 1 260px;min-width:0}
+.al-pickrow b,.al-next b{display:block;font-size:1rem}
+.al-pickrow span,.al-next span{font-size:.85rem;color:var(--muted)}
+
+.al{margin-top:12px;padding:16px 18px}
+.al h3{margin:0;font-size:1.04rem;line-height:1.25}
+.al-flush{padding:0;overflow:hidden}
+.al-gap{margin-top:12px}
+.al-qcard{display:flex;align-items:center;gap:18px;margin-top:14px;padding:14px;border:1px solid var(--border);border-radius:14px;background:var(--panel)}
+.al-q{flex:1;min-width:0}
+.al-qimg{margin-top:7px;padding:8px;border-radius:9px;background:#fff}
+.al-qimg img{display:block;width:auto;max-width:min(100%,500px)!important;height:auto}
+.al-art{flex:0 0 140px}
+.al-exh{font-size:.76rem;font-weight:700;color:var(--muted)}
+.al-tbl{margin:0;padding:0;list-style:none}
+.al-tbl li{display:grid;grid-template-columns:26px minmax(0,1fr);gap:12px;padding:13px 16px;border-top:1px solid var(--border);font-size:.96rem;line-height:1.55}
+.al-tbl li:first-child{border-top:0}
+.al-tbl.ex li{grid-template-columns:26px minmax(0,1.1fr) minmax(0,1fr)}
+.al-tbl .al-th{padding:9px 16px;background:var(--panel2);font-size:.74rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.al-n{display:grid;place-items:center;width:25px;height:25px;border-radius:50%;background:var(--accent);color:#fff;font-size:.76rem;font-weight:700}
+.al-e{padding-left:14px;border-left:2px solid var(--accent3)}
+.katex{font-size:1.1em}
+.al-tbl .katex-html{white-space:normal}
+.al-wrong{margin:12px 0 0;padding:10px 13px;border:1px solid var(--c1);border-radius:10px;font-size:.88rem;line-height:1.42}
+.al-blank{text-align:center;padding:34px 20px}
+.al-blank p{margin:8px 0 16px;color:var(--muted)}
+.al-acts{margin-top:14px}
+.al-paper{margin-top:12px}
+.al-opts{display:grid;gap:7px;margin-top:12px}
+.al-opt{width:100%;padding:12px 14px;border:1px solid var(--border);border-radius:11px;background:var(--panel);color:var(--text);font:inherit;font-size:.93rem;font-weight:600;text-align:left;cursor:pointer;transition:border-color .15s}
+.al-opt:hover{border-color:var(--accent)}
+.al-opt.bad{border-color:var(--c1);opacity:.55;cursor:default}
+.al-rows{display:grid;gap:5px;margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--panel2)}
+.al-rows>div{display:grid;grid-template-columns:82px minmax(0,1fr);gap:10px;align-items:baseline}
+.al-rows span:first-child{font-size:.74rem;font-weight:600;color:var(--muted)}
+
+/* the small force diagrams */
+.m-svg{display:block;width:100%;height:auto;color:var(--text)}
+.m-svg line,.m-svg ellipse,.m-svg circle,.m-svg path{fill:none}
+.m-st{stroke:currentColor;stroke-width:1.2}
+.m-st2{stroke:var(--muted);stroke-width:1.1}
+.m-dash{stroke:var(--muted);stroke-width:.8;stroke-dasharray:2.4 2.4}
+.m-dash.m-acc{stroke:var(--accent)}
+.m-f,.m-f2{stroke:var(--accent);stroke-width:1.7}
+.m-g{stroke:var(--text);stroke-width:1.4}
+.m-f-h,.m-f2-h{fill:var(--accent);stroke:none}
+.m-g-h{fill:var(--text);stroke:none}
+.m-svg circle.m-bob{fill:var(--text);stroke:none}
+.m-svg circle.m-mark{fill:var(--muted);stroke:none}
+.m-tl{font:italic 600 8.5px KaTeX_Main,Georgia,serif;fill:var(--text)}
+.m-f-t,.m-f2-t{fill:var(--accent)}
+
+@media (max-width:640px){
+  .al-qcard{flex-direction:column;align-items:stretch}
+  .al-art{flex:none;max-width:150px}
+  .al-tbl .al-th{display:none}
+  .al-tbl.ex li{grid-template-columns:26px minmax(0,1fr)}
+  .al-tbl.ex .al-e{grid-column:2;margin-top:2px}
+  .al-row{grid-template-columns:12px minmax(0,1fr) auto}
+  .al-rq{display:none}
+}

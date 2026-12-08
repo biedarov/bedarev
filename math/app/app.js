@@ -21,6 +21,9 @@
     searchHint: ['Поиск: 2019 p1 q7, тема, заметка…', 'Search: 2019 p1 q7, topic, note…'],
     symbols: '∑ ∫ ∂ ∇ π √ Δ θ λ φ ∑ ∫ ∂ ∇ π √ Δ θ λ φ ∑ ∫ ∂ ∇', // the ring on the «Миф» emblem
     studyCache: 'bm_study_cache', // the hosted site's study data cache
+    // the chapters whose exams are whole questions, shown on the chapter's card (engine.js: WHOLE_CH)
+    whole: ['1-1', '1-2', '1-3', '1-4', '1-5', '1-6', '1-7', '1-8', '1-9', '1-10', '1-11', '1-12',
+      '2-1', '2-2', '2-3', '2-4', '2-5', '2-6', '2-7', '2-8', '2-9', '2-10'],
     legendary: false, // ranks 13–16 (engine.js: LEGENDARY)
   };
   const D = window.LC_DATA;
@@ -52,6 +55,38 @@
   /* ---------- static data ---------- */
   const Q = D.questions, QBY = {};
   Q.forEach(q => { QBY[q.id] = q; });
+  /* ---------- whole questions (2026-11-23) ----------
+     A question drawn by tools/render_exam.py (window.LC_EXAM) is always shown WHOLE, in one format, with the parts of
+     the topic or chapter marked on it, and is rated part by part: every rated part counts in its own topic, wherever
+     it was solved. Its parts are the finest ones printed ((a)(i), never (a)(i)–(iii)): q.parts is rewritten to them,
+     and an older attempt's keys ('a', 'a.i-iii') are read as the parts they cover (unitKeys, aPart). */
+  const EXR = window.LC_EXAM || {};
+  const RMN = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii'];
+  function keyCovers(k, u) {
+    if (k === u) return true;
+    const [l, s] = k.split('.'), [ul, us] = u.split('.');
+    if (l !== ul) return false;
+    if (!s || !us) return true;   // a letter covers its sub-parts, and a sub-part stands for a letter printed without them
+    if (!s.includes('-')) return s === us;
+    const [a, b] = s.split('-'), i = RMN.indexOf(us);
+    return i >= RMN.indexOf(a) && i <= RMN.indexOf(b);
+  }
+  Q.forEach(q => {
+    const e = EXR[q.id]; if (!e || !e.parts || !e.parts.length) return;
+    const units = e.parts.map(x => x[0]), old = q.parts;
+    const np = units.map(u => { const p = old.find(x => keyCovers(x.p, u)); return p ? { p: u, codes: p.codes.slice() } : null; });
+    if (np.some(x => !x) || old.some(p => !units.some(u => keyCovers(p.p, u)))) return; // the picture and the tags disagree: keep the old way
+    q.parts0 = old; q.parts = np; q.whole = true; q.unitsOf = {};
+    old.forEach(p => { q.unitsOf[p.p] = units.filter(u => keyCovers(p.p, u)); });
+  });
+  const unitKeys = (q, ks) => (!q.unitsOf ? ks : [...new Set(ks.flatMap(k => q.unitsOf[k] || (q.parts.some(p => p.p === k) ? [k] : [])))]);
+  // the rating an attempt gave one part (0: none of its own)
+  function aPart(q, a, u) {
+    if (!a.parts) return 0;
+    if (a.parts[u]) return a.parts[u];
+    if (q.unitsOf) for (const k in a.parts) if (q.unitsOf[k] && q.unitsOf[k].includes(u)) return a.parts[k];
+    return 0;
+  }
   const SEC = {}, CHAP = {}, CHAPS = [];
   D.books.forEach(b => b.chapters.forEach(ch => {
     ch.book = b.id; CHAP[ch.id] = ch; CHAPS.push(ch);
@@ -107,18 +142,22 @@
   // the local app previews a rank only while the address asks for it (…/app/?rank=15): nothing is remembered
   if (!ACC) { const m = location.search.match(/[?&]rank=(\d+)/); try { if (m) localStorage.setItem(SITE.demoRank, m[1]); else localStorage.removeItem(SITE.demoRank); } catch (e) { /* storage blocked */ } }
   const CLOUD = !!(ACC && ACC.cloud);
+  // the hosted sites belong to the club cave (bedarev.com/cave/): a member has everything; beta only for levels S and Patriarch
+  const CAVE_URL = '/cave/';
+  const isBeta = () => !ACC || !!ACC.beta;
   const PLAN_RANK = { none: 0, free: 1, pro: 2, max: 3 };
   const PLAN_LABEL = { none: 'Free', free: 'Free', pro: 'Pro', max: 'Max' };
   const myPlan = () => (ACC ? ACC.plan : 'max');
   const hasPlan = need => PLAN_RANK[myPlan()] >= PLAN_RANK[need];
   const SYNC = { at: 0, err: null, busy: false, t: null }; // MAX: progress sync between devices (see syncNow)
   // the textbooks and the 2015–2016 papers are free; the other papers are Pro
+  const storePath = p => (SITE.id === 'math' ? tierOf(p) : SITE.id) + '/' + p;
   const tierOf = path => (/^book\//.test(path) || /^(q|ms)\/(2015|2016)_/.test(path) || /^qc\/(2015|2016)-/.test(path) ? 'free' : 'pro');
   /* ---------- exam questions shown in part ----------
      On the Path (a topic's exam questions, a chapter fight) a question shows only the parts of that topic or chapter;
      the Vault always shows it whole. How a subject cuts its papers is its own: cutFor(q, ctx) and
      qPaper(q, keep, ms, alt, cut) are subject hooks (engine/sites/<site>/subject.js). */
-  const partName = k => k.split('.').map(x => `(${x})`).join('');
+  const partName = k => (k === '-' ? (EN() ? 'the whole question' : 'весь вопрос') : k.split('.').map(x => `(${x})`).join(''));
   const cutBar = (cut, full, act, id) => `<div class="cutbar"><span class="cb-ic">✂</span><span class="cb-l">${full ? L('Показан весь вопрос', 'Showing the whole question') : `${L('Показаны только', 'Showing only')} <b>${cut.keep.map(partName).join(' ')}</b> — ${cut.chapter ? L('части этой главы', 'the parts on this chapter') : L('части этой темы', 'the parts on this topic')}`}</span><button class="btn sm ghost" data-a="${act}" data-id="${id}">${full ? L('Только нужные части', 'Only the needed parts') : L('Весь вопрос', 'Whole question')}</button></div>`;
   // what a kept part needs from a cut one, typeset on the paper above the question (rendered by tools/cutnotes.js)
   const givenSheet = cut => {
@@ -161,9 +200,9 @@
     <span class="small muted">${L('Открыты только', 'Open are only')}:<br>${allowList()}</span></div>`;
   const canSee = path => !path || (hasPlan(tierOf(path)) && pathOk(path));
   const itemTier = id => { const it = itemOf(id); return it ? tierOf(it.img) : 'free'; };
-  const lockBox = (tier, what) => `<div class="lockbox"><span class="lk">🔒</span><b>${what || L('Этот материал', 'This material')} — ${L('в тарифе', 'in the plan')} ${PLAN_LABEL[tier]}</b>
-    <span class="small muted">${tier === 'max' ? L('Max: всё из Pro, финальный босс, все записки лора, пробные экзамены и синхронизация между устройствами.', 'Max: everything in Pro, the final boss, all lore notes, mock exams and sync between devices.') : L('Pro: адаптивный режим изучения, вся статистика, ранги и достижения, история и Отсчёт, все экзамены 2015–2026 с marking schemes и решения задач на доказательство.', 'Pro: the adaptive study mode, all statistics, ranks and achievements, history and the Countdown, every paper 2015–2026 with marking schemes and worked solutions to proofs.')}</span>
-    <a class="btn pri sm" href="../index.html#pricing">${L('Посмотреть тарифы', 'See the plans')}</a></div>`;
+  const lockBox = (tier, what) => `<div class="lockbox"><span class="lk">🔒</span><b>${what || L('Этот материал', 'This material')} — ${L('для членов клуба', 'for members of the club')}</b>
+    <span class="small muted">${L('Сайт открыт членам клуба cave. Войдите своей картой.', 'The site is open to members of the cave club. Sign in with your card.')}</span>
+    <a class="btn pri sm" href="${CAVE_URL}">cave</a></div>`;
   // a free account sees what these Pro pages give instead of the page itself (the sessions list stays open)
   const PRO_PAGES = {
     stats: () => [L('Статистика', 'Statistics'), [L('обзор прогресса по учебникам и экзаменам', 'progress across the textbooks and the papers'), L('темы и главы: что изучено и что подтянуть', 'topics and chapters: what is studied and what needs work'), L('календарь занятий, уверенность по неделям, журнал попыток', 'practice calendar, confidence by week, the log of attempts'), L('карта экзаменов: какие темы чаще всего на Paper 1 и 2', 'the exam map: which topics come up most on Paper 1 and 2'), L('ранги и достижения', 'ranks and achievements')]],
@@ -177,10 +216,10 @@
       <div class="propage">${lockBox('pro', name)}<ul class="prolist">${list.map(x => `<li>${x}</li>`).join('')}</ul></div>`;
   }
   // the free plan's home: what Pro adds, where the rank card would be
-  const proPitch = () => `<a class="propitch" href="../index.html#pricing"><div class="eyebrow">pro</div><b>${L('Всё, что превращает задачи в подготовку', 'Everything that turns questions into preparation')}</b>
+  const proPitch = () => `<a class="propitch" href="${CAVE_URL}"><div class="eyebrow">pro</div><b>${L('Всё, что превращает задачи в подготовку', 'Everything that turns questions into preparation')}</b>
     <ul>${[L('Адаптивный режим изучения каждой темы', 'Adaptive study of every topic'), L('Статистика, прогноз и Отсчёт', 'Statistics, forecast and the Countdown'), L('Ранги и достижения', 'Ranks and achievements'), L('Все экзамены 2015–2026 с marking schemes', 'Every paper 2015–2026 with marking schemes')].map(x => `<li>${x}</li>`).join('')}</ul>
-    <span class="btn pri sm">${L('Посмотреть тарифы', 'See the plans')}</span></a>`;
-  const kpiLock = name => `<a class="kpi kpilock" href="../index.html#pricing"><b>🔒</b><span>${name} — Pro</span></a>`;
+    <span class="btn pri sm">cave</span></a>`;
+  const kpiLock = name => `<a class="kpi kpilock" href="${CAVE_URL}"><b>🔒</b><span>${name} — Pro</span></a>`;
   function upsell(tier, what) { openModal(`<div class="box narrow">${lockBox(tier, what)}<div class="row" style="justify-content:center;margin-top:12px"><button class="btn sm ghost" data-a="closeModal">${L('Закрыть', 'Close')}</button></div></div>`); }
   // worked solutions written by Claude for questions whose book answer is only "Proof" or missing (Pro);
   // which questions have one is public (sol_ids.js), the texts are loaded for Pro
@@ -285,19 +324,27 @@
   const chOfCode = code => String(code).split('.')[0];
   // the rating an attempt gives to one subsection (its parts for that subsection if they were rated)
   function partConf(q, a, code) {
+    if (q.whole && !S.tags[q.id]) return ctxConf(q, code);
     const ps = partsOf(q).filter(p => p.codes.includes(code));
-    if (a.parts && ps.length) { const v = ps.map(p => a.parts[p.p]).filter(x => x); if (v.length) return avg(v); }
+    if (a.parts && ps.length) { const v = ps.map(p => aPart(q, a, p.p)).filter(x => x); if (v.length) return avg(v); }
     return a.conf;
   }
+  // a whole question: the parts of a topic (or of a chapter) and their latest attempts
+  const wUnits = (q, f) => partsOf(q).filter(p => p.codes.some(f)).map(p => p.p);
+  const wLatest = (q, us) => us.map(u => unitAtt(q, u)).filter(Boolean).sort((a, b) => b.t - a.t)[0] || null;
+  // a topic's rating of a whole question: the average of its parts (as the old per-attempt rating was), 0 until every one is rated
+  const wConf = (q, us) => { const v = us.map(u => unitConf(q, u)); return v.length && v.every(x => x) ? avg(v) : 0; };
   // the latest attempt of q made in the context of a topic (or of its chapter's boss fight)
   function ctxAtt(q, code) {
+    if (q.whole && !S.tags[q.id]) return wLatest(q, wUnits(q, c => c === code));
     const m = CTXA[q.id]; if (!m) return null;
     const a = m[code], b = m['ch:' + chOfCode(code)];
     return a && b ? (a.t > b.t ? a : b) : a || b || null;
   }
-  const ctxConf = (q, code) => { const a = ctxAtt(q, code); return a ? partConf(q, a, code) : 0; };
+  const ctxConf = (q, code) => { if (q.whole && !S.tags[q.id]) return wConf(q, wUnits(q, c => c === code)); const a = ctxAtt(q, code); return a ? partConf(q, a, code) : 0; };
   // ... and in the context of any topic of a chapter
   function chAtt(q, key) {
+    if (q.whole && !S.tags[q.id]) return wLatest(q, wUnits(q, c => chOfCode(c) === key));
     const m = CTXA[q.id]; if (!m) return null;
     let best = null;
     Object.entries(m).forEach(([x, a]) => { if ((x === 'ch:' + key || chOfCode(x) === key) && (!best || a.t > best.t)) best = a; });
@@ -322,12 +369,15 @@
   }
   function attUnits(q, a) {
     if (!partsOf(q).length) return [''];
-    return a.pp || ctxParts(q, attCtxOwn(a)).map(p => p.p);
+    return a.pp ? unitKeys(q, a.pp) : ctxParts(q, attCtxOwn(a)).map(p => p.p);
   }
   // question -> part -> the latest attempt that covered it
+  // how many tasks an attempt counts for in the day's counters: a whole question, one per part rated (7 parts done = 7, not 1)
+  const attN = a => (a.whole && a.pp && a.pp.length ? a.pp.length : 1);
+  const nA = list => list.reduce((x, a) => x + attN(a), 0);
   const unitMap = () => memo('pd', () => { const m = {}; LIVE.forEach(a => { const q = QBY[a.q]; if (q) attUnits(q, a).forEach(u => { (m[a.q] || (m[a.q] = {}))[u] = a; }); }); return m; });
   const unitAtt = (q, u) => (unitMap()[q.id] || {})[u] || null;
-  const unitConf = (q, u) => { const a = unitAtt(q, u); return a ? (a.parts && a.parts[u]) || a.conf : 0; };
+  const unitConf = (q, u) => { const a = unitAtt(q, u); return a ? aPart(q, a, u) || a.conf : 0; };
   const qDoneN = q => qUnits(q).filter(u => unitAtt(q, u)).length;
   const qComplete = q => qDoneN(q) === qUnits(q).length;
   const qPartial = q => { const n = qDoneN(q); return n > 0 && n < qUnits(q).length; };
@@ -335,7 +385,7 @@
   const qConf = q => (qComplete(q) ? Math.round(avg(qUnits(q).map(u => unitConf(q, u)))) : 0);
   const qMin = q => (qComplete(q) ? Math.min(...qUnits(q).map(u => unitConf(q, u))) : 0);
   // a part counts for a topic only when solved in that topic (or in its chapter's boss fight)
-  function unitCredit(q, u, code) { const a = ctxAtt(q, code); return a && attUnits(q, a).includes(u) ? a : null; }
+  function unitCredit(q, u, code) { if (q.whole && !S.tags[q.id]) return unitAtt(q, u); const a = ctxAtt(q, code); return a && attUnits(q, a).includes(u) ? a : null; }
   // a question's rating in a chapter: its weakest part of that chapter, each solved in its topic or the boss fight
   function chConf(q, key) {
     const cs = codesOf(q).filter(c => chOfCode(c) === key); if (!cs.length) return 0;
@@ -579,6 +629,29 @@
     // a cut picture's address carries its content hash (?v=…, tools/cutparts.py); storage keys are the plain paths
     return CLOUD ? `<img class="cimg" data-c="${esc(src.split('?')[0])}" alt="${esc(alt)}" ${dims} style="max-width:${w}px">` : `<img src="${src}" alt="${esc(alt)}" ${dims} style="max-width:${w}px">`;
   };
+  // a whole question (or its scheme): one picture, the parts in `keep` marked by a bar along their rows
+  const isWhole = q => !!(q && q.whole && !S.tags[q.id] && EXR[q.id]);
+  // the chapters whose exams are whole questions at the chapter's level, the site's own list (SITE.whole): Math's since
+  // 2026-11-23 (2-4 first, every chapter on 2026-12-01), Applied's since 2026-12-01; a chapter is in once every exam
+  // question on it has its whole picture
+  const WHOLE_CH = new Set(SITE.whole || []);
+  // a chapter's share of a question: its parts over all the question's parts
+  const chShare = (q, key) => { const ps = partsOf(q); return ps.length ? ps.filter(p => p.codes.some(c => chOfCode(c) === key)).length / ps.length : 1; };
+  function wholePaper(q, ms, keep, alt) {
+    const e = EXR[q.id], src = ms ? e.ms : e.img, size = ms ? e.msSize : e.size, ps = (ms ? e.msParts : e.parts) || [];
+    if (!src) return '';
+    const H = size[1], on = (keep || []).filter(Boolean);
+    const hit = k => on.some(u => keyCovers(k, u) || keyCovers(u, k));
+    const bars = on.length ? ps.filter(x => hit(x[0]) && x[2] > x[1]).map(([k, a, b]) => `<i class="wq-m" style="top:${(100 * a / H).toFixed(3)}%;height:${(100 * (b - a) / H).toFixed(3)}%" title="${esc(partName(k))}"></i>`).join('') : '';
+    return `<div class="wq">${imgTag(src, size, alt)}${bars}</div>`;
+  }
+  // what the marks mean, above a whole question
+  function wholeBar(q, keep, ctx) {
+    if (!keep || !keep.length) return '';
+    const where = String(ctx || '').startsWith('ch:') ? (TCH[ctx.slice(3)] ? `${L('главы', 'of chapter')} ${TCH[ctx.slice(3)].n}. ${esc(TCH[ctx.slice(3)].name)}` : '') : SEC[ctx] ? `${L('темы', 'of topic')} ${esc(SEC[ctx].n)} ${esc(SEC[ctx].name)}` : '';
+    const rest = partsOf(q).filter(p => !keep.includes(p.p));
+    return `<div class="wqbar"><span class="wq-key"></span><span class="grow">${L('Вопрос целиком. Отмечены части', 'The whole question. Marked: the parts')} ${where}: <b>${keep.map(partName).join(' ')}</b>${rest.length ? `<span class="muted"> · ${L('остальные — из других тем, их можно решить тоже: каждая часть засчитается в свою тему', 'the rest are on other topics; solve them too if you like: each part counts in its own topic')}</span>` : ''}</span></div>`;
+  }
   // private bucket: links signed in batches, cached until shortly before they expire
   const SIGNED = new Map();
   let signT = null;
@@ -588,7 +661,7 @@
       const imgs = [...document.querySelectorAll('img[data-c]:not([src])')]; if (!imgs.length) return;
       const now = Date.now(), need = [...new Set(imgs.map(i => i.dataset.c))].filter(p => !(SIGNED.get(p) && SIGNED.get(p).exp > now));
       if (need.length) {
-        const { data } = await ACC.sb.storage.from('content').createSignedUrls(need.map(p => tierOf(p) + '/' + p), 3600);
+        const { data } = await ACC.sb.storage.from('content').createSignedUrls(need.map(storePath), 3600);
         (data || []).forEach((d, k) => { if (d && d.signedUrl) SIGNED.set(need[k], { url: d.signedUrl, exp: now + 3300e3 }); });
       }
       imgs.forEach(i => { const x = SIGNED.get(i.dataset.c); if (x) i.src = x.url; else i.classList.add('cerr'); });
@@ -606,7 +679,7 @@
   VIEWS.home = () => {
     const st = computeStats('all');
     const due = dueAll(), edue = dueList().length, bdue = bookDue().length;
-    const todayN = LIVE.filter(a => dayOf(a.t) === today()).length;
+    const todayN = nA(LIVE.filter(a => dayOf(a.t) === today()));
     const goal = +S.settings.goal || 5;
     const exportOld = S.attempts.length >= 10 && (!S.lastExport || Date.now() - S.lastExport > 7 * DAY);
     const nt = nextTopic();
@@ -907,7 +980,8 @@
     const exam = it.kind === 'exam', q = it.q;
     const ictx = exam ? itemCtx(s, q) : null;
     const parts = exam ? ctxParts(q, ictx) : [];
-    const cut = exam ? cutFor(q, ictx) : null, full = !!R.fullQ;
+    const whole = exam && isWhole(q), keep = whole && ictx ? parts.map(p => p.p) : [];
+    const cut = exam && !whole ? cutFor(q, ictx) : null, full = !!R.fullQ;
     const sug = R.conf ? suggest(it.id, R.conf) : null;
     const ivSel = R.iv !== undefined ? R.iv : sug;
     const lim = sessLimit(s);
@@ -935,17 +1009,17 @@
       <div>
         ${s.boss ? bossPanel(s) : s.final ? finalPanel(s) : exam ? (s.study ? examFinalPanel(it) : '') : studyPanel(it)}
         <div class="card" style="margin-bottom:12px">${exam ? examHead(q) : bookHead(it)}</div>
-        ${(cut ? cutBar(cut, full, 'cutToggle', it.id) : '') + `<div class="paper" id="paper">${exam ? (cut && !full ? givenSheet(cut) : '') + qPaper(q, cut && !full ? cut.keep : null, false, it.title, cut) : bookPaper(it, false) || imgTag(it.img, it.size, it.title, BOOK_SCALE)}</div>`}
+        ${whole ? wholeBar(q, keep, ictx) + `<div class="paper" id="paper">${wholePaper(q, false, keep, it.title)}</div>` : (cut ? cutBar(cut, full, 'cutToggle', it.id) : '') + `<div class="paper" id="paper">${exam ? (cut && !full ? givenSheet(cut) : '') + qPaper(q, cut && !full ? cut.keep : null, false, it.title, cut) : bookPaper(it, false) || imgTag(it.img, it.size, it.title, BOOK_SCALE)}</div>`}
         <div class="row" style="margin:12px 0">${solBtn}<span class="grow"></span>${qTools(it, exam && cut && !full ? cut.keep : null)}${links}</div>
         ${R.showMs ? qSolNote(it) : ''}
-        ${R.showMs && it.sol ? `<div class="paper" id="ms">${it.approx ? `<div class="approx">Точное место ответа на №${it.t.n} не распознано — показан блок ответов с соседними номерами, найдите в нём №${it.t.n}.</div>` : ''}${exam ? qPaper(q, cut && !full ? cut.keep : null, true, it.solName, cut) : bookPaper(it, true) || imgTag(it.sol, it.solSize, it.solName, BOOK_SCALE)}</div>` : ''}
+        ${R.showMs && it.sol ? `<div class="paper" id="ms">${it.approx ? `<div class="approx">Точное место ответа на №${it.t.n} не распознано — показан блок ответов с соседними номерами, найдите в нём №${it.t.n}.</div>` : ''}${whole ? wholePaper(q, true, keep, it.solName) : exam ? qPaper(q, cut && !full ? cut.keep : null, true, it.solName, cut) : bookPaper(it, true) || imgTag(it.sol, it.solSize, it.solName, BOOK_SCALE)}</div>` : ''}
         ${R.showCs && it.csol ? csolBox(it.id) : ''}
       </div>
       <aside class="card rate">
-        <div class="field" style="margin-top:0"><label>${L('Как прошло?', 'How did it go?')}</label>${rateBtns()}${exam && ictx ? `<button class="btn sm ghost laterbtn" data-a="laterMark" title="${L(`Не решаю сейчас: эта часть не считается ни в теме, ни в ${term('fightWhere')}`, `Not now: this part counts neither for the topic nor for ${term('fightWhere')}`)}">${L('Часть из другой темы', 'Part from another topic')}</button>` : ''}</div>
-        ${parts.length > 1 ? `<div class="field"><label><button class="btn sm ghost" data-a="partsToggle">${R.partsOpen ? '▾' : '▸'} Оценить по пунктам</button> <span class="tiny muted" style="text-transform:none;letter-spacing:0;font-weight:400">(точнее статистика по подтемам)</span></label>
+        ${whole ? wholeRate(q, keep) : `<div class="field" style="margin-top:0"><label>${L('Как прошло?', 'How did it go?')}</label>${rateBtns()}${exam && ictx ? `<button class="btn sm ghost laterbtn" data-a="laterMark" title="${L(`Не решаю сейчас: эта часть не считается ни в теме, ни в ${term('fightWhere')}`, `Not now: this part counts neither for the topic nor for ${term('fightWhere')}`)}">${L('Часть из другой темы', 'Part from another topic')}</button>` : ''}</div>`}
+        ${!whole && parts.length > 1 ? `<div class="field"><label><button class="btn sm ghost" data-a="partsToggle">${R.partsOpen ? '▾' : '▸'} Оценить по пунктам</button> <span class="tiny muted" style="text-transform:none;letter-spacing:0;font-weight:400">(точнее статистика по подтемам)</span></label>
           ${R.partsOpen ? parts.map(p => `<div class="partrow"><span class="small" title="${esc(p.codes.map(secLabel).join('\n'))}"><b>${esc(partLabel(p.p))}</b></span><div class="minis">${[[1, 1], [3, 2], [4, 4], [5, 5]].map(([v, key]) => `<button class="mini ${R.parts[p.p] === v ? 'on' : ''}" data-a="pconf" data-p="${p.p}" data-v="${v}">${key}</button>`).join('')}<span class="tiny muted" style="margin-left:4px;align-self:center">${p.codes.map(secShort).join(', ')}</span></div></div>`).join('') : ''}</div>` : ''}
-        ${exam && !cut ? `<div class="field"><label>Баллы (необязательно)</label><div class="row"><input class="num" type="number" min="0" max="${q.marks}" step="1" id="score" value="${esc(R.score)}" placeholder="—"> <span class="muted">из ${q.marks}</span></div></div>` : ''}
+        ${exam && !cut && !whole ? `<div class="field"><label>Баллы (необязательно)</label><div class="row"><input class="num" type="number" min="0" max="${q.marks}" step="1" id="score" value="${esc(R.score)}" placeholder="—"> <span class="muted">из ${q.marks}</span></div></div>` : ''}
                 ${qStatPanel(it)}
         <div class="field"><label>Заметка к вопросу</label><textarea id="note" placeholder="Где ошибся, что запомнить…">${esc(S.notes[it.id] || '')}</textarea></div>
         <button class="btn pri" style="width:100%;justify-content:center;margin-top:14px" data-a="saveNext" ${R.conf ? '' : 'disabled'}>Сохранить и дальше <span class="kbd" style="color:var(--text)">Enter</span></button>
@@ -1054,9 +1128,10 @@
     if (it.kind === 'exam' && R.score !== '') { sc = Math.max(0, Math.min(it.q.marks, Number(R.score))); if (isNaN(sc)) sc = null; }
     // pp: the parts this attempt covered (the ones shown in its context)
     const ictx = it.kind === 'exam' ? itemCtx(S.session, it.q) : undefined;
-    const pp = it.kind === 'exam' && partsOf(it.q).length ? ctxParts(it.q, ictx).map(p => p.p) : undefined;
+    const wh = it.kind === 'exam' && isWhole(it.q);
+    const pp = wh ? Object.keys(R.parts) : it.kind === 'exam' && partsOf(it.q).length ? ctxParts(it.q, ictx).map(p => p.p) : undefined;
     if (ictx && isLater(it.id, ictx)) S.later[laterKey(it.id, ictx)] = -Date.now();
-    S.attempts.push({ id: uid(), q: it.id, ctx: ictx, pp, t: Date.now(), conf: R.conf, parts, score: sc, time: Math.round(elapsed() / 1000), iv, sug, sess: S.session.id, ...(trickOn() ? { tricky: true } : {}) });
+    S.attempts.push({ id: uid(), q: it.id, ctx: ictx, pp, t: Date.now(), conf: R.conf, parts, score: sc, time: Math.round(elapsed() / 1000), iv, sug, sess: S.session.id, ...(wh ? { whole: true } : {}), ...(trickOn() ? { tricky: true } : {}) });
     if (S.sessions[S.session.id]) S.sessions[S.session.id].ended = Date.now();
     if (iv === 0 && !S.session.challenge && !S.session.study && S.session.qids.indexOf(it.id, S.session.i + 1) === -1) S.session.qids.push(it.id);
     S.session.i++;
@@ -1246,7 +1321,7 @@
   /* ---------- Time (Math, Applied): every chart of the old Activity tab, redrawn, and when in the week and the day ---------- */
   function timeTab(st) {
     const att = st.att, td = today(), CF = [1, 2, 3, 4, 5].map(v => ({ name: CONF[v].n, color: `var(--c${v})` }));
-    const perConf = cDays(att, 30, a => [1, 2, 3, 4, 5].map(v => a.filter(x => x.conf === v).length));
+    const perConf = cDays(att, 30, a => [1, 2, 3, 4, 5].map(v => nA(a.filter(x => x.conf === v))));
     const perMin = cDays(att, 30, a => [Math.round(a.reduce((x, y) => x + (y.time || 0), 0) / 60)]);
     const dows = EN() ? ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] : ['понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота', 'воскресенье'];
     const wd = Array(7).fill(0), hr = Array(24).fill(0), days = new Set(), dayT = {};
@@ -1285,7 +1360,7 @@
     const big = (v, l, sub, extra = '') => `<div class="od-n"><b>${v}</b><span>${l}</span>${sub ? `<small>${sub}</small>` : ''}${extra}</div>`;
     // the chapters as one strip of tiles: their state, their topics
     const chs = PATH_CHS.map(ch => { const s = chState(ch); return `<a class="od-ch s-${s.state}" href="#${chapterHref(ch)}" title="${esc(`${ch.n}. ${ch.name} — ${L('темы', 'topics')} ${s.ts.done}/${s.ts.total}${s.state !== 'none' ? ' · ' + CH_STATE[s.state] : ''}`)}"><b>${ch.n}</b><span>${esc(ch.name)}</span><i><i style="width:${pct(s.ts.done, s.ts.total)}%"></i></i></a>`; }).join('');
-    const cnt = { boss: 0, gold: 0, red: 0 }; PATH_CHS.forEach(ch => { const s = chState(ch).state; if (s !== 'none') cnt.boss++; if (s === 'gold' || s === 'red') cnt.gold++; if (s === 'red') cnt.red++; });
+    const cnt = { boss: 0, gold: 0, red: 0 }; PATH_CHS.forEach(ch => { const s = chState(ch).state; if (s !== 'none') cnt.boss++; if (CH_ORD[s] >= 2) cnt.gold++; if (CH_ORD[s] >= 3) cnt.red++; if (s === 'god') cnt.god = (cnt.god || 0) + 1; });
     return `<div class="od-top">
       <div class="card od-ready"><div class="od-ring">${ring(A.readiness / 100, 168, 'var(--accent)', 2.6)}<div><b><span data-count="${A.readiness}">${A.readiness}</span>%</b><span>${L('готовность к экзамену', 'exam readiness')}</span></div></div>
         <div class="od-split"><div><span>${L('учебник', 'textbook')}</span><b>${Math.round(bp * 100)}%</b>${bar(bp)}</div><div><span>${L('экзамены', 'exams')}</span><b>${Math.round(ep * 100)}%</b>${bar(ep, 'var(--c2)')}</div></div>
@@ -1300,7 +1375,7 @@
       <div class="od-chgrid">${chs}</div></div>
     <div class="grid g2" style="margin-top:14px">
       <div class="card"><div class="row"><h2 class="grow" style="margin:0">${L('Что подтянуть', 'What to work on')}</h2><button class="btn sm ghost" data-a="statsTab" data-v="topics">${L('Все темы', 'All topics')} →</button></div><p class="muted small" style="margin:4px 0 8px">${L('Частые на экзамене и пока слабые.', 'Frequent in the exam and still weak.')}</p>${prioList(A.prio.slice(0, 5))}</div>
-      <div class="card"><h2>${L('Решено по дням · 30 дней', 'Solved per day · 30 days')}</h2>${cBars({ cols: cDays(A.att, 30, a => [a.filter(x => TBY[x.q]).length, a.filter(x => QBY[x.q]).length]), series: [{ name: L('учебники', 'textbooks'), color: 'var(--accent)' }, { name: L('экзамены', 'exams'), color: 'var(--c2)' }], unit: L('задач', 'items') })}<h2 style="margin-top:20px">${L('Уверенность по неделям', 'Confidence by week')}</h2>${cWeeks(B.att, E.att)}</div>
+      <div class="card"><h2>${L('Решено по дням · 30 дней', 'Solved per day · 30 days')}</h2>${cBars({ cols: cDays(A.att, 30, a => [a.filter(x => TBY[x.q]).length, nA(a.filter(x => QBY[x.q]))]), series: [{ name: L('учебники', 'textbooks'), color: 'var(--accent)' }, { name: L('экзамены', 'exams'), color: 'var(--c2)' }], unit: L('задач', 'items') })}<h2 style="margin-top:20px">${L('Уверенность по неделям', 'Confidence by week')}</h2>${cWeeks(B.att, E.att)}</div>
     </div>
     <div class="card" style="margin-top:14px"><div class="row"><h2 class="grow" style="margin:0">${L('Календарь занятий', 'Study calendar')}</h2></div>${cHeat(A.att)}</div>
     <div class="grid g2" style="margin-top:14px">${odSide(B, false)}${odSide(E, true)}</div>`;
@@ -1457,7 +1532,7 @@
   function activityTab(st) {
     const td = today(), daysArr = []; for (let d = td - 29; d <= td; d++) daysArr.push(d);
     const byDay = {}; st.att.forEach(a => { const d = dayOf(a.t); (byDay[d] || (byDay[d] = [])).push(a); });
-    const stack = daysArr.map(d => ({ label: fmtDay(d), parts: [1, 2, 3, 4, 5].map(v => ({ v: (byDay[d] || []).filter(a => a.conf === v).length, color: `var(--c${v})` })) }));
+    const stack = daysArr.map(d => ({ label: fmtDay(d), parts: [1, 2, 3, 4, 5].map(v => ({ v: nA((byDay[d] || []).filter(a => a.conf === v)), color: `var(--c${v})` })) }));
     const timeBars = daysArr.map(d => ({ label: fmtDay(d), v: Math.round((byDay[d] || []).reduce((x, a) => x + (a.time || 0), 0) / 60), color: 'var(--accent)' }));
     const rep = st.items.map(it => C[it.id]).filter(c => c && c.n >= 2);
     const imp = rep.length ? avg(rep.map(c => c.lastConf - c.hist[0].conf)) : null;
@@ -1520,7 +1595,7 @@
   // solved per day, split into textbook and exam questions
   function kindBars(att, n) {
     const td = today(), items = [];
-    for (let d = td - n + 1; d <= td; d++) { const a = att.filter(x => dayOf(x.t) === d); items.push({ label: fmtDay(d), parts: [{ v: a.filter(x => TBY[x.q]).length, color: 'var(--accent)' }, { v: a.filter(x => QBY[x.q]).length, color: 'var(--c2)' }] }); }
+    for (let d = td - n + 1; d <= td; d++) { const a = att.filter(x => dayOf(x.t) === d); items.push({ label: fmtDay(d), parts: [{ v: a.filter(x => TBY[x.q]).length, color: 'var(--accent)' }, { v: nA(a.filter(x => QBY[x.q])), color: 'var(--c2)' }] }); }
     if (!items.some(i => i.parts[0].v + i.parts[1].v)) return '<div class="muted small">Пока нет решённых задач за этот период.</div>';
     return stackBars(items) + '<div class="legend" style="margin-top:6px"><span><i class="dot" style="background:var(--accent)"></i>учебники</span><span><i class="dot" style="background:var(--c2)"></i>экзамены</span></div>';
   }
@@ -1585,7 +1660,7 @@
     const seg = (k, opts) => `<div class="seg">${opts.map(([v, l]) => `<button class="${s[k] === v ? 'on' : ''}" data-a="setOpt" data-k="${k}" data-v="${v}">${l}</button>`).join('')}</div>`;
     const u = ACC && ACC.user;
     return `<div class="pagehead"><div><div class="eyebrow">настройки</div><h1>Настройки</h1></div>
-      ${u ? `<div class="row acct"><span class="acct-av">${esc((u.email || '·')[0].toUpperCase())}</span><div><b data-notr>${esc(u.email || '')}</b><div class="tiny muted"><span class="planchip ${myPlan()}">${PLAN_LABEL[myPlan()]}</span></div></div><a class="btn sm ghost" href="../index.html">Сайт</a><button class="btn sm" data-a="logout">Выйти</button></div>` : ''}</div>
+      ${u ? `<div class="row acct"><span class="acct-av">${esc((u.email || '·')[0].toUpperCase())}</span><div><b data-notr>${esc(u.email || '')}</b><div class="tiny muted"><span class="planchip max">${ACC && ACC.level ? 'cave · ' + esc(ACC.level === 'P' ? 'Patriarch' : ACC.level) : 'cave'}</span></div></div><a class="btn sm ghost" href="${CAVE_URL}">cave</a><button class="btn sm" data-a="logout">${L('Выйти', 'Sign out')}</button></div>` : ''}</div>
     ${u ? accountCard() : ''}
     <div class="grid g2">
     <div class="card"><h2>Оформление</h2>
@@ -1621,24 +1696,15 @@
       <p class="small muted">${TI.length} задач из двух учебников, ${Q.length} вопросов из ${YEARS.length * 2} экзаменационных работ (${YEARS[0]}–${YEARS[YEARS.length - 1]}), решения из marking scheme: ${Q.filter(q => q.ms).length}, решений Claude к задачам на доказательство: ${Object.keys(SOL).length}.</p>
     </div></div>`;
   };
-  // ---------- account: plan, subscription, data rights ----------
-  let SUBS = null;
+  // ---------- account: the club, sync between devices, the data ----------
   function accountCard() {
-    if (SUBS === null && ACC) { SUBS = []; ACC.subscriptions().then(r => { SUBS = r; if (view === 'settings') render(); }); }
-    const sub = (SUBS || []).find(x => ['active', 'trialing', 'past_due'].includes(x.status));
-    const until = sub && sub.current_period_end ? new Date(sub.current_period_end).toLocaleDateString(LOC(), { day: 'numeric', month: 'long', year: 'numeric' }) : '';
-    const line = sub ? (sub.status === 'past_due' ? L('Платёж не прошёл — обновите карту, иначе доступ закроется.', 'The payment failed — update your card or access will close.')
-      : sub.cancel_at_period_end ? L(`Подписка отменена, доступ до ${until}.`, `Cancelled, access until ${until}.`)
-      : L(`${sub.billing_interval === 'year' ? 'Годовая' : 'Месячная'} подписка, следующее списание ${until}.`, `${sub.billing_interval === 'year' ? 'Yearly' : 'Monthly'} subscription, next payment on ${until}.`))
-      : myPlan() === 'max' && !sub ? L('Полный доступ.', 'Full access.') : L('Бесплатный тариф: обе книги и экзамены 2015–2016. Режим изучения, статистика и ранги — в Pro.', 'Free plan: both books and the 2015–2016 papers. Study mode, statistics and ranks come with Pro.');
+    const lv = ACC && ACC.level ? (ACC.level === 'P' ? 'Patriarch' : ACC.level) : '';
     return `<div class="card acctcard" style="margin-bottom:14px"><div class="row" style="align-items:flex-start;gap:16px;flex-wrap:wrap">
-      <div class="grow" style="min-width:240px"><h2 style="margin:0 0 6px">${L('Тариф', 'Plan')} <span class="planchip ${myPlan()}">${PLAN_LABEL[myPlan()]}</span></h2><div class="small muted">${line}</div>
-        ${hasPlan('max') && !ACC.demo ? `<div class="small" style="margin-top:8px">${L('Синхронизация между устройствами', 'Sync between devices')}: <b>${SYNC.err ? L('ошибка', 'error') : SYNC.at ? L('включена', 'on') + ' · ' + fmtDate(SYNC.at) : L('включена', 'on')}</b> <button class="btn sm ghost" data-a="syncNow">↻ ${L('Сейчас', 'Now')}</button></div>` : ''}</div>
-      <div class="row">${sub ? `<button class="btn" data-a="portal">${L('Управлять подпиской', 'Manage subscription')}</button>` : hasPlan('pro') ? '' : `<a class="btn pri" href="../index.html#pricing">${L('Выбрать тариф', 'Choose a plan')}</a>`}</div></div>
+      <div class="grow" style="min-width:240px"><h2 style="margin:0 0 6px">${L('Клуб', 'The club')} <span class="planchip max">cave${lv ? ' · ' + esc(lv) : ''}</span></h2><div class="small muted">${L('Член клуба: открыто всё. Бета — у уровней S и Patriarch.', 'A member of the club: everything is open. Beta is for levels S and Patriarch.')}</div>
+        ${ACC && !ACC.demo ? `<div class="small" style="margin-top:8px">${L('Синхронизация между устройствами', 'Sync between devices')}: <b>${SYNC.err ? L('ошибка', 'error') : SYNC.at ? L('включена', 'on') + ' · ' + fmtDate(SYNC.at) : L('включена', 'on')}</b> <button class="btn sm ghost" data-a="syncNow">↻ ${L('Сейчас', 'Now')}</button></div>` : ''}</div>
+      <div class="row"><a class="btn" href="${CAVE_URL}">cave</a></div></div>
       <div class="row" style="margin-top:14px;border-top:1px solid var(--border);padding-top:12px">
-        <button class="btn sm ghost" data-a="exportAccount">${L('Скачать мои данные (.json)', 'Download my data (.json)')}</button>
-        <a class="btn sm ghost" href="../legal/privacy.html" target="_blank">${L('Конфиденциальность', 'Privacy')}</a>
-        <span class="grow"></span><button class="btn sm danger" data-a="deleteAccount">${L('Удалить аккаунт', 'Delete account')}</button></div></div>`;
+        <button class="btn sm ghost" data-a="exportAccount">${L('Скачать мои данные (.json)', 'Download my data (.json)')}</button></div></div>`;
   }
   // Adds another copy of the progress to this one. Attempts are only ever added (deletions are remembered in
   // S.gone), so merging both ways never loses work; this device keeps its own settings and open session.
@@ -1671,11 +1737,11 @@
     if (!ACC || !ACC.user || ACC.demo || !hasPlan('max') || SYNC.busy) return;
     SYNC.busy = true;
     try {
-      const { data, error } = await ACC.sb.from('progress').select('state, updated_at').eq('user_id', ACC.user.id).maybeSingle();
+      const { data, error } = await ACC.sb.from('progress').select('state, updated_at').eq('user_id', ACC.user.id).eq('site', SITE.id).maybeSingle();
       if (error) throw error;
       if (data && data.state) { mergeState(data.state); rebuild(); }
       const st = Object.assign({}, S, { session: null });
-      const up = await ACC.sb.from('progress').upsert({ user_id: ACC.user.id, state: st, updated_at: new Date().toISOString() });
+      const up = await ACC.sb.from('progress').upsert({ user_id: ACC.user.id, site: SITE.id, state: st, updated_at: new Date().toISOString() }, { onConflict: 'user_id,site' });
       if (up.error) throw up.error;
       saveLocal(); SYNC.at = Date.now(); SYNC.err = null;
       render();
@@ -1800,14 +1866,14 @@
   const ntBtn = (nt, cls = 'btn pri') => nt ? `<button class="${cls}" ${nt.a ? `data-a="${nt.a}" data-x="${esc(nt.x || '')}"` : nt.gid ? `data-a="study" data-g="${nt.gid}"` : nt.g ? `data-a="gStart" data-g="${nt.g}" data-m="${nt.m}"` : `data-a="startCode" data-code="${nt.t.code}"`}>▶ ${esc(nt.label)}</button>` : '';
   /* The Path itself (VIEWS.book, its chapter pages and the chapter fight: bossPanel, chUp…) is the subject's:
      engine/sites/<site>/subject.js. Above: the helpers every Path uses. */
-  const CH_ORD = { none: 0, boss: 1, gold: 2, red: 3 };
+  const CH_ORD = { none: 0, boss: 1, gold: 2, red: 3, god: 4 }; // god: Math's fifth tier, everything at 5 (2026-11-30)
   // a topic on a chapter page, the same on every Path: 1 the textbook (its exercises, the study run), 2 its exam questions
   function topicNode(sec, bare) {
       const ids = sec.groups.flatMap(gIds), p = prog(ids), ts = topicState(sec.code), ex = topicExam(sec.code);
       const cls = ts.full ? 'full' : ts.status === 'done' ? 'gold' : !p.total ? 'empty' : ts.status === 'prog' ? 'part' : '';
       return `<div class="node"><div class="bubble ${cls}">${ts.full ? '★' : ts.status === 'done' ? '✓' : esc(sec.n)}${laterChip(sec.code)}</div>
         <div class="nbody card ${ts.full ? 'tfull' : ts.status === 'done' ? 'tdone' : ''}">
-          ${bare ? '' : `<div class="row"><b class="grow">${esc(sec.n)} ${esc(sec.name)}</b>${topicChip(sec.code)}</div>`}
+          ${bare ? '' : `<div class="row"><b class="grow">${esc(sec.n)} ${esc(sec.name)}</b>${typeof topicExtra === 'function' ? topicExtra(sec) : ''}${topicChip(sec.code)}</div>`}
           <div class="tstep ${ts.bookDone ? 'ok' : ''}"><span class="exstep">${ts.bookDone ? '✓' : '1'}</span><b>Учебник</b><span class="tiny muted grow">${Math.round(ts.book * 100)}% · решено ${p.done}/${p.total} · ${ts.bookDone ? 'тема изучена' : 'освойте упражнения — тема засчитается изученной'}</span></div>
           ${sec.groups.map(gid => { const g = TG[gid], gi = gIds(gid), gp = prog(gi), nx = nextFrom(gi);
             const stu = S.study[gid] ? studySummary(studyState(gid)) : null;
@@ -1818,7 +1884,8 @@
             const contB = nx && !(stu && stu.perfect) ? `<button class="btn sm ghost" data-a="gStart" data-g="${gid}" data-m="cont">${gp.done ? 'Все подряд: продолжить' : 'Все подряд'}</button>` : '';
             return `<div class="grp-h"><span class="tiny muted grow">${esc(groupTitle(g))}${g.part ? ' (' + esc(g.part) + ')' : ''} · ${gi.length} ${plural(gi.length, 'вопрос', 'вопроса', 'вопросов')} · решено ${gp.done}${gp.avg != null ? ' · уверенность ' + gp.avg.toFixed(1) : ''} ${studyBadge(gid)}</span>${contB}${studyB}</div>
               ${pills(gi)}`; }).join('')}
-          ${ex.length ? `<div class="exblock ${ts.exFull ? 'done' : ''}">
+          ${ex.length && WHOLE_CH.has(chOfCode(sec.code)) ? '' /* whole chapters: the exams live in the boss card */
+          : ex.length ? `<div class="exblock ${ts.exFull ? 'done' : ''}">
             <div class="row"><span class="exstep">${ts.exFull ? '★' : '2'}</span><div class="grow" style="min-width:0"><b class="exlabel">Экзамены по теме · ${ex.length}</b>
               <div class="tiny muted">${ts.exFull ? 'Все вопросы экзаменов по теме решены на 4–5 в этой теме' : `на 4–5 в этой теме: ${ts.good}/${ex.length} — нужно для «★ пройдена полностью»${ts.exElse ? ` · <span class="else-key"></span> решено в других темах: ${ts.exElse}` : ''}`}</div></div>
               ${ts.exFull ? '<span class="exdone">✓ закрыто</span>' : `<button class="btn sm ${ts.bookDone ? 'pri' : ''}" data-a="startCode" data-code="${sec.code}">Решать</button>`}</div>
@@ -2184,7 +2251,7 @@
   function qStatPanel(it) {
     const td = today(), ictx = it.kind === 'exam' ? itemCtx(S.session, it.q) : null, shown = it.kind === 'exam' && partsOf(it.q).length ? ctxParts(it.q, ictx).map(p => p.p) : null;
     // only attempts that really covered what is on screen: another part of the same paper question is another task
-    const hist = (C[it.id] ? C[it.id].hist : []).filter(a => !shown || (a.pp ? a.pp.some(p => shown.includes(p)) : !attCtx(a) || attCtx(a) === ictx));
+    const hist = (C[it.id] ? C[it.id].hist : []).filter(a => !shown || (a.pp ? unitKeys(it.q, a.pp).some(p => shown.includes(p)) : !attCtx(a) || attCtx(a) === ictx));
     const d0 = Math.min(startDay(), td, ...hist.map(a => dayOf(a.t))), dE = Math.max(dayOf(examDate().getTime()), td, ...hist.map(a => dayOf(a.t)));
     const n = dE - d0 + 1, side = Math.ceil(Math.sqrt(n)), cs = 8, pitch = 10, box = side * pitch - (pitch - cs), byDay = {};
     hist.forEach(a => { (byDay[dayOf(a.t)] || (byDay[dayOf(a.t)] = [])).push(a); });
@@ -2209,6 +2276,20 @@
         <svg class="qmap" viewBox="0 0 ${box} ${box}">${cells}</svg>
         <div class="qrows">${row(L('Попыток', 'Attempts'), hist.length)}${row(L('Всего времени', 'Total time'), total ? fmtDur(total) : '—')}${row(L('В среднем', 'On average'), times.length ? fmtDur(total / times.length) : '—')}${row(L('Лучшее', 'Best'), times.length ? fmtDur(Math.min(...times)) : '—')}${scores.length ? row(L('Лучший балл', 'Best score'), `${Math.max(...scores)}/${it.q.marks}`) : row(L('Последний раз', 'Last time'), when)}${row(L('День срока', 'Day of term'), `${td - d0} / ${n - 1}`)}</div>
       </div></div>`;
+  }
+  // a whole question's rating: one row per part, the marked ones first in turn; digits rate the part under the cursor
+  const W_VALS = [[1, 1, 'Не сделал'], [3, 2, 'Частично'], [4, 4, 'Решил'], [5, 5, 'Уверенно']];
+  function wholeOrder(q, keep) { const us = partsOf(q).map(p => p.p); return us.filter(u => keep.includes(u)).concat(us.filter(u => !keep.includes(u))); }
+  function wholeCursor(q, keep) { return wholeOrder(q, keep).find(u => !R.parts[u]) || null; }
+  function wholeRate(q, keep) {
+    const cur = wholeCursor(q, keep), rated = Object.keys(R.parts).length;
+    const row = p => { const on = keep.includes(p.p), v = R.parts[p.p], ch = [...new Set(p.codes.map(chapOf))].map(c => CHAP[c]).filter(Boolean);
+      return `<div class="wrow ${on ? 'on' : 'off'} ${cur === p.p ? 'cur' : ''}"><b class="wr-k">${esc(partName(p.p))}</b>
+        <span class="wr-t" title="${esc(p.codes.map(secLabel).join('\n'))}">${p.codes.map(secShort).join(', ')}${on ? '' : ` <span class="muted">· ${ch.map(c => esc(c.name)).join(', ')}</span>`}</span>
+        <span class="minis">${W_VALS.map(([val, key, n]) => `<button class="mini ${v === val ? 'on cf' + val : ''}" data-a="pconf" data-p="${p.p}" data-v="${val}" title="${n}">${key}</button>`).join('')}</span></div>`; };
+    return `<div class="field" style="margin-top:0"><label>${L('Как прошли части?', 'How did the parts go?')}</label>
+      <div class="wrows">${partsOf(q).map(row).join('')}</div>
+      <div class="tiny muted" style="margin-top:6px">${L('Клавиши 1 2 4 5 ставят оценку части под курсором и идут дальше: сначала отмеченные. Нерешённые части оставь пустыми — они не считаются.', 'Keys 1 2 4 5 rate the part under the cursor and move on, the marked ones first. Leave the parts you did not do empty: they do not count.')}${rated ? ` · ${L('оценено', 'rated')} ${rated}/${partsOf(q).length}` : ''}</div></div>`;
   }
   function rateBtns() {
     const b = (v, key, ru, en, on) => `<button class="confbtn ${on ? 'on' : ''}" data-a="conf" data-v="${v}" title="${esc(CONF[v].d)}">${key}<small>${L(ru, en)}</small></button>`;
@@ -2342,22 +2423,82 @@
       const lc = id => (C[id] ? C[id].lastConf : 0);
       // the boss's HP: one per exam part of this chapter, taken once the part is solved at 4–5 in its topic or in the fight.
       // A part put aside (another topic's) doesn't count at all: no HP, and its question is judged by the rest of it
+      // a boss beaten before the newer questions came (frozen) stays beaten: its tier is judged on the older parts only,
+      // but its HP, its parts and its fight show every part, the newer ones too (the owner: «полное хп всё таки показывать»)
       const units = [], fightOff = q => isLater(q.id, 'ch:' + ch.key);
-      ex.forEach(q => { if (fightOff(q)) return; const ps = partsOf(q); (ps.length ? ps : [{ p: '', codes: codesOf(q) }]).forEach(p => { const cs = p.codes.filter(c => codes.includes(c) && !isLater(q.id, c)); if (cs.length) units.push({ q, u: p.p, cs }); }); });
-      const uConf = x => Math.min(...x.cs.map(c => { const a = unitCredit(x.q, x.u, c); return a ? (a.parts && a.parts[x.u]) || a.conf : 0; }));
+      exAll.forEach(q => { if (fightOff(q)) return; const ps = partsOf(q); (ps.length ? ps : [{ p: '', codes: codesOf(q) }]).forEach(p => { const cs = p.codes.filter(c => codes.includes(c) && !isLater(q.id, c)); if (cs.length) units.push({ q, u: p.p, cs }); }); });
+      const uConf = x => Math.min(...x.cs.map(c => { const a = unitCredit(x.q, x.u, c); return a ? aPart(x.q, a, x.u) || a.conf : 0; }));
       const exConf = q => { if (!fightOff(q) && !codes.some(c => isLater(q.id, c))) return chConf(q, ch.key); const us = units.filter(x => x.q === q); return us.length ? Math.min(...us.map(uConf)) : 5; };
-      const exOk = ex.filter(q => exConf(q) >= 4).length, exTried = ex.filter(q => chAtt(q, ch.key)).length;
+      const exOk = exAll.filter(q => exConf(q) >= 4).length, exTried = exAll.filter(q => chAtt(q, ch.key)).length;
+      const unitsOld = frozen ? units.filter(x => !x.q.since) : units, exOkOld = frozen ? ex.filter(q => exConf(q) >= 4).length : exOk;
       const exState = q => (exConf(q) >= 4 ? 'hit' : chAtt(q, ch.key) ? 'tried' : C[q.id] ? 'else' : '');
       const revOk = ch.revItems.filter(id => lc(id) >= 4).length;
       const all = ch.exItems.concat(ch.revItems), total = all.length + ex.length;
-      const allOk = all.filter(id => lc(id) >= 4).length + exOk;
+      const allOk = all.filter(id => lc(id) >= 4).length + exOkOld;
       const all5 = all.filter(id => lc(id) >= 5).length + ex.filter(q => exConf(q) >= 5).length;
-      const uOk = units.filter(x => uConf(x) >= 4).length;
+      const uOk = units.filter(x => uConf(x) >= 4).length, uOkOld = frozen ? unitsOld.filter(x => uConf(x) >= 4).length : uOk;
+      const u5 = units.filter(x => uConf(x) >= 5).length, u5Old = frozen ? unitsOld.filter(x => uConf(x) >= 5).length : u5;
+      const it5 = all.filter(id => lc(id) >= 5).length;
       const uState = x => (uConf(x) >= 4 ? 'hit' : x.cs.some(c => unitCredit(x.q, x.u, c)) ? 'tried' : unitAtt(x.q, x.u) ? 'else' : '');
       // what the first tier needs is the subject's (Math: topics + revision + every exam part; Applied: the exam parts and no failed type)
-      const state = chapterState({ ch, codes, ts, revOk, revN: ch.revItems.length, units, uOk, total, allOk, all5 }), boss = state !== 'none';
-      return { codes, ts, ex, exOk, exTried, exState, units, uState, hpMax: units.length, hp: units.length - uOk, revOk, revN: ch.revItems.length, allOk, all5, total, boss, state, exConf, newLeft };
+      const state = chapterState({ ch, codes, ts, revOk, revN: ch.revItems.length, units: unitsOld, uOk: uOkOld, u5: u5Old, u5All: u5, nAll: units.length, uOkAll: uOk, it5, itN: all.length, total, allOk, all5 }), boss = state !== 'none';
+      return { codes, ts, ex: exAll, exOk, exTried, exState, units, uState, hpMax: units.length, hp: units.length - uOk, uOk, u5, it5, itN: all.length, nOld: unitsOld.length, uOkOld, u5Old, revOk, revN: ch.revItems.length, allOk, all5, total, boss, state, exConf, newLeft };
     });
+  }
+  /* ----- a whole chapter's exam questions (WHOLE_CH), on its boss card (Math) or its world card (Applied); moved here from
+     Math's subject.js on 2026-12-01 to serve both. The owner chose «Лента по годам» on 2026-11-30 from three mockups in
+     creative/exam-mock, after every list of cells, big cards and tables was rejected: a column a year standing on one base
+     line. In a column: the questions partly on the chapter on top, a line, the questions mostly on it below (in the card's
+     hue --bh). A question: its exam as one letter (S SEC, D deferred, A / B mock A / B, M mock, O sample), «P1·Q7» (or «Q7»
+     where an exam is one paper), and a bar of its parts on this chapter (taken green, tried pale, left dark). Under each
+     year: a ring of its parts taken, the year, how many questions, parts taken. A click opens the question. ----- */
+  // the questions mostly on the chapter first, then those with a part on it
+  function chExamSplit(ch, qs) {
+    const core = qs.filter(q => chShare(q, ch.key) >= 0.5), mixed = qs.filter(q => chShare(q, ch.key) < 0.5);
+    const by = (a, b) => chShare(b, ch.key) - chShare(a, ch.key) || b.year - a.year;
+    return { core: core.sort(by), mixed: mixed.sort(by) };
+  }
+  // what the exam questions of a whole chapter stand at: each question's parts on this chapter, left / taken, the two groups
+  function bqData(ch, st) {
+    const core = new Set(chExamSplit(ch, st.ex).core);
+    const us = q => st.units.filter(x => x.q === q);
+    const left = q => us(q).filter(x => st.uState(x) !== 'hit').length;
+    const taken = q => us(q).length > 0 && !left(q);
+    const grp = set => { const qs = st.ex.filter(set), n = qs.reduce((a, q) => a + us(q).length, 0);
+      return { qs, done: qs.filter(taken).length, parts: n, hit: n - qs.reduce((a, q) => a + left(q), 0) }; };
+    return { core, us, left, taken, due: q => status(q.id) === 'due', gCore: grp(q => core.has(q)), gMix: grp(q => !core.has(q)) };
+  }
+  const BQ_KIND = () => ({ S: [0, 'SEC'], D: [1, 'Deferred'], O: [2, L('Образец', 'Sample')], M: [3, 'Mock'], A: [3, 'Mock A'], B: [4, 'Mock B'] });
+  const bqTag = q => (q.kind === 'mock' ? (q.set || 'M') : q.kind === 'deferred' ? 'D' : q.kind === 'sample' ? 'O' : 'S');
+  const bqPapers = q => typeof q.paper === 'number';   // Math: two papers a year; Applied: one
+  function bossQs(ch, st) {
+    const d = bqData(ch, st), K = BQ_KIND();
+    const ord = (a, b) => K[bqTag(a)][0] - K[bqTag(b)][0] || (bqPapers(a) ? a.paper - b.paper : 0) || a.q - b.q;
+    const lab = q => (bqPapers(q) ? `P${q.paper}·Q${q.q}` : `Q${q.q}`);
+    const BAR = { hit: 'k', tried: 'r' };
+    const tip = q => { const u = d.us(q), l = d.left(q);
+      return `${q.year} · ${K[bqTag(q)][1]}${bqPapers(q) ? ` · Paper ${q.paper}` : ''} · Q${q.q}\n${L('части главы', 'parts of the chapter')}: ${u.map(x => partName(x.u)).join(' ') || '—'}${u.length ? (l ? ` · ${L('осталось', 'left')} ${l} ${L('из', 'of')} ${u.length}` : ' · ' + L('все взяты', 'all taken')) : ''}${d.core.has(q) ? '' : '\n' + L('частично по главе', 'partly on the chapter')}`; };
+    const pill = q => { const u = d.us(q), done = d.taken(q);
+      return `<button class="yq ${d.core.has(q) ? 'core' : 'mix'} ${done ? 'done' : ''} ${d.due(q) ? 'due' : ''}" data-a="preview" data-id="${q.id}" data-ctx="ch:${ch.key}" title="${esc(tip(q))}"><span class="yq-s">${bqTag(q)}</span><span class="yq-t">${lab(q)}</span><span class="yq-b">${u.map(x => `<i class="${BAR[st.uState(x)] || 'l'}"></i>`).join('')}</span></button>`; };
+    const years = [...new Set(st.ex.map(q => q.year))].sort((a, b) => a - b);
+    const R = 14, C = 2 * Math.PI * R;
+    const cols = years.map(y => {
+      const qs = st.ex.filter(q => q.year === y), core = qs.filter(q => d.core.has(q)).sort(ord), mix = qs.filter(q => !d.core.has(q)).sort(ord);
+      return `<div class="ycol">${mix.map(pill).join('')}${mix.length && core.length ? '<div class="ysep"></div>' : ''}${core.map(pill).join('')}</div>`;
+    }).join('');
+    const foot = years.map(y => {
+      const qs = st.ex.filter(q => q.year === y), n = qs.reduce((a, q) => a + d.us(q).length, 0), t = n - qs.reduce((a, q) => a + d.left(q), 0), f = n ? t / n : 0;
+      return `<div class="yf"><svg viewBox="0 0 34 34"><circle cx="17" cy="17" r="${R}"/><circle class="on" cx="17" cy="17" r="${R}" stroke-dasharray="${(C * f).toFixed(1)} ${C.toFixed(1)}"/></svg><b>${y}</b><span>${qs.length} ${L(plural(qs.length, 'вопрос', 'вопроса', 'вопросов'), 'q.')}</span><span>${L('части', 'parts')} ${t}/${n}</span></div>`;
+    }).join('');
+    const g = d.gCore, m = d.gMix, tags = new Set(st.ex.map(bqTag)), narrow = !st.ex.some(bqPapers);
+    const key = [['S'], ['D'], ['O'], ['A', 'B'], ['M']].filter(ts => ts.some(t => tags.has(t)))
+      .map(ts => `<span>${ts.map(t => `<b>${t}</b>`).join(' / ')} ${ts.length > 1 ? 'Mock A / B' : K[ts[0]][1]}</span>`).join('');
+    return `<div class="bq"><div class="bq-top"><span class="bq-t">${L('Экзамены главы', "The chapter's exams")}</span>
+        <span class="bq-sum"><span class="c">${L('по главе', 'on the chapter')} <b>${g.done}</b>/${g.qs.length}</span><span>${L('частично', 'partly')} <b>${m.done}</b>/${m.qs.length}</span><span>${L('частей взято', 'parts taken')} <b>${g.hit + m.hit}</b>/${g.parts + m.parts}</span></span></div>
+      <div class="yl ${narrow ? 'nar' : ''}" style="--n:${years.length}"><div class="ycols">${cols}</div><div class="yfs">${foot}</div></div>
+      <div class="ykey">${key}
+        <span class="ysw core">${L('по главе — снизу', 'on the chapter: below')}</span><span class="ysw mix">${L('частично — над чертой', 'partly: above the line')}</span>
+        <span class="ysw k">${L('часть взята', 'part taken')}</span><span class="ysw l">${L('часть осталась', 'part left')}</span></div></div>`;
   }
   // chapter tier names and badges (CH_STATE, chBadge) are the subject's
 
@@ -2386,7 +2527,11 @@
   // topic). Another subject scales it by its material: the XP its topics take against Math's (17 244).
   const XP_TOP = xpTopOwn() || (TOPICS_XP ? round50(40000 * TOPICS_XP / 17244) : 40000);
   const XP_SCALE = XP_TOP / 40000; // Math = 1
-  const rankXP = v => { let prev = -50; return v.map(x => (prev = Math.max(prev + 50, round50(x * XP_TOP / 40000)))); };
+  // the ladder's own top: a subject may set it apart from XP_TOP (Math: 55 555 since 2026-11-20, when the mocks and
+  // deferred papers added ~11 000 XP of exam questions; the owner wants Миф to need them all). XP_SCALE (boss, achievement
+  // and challenge XP) stays with XP_TOP, so the new XP comes from the questions alone. The top value is kept exact.
+  const RANK_TOP = (typeof rankTopOwn === 'function' && rankTopOwn()) || XP_TOP;
+  const rankXP = v => { let prev = -50; return v.map((x, i) => (prev = i === v.length - 1 && RANK_TOP !== XP_TOP ? RANK_TOP : Math.max(prev + 50, round50(x * RANK_TOP / 40000)))); };
   const RANK_XPS = rankXP(RANK_CURVE);
   const RANK_DEF = [
     // ru, en, XP, [light, dark], glow, ink, legendary skin, the fact under the rank [ru, en]
@@ -2415,12 +2560,14 @@
   /* the top of the Path, one on every site: what the Path is, the next topic (and the subject's own button), the topics
      studied and the three chapter tiers: the subject's first (term tier1g/tier1n: bosses beaten, worlds restored, sectors under control), then gold, crimson */
   function pathTop(desc, btns = '') {
-    const cnt = { boss: 0, gold: 0, red: 0 };
-    PATH_CHS.forEach(ch => { const s = chState(ch).state; if (s !== 'none') cnt.boss++; if (s === 'gold' || s === 'red') cnt.gold++; if (s === 'red') cnt.red++; });
+    const cnt = { boss: 0, gold: 0, red: 0, god: 0 };
+    PATH_CHS.forEach(ch => { const s = chState(ch).state; if (s !== 'none') cnt.boss++; if (CH_ORD[s] >= 2) cnt.gold++; if (CH_ORD[s] >= 3) cnt.red++; if (s === 'god') cnt.god++; });
+    // a subject with a fifth tier (Math: godlike, term tier4n) shows it once a crimson chapter exists; until it is reached, as ???
+    const t4 = term('tier4n') && cnt.red > 0 ? [['god', term('tier4g'), term('tier4n'), cnt.god > 0]] : [];
     return `<div class="pagehead"><div><div class="eyebrow">сюжет</div><h1>Путь</h1><div class="small muted" style="max-width:640px">${desc}</div></div>
       <div class="row">${ntBtn(nextTopic())}${btns}</div></div>
       <div class="card pathsum"><div class="grow" style="min-width:260px">${topicBar(ALL_TOPICS, { big: true, title: term('topicsDone') || 'Изучено тем' })}</div>
-      <div class="pathstats">${[['boss', term('tier1g'), term('tier1n'), true], ['gold', '◆', term('tier2n') || 'золотых глав', cnt.gold > 0], ['red', '✶', term('tier3n') || 'багровых глав', cnt.red > 0]].map(([k, i, l, known]) => `<div class="pst ${k} ${known ? '' : 'unknown'}"><span>${known ? i : '?'}</span><b><span data-count="${cnt[k]}">${cnt[k]}</span>/${PATH_CHS.length}</b><small>${known ? l : '???'}</small></div>`).join('')}</div></div>`;
+      <div class="pathstats">${[['boss', term('tier1g'), term('tier1n'), true], ['gold', '◆', term('tier2n') || 'золотых глав', cnt.gold > 0], ['red', '✶', term('tier3n') || 'багровых глав', cnt.red > 0]].concat(t4).map(([k, i, l, known]) => `<div class="pst ${k} ${known ? '' : 'unknown'}"><span>${known ? i : '?'}</span><b><span data-count="${cnt[k]}">${cnt[k]}</span>/${PATH_CHS.length}</b><small>${known ? l : '???'}</small></div>`).join('')}</div></div>`;
   }
   // a part of the Path under its title: an act (one per book) or the finale
   const pathAct = (idx, title, sub = '') => `<div class="section-title"><span class="idx">${idx}</span><h2>${title}</h2>${sub ? `<span class="muted small">${sub}</span>` : ''}</div>`;
@@ -2442,13 +2589,13 @@
   function chHead(o) {
     const k = o.card ? cardBits(o.card) : null;
     if (!k) {
-      return `<div class="card chaphead chh s-${o.state}" style="--bh:${o.hue}">${o.state === 'gold' || o.state === 'red' ? chFx(18) : ''}
+      return `<div class="card chaphead chh s-${o.state}" style="--bh:${o.hue}">${CH_ORD[o.state] >= 2 ? chFx(o.state === 'god' ? 28 : o.state === 'red' ? 22 : 18, o.state === 'god') : ''}
       <div class="chh-main"><div class="ch-bg">${o.art}</div>
         <div class="row chh-t"><span class="chn lg">${o.n}</span><div class="grow" style="min-width:0"><h1 class="chtitle">${esc(o.title)}</h1><div class="small muted">${o.meta}</div></div>${o.badge || ''}</div>
         <div class="chh-body">${o.body || ''}</div></div>
       <aside class="chh-panel">${o.panel}</aside></div>`;
     }
-    return `<div class="card chaphead chh cc tl${k.wide ? ' wc' : ''} ${k.cls} s-${o.state}" style="--bh:${o.hue}">${k.wide ? k.bg : ''}${o.state === 'gold' || o.state === 'red' ? chFx(18) : ''}
+    return `<div class="card chaphead chh cc tl${k.wide ? ' wc' : ''} ${k.cls} s-${o.state}" style="--bh:${o.hue}">${k.wide ? k.bg : ''}${CH_ORD[o.state] >= 2 ? chFx(o.state === 'god' ? 28 : o.state === 'red' ? 22 : 18, o.state === 'god') : ''}
       <div class="chh-main">${k.wide ? '' : k.bg}
         <div class="row chh-t"><span class="cc-num">${String(o.n).padStart(2, '0')}</span><div class="grow" style="min-width:0"><h1 class="cc-title chtitle">${esc(o.title)}</h1>${k.bn ? `<div class="cc-bn">${k.bn}</div>` : ''}<div class="small muted chh-meta">${o.meta}</div></div>${o.badge || ''}</div>
         <div class="chh-body">${o.body || ''}</div></div>
@@ -2458,8 +2605,8 @@
   const chpGo = (attrs, label, sub) => `<button class="btn pri lg chp-go" ${attrs}>▶ ${label}${sub ? `<small>${esc(sub)}</small>` : ''}</button>`;
   const chpDone = t => `<div class="chp-done"><i>✓</i><span><b>${L('Пройдено', 'Done')}</b><small>${t}</small></span></div>`;
   const chpScale = (label, n, total, bars) => `<div class="chp-sc"><span>${label}<b>${n}<small>/${total}</small></b></span><span class="lvbar">${bars || `<i class="e" style="width:${pct(n, total)}%"></i>`}</span></div>`;
-  // the sparks that rise through a gold or crimson chapter
-  const chFx = n => { let s = ''; for (let j = 0; j < n; j++) s += `<i style="left:${(j * 37 + 11) % 100}%;animation-delay:${((j * 0.73) % 4).toFixed(2)}s;animation-duration:${(3 + (j % 4) * 0.8).toFixed(1)}s"></i>`; return `<div class="chfx" aria-hidden="true">${s}</div>`; };
+  // the sparks that rise through a gold or crimson chapter; neg: a godlike one (Math), a band that turns the card to its negative
+  const chFx = (n, neg) => { let s = ''; for (let j = 0; j < n; j++) s += `<i style="left:${(j * 37 + 11) % 100}%;animation-delay:${((j * 0.73) % 4).toFixed(2)}s;animation-duration:${(3 + (j % 4) * 0.8).toFixed(1)}s"></i>`; return `<div class="chfx" aria-hidden="true">${s}</div>${neg ? '<div class="negfx" aria-hidden="true"></div>' : ''}`; };
   const fmtN = v => Math.round(v).toLocaleString(LOC());
   // achievement steps ever reached (a record that later fell back still counts)
   function achSteps() {
@@ -2468,7 +2615,7 @@
   function rankFacts() {
     return memo('rankFacts', () => {
       const chs = PATH_CHS.map(chState);
-      return { boss: chs.filter(s => s.state !== 'none').length, gold: chs.filter(s => s.state === 'gold' || s.state === 'red').length, red: finalOpen() ? PATH_CHS.length : chs.filter(s => s.state === 'red').length, ach: achSteps() };
+      return { boss: chs.filter(s => s.state !== 'none').length, gold: chs.filter(s => CH_ORD[s.state] >= 2).length, red: finalOpen() ? PATH_CHS.length : chs.filter(s => CH_ORD[s.state] >= 3).length, ach: achSteps() };
     });
   }
   const TRIAL_L = {
@@ -2691,7 +2838,7 @@
   // is finished (or nothing is running) only the most important one is shown — the rest stay in the
   // session summary and in History.
   const OVQ = [], HELD = [];
-  const OV_PRI = { final: 8, seal: 7, red: 6, gold: 5, boss: 4, rank: 3, reveal: 2, lore: 1 };
+  const OV_PRI = { final: 8, seal: 7, god: 7, red: 6, gold: 5, boss: 4, rank: 3, reveal: 2, lore: 1 };
   const busy = () => view === 'practice' && !!S.session && S.session.i < S.session.qids.length;
   function showOverlay(build, kind) { HELD.push({ build, kind }); clearTimeout(showOverlay.h); showOverlay.h = setTimeout(flushOverlays, 450); }
   function flushOverlays() {
@@ -2785,8 +2932,8 @@
   // a boss shows itself once the textbook part of any one topic of its chapter is done (exam questions not needed)
   const bookTopics = ch => chTopics(ch).filter(c => topicState(c).bookDone).length;
   const bossKnown = ch => { const st = chState(ch); return st.ts.done > 0 || st.state !== 'none' || bookTopics(ch) > 0; };
-  const goldKnown = () => CHS.some(c => ['gold', 'red'].includes(chState(c).state));
-  const redKnown = () => CHS.some(c => chState(c).state === 'red');
+  const goldKnown = () => CHS.some(c => CH_ORD[chState(c).state] >= 2);
+  const redKnown = () => CHS.some(c => CH_ORD[chState(c).state] >= 3);
   function rankUnknown(size = 64) {
     return `<span class="embw lock unknown" style="width:${size}px;height:${size}px"><svg class="emb" viewBox="0 0 120 120" width="${size}" height="${size}" aria-hidden="true"><path d="${polyPath(6, 52)}" fill="#0c0c10" stroke="#3a3a46" stroke-width="1"/><path d="${polyPath(6, 40)}" fill="none" stroke="#2a2a33" stroke-dasharray="2 4"/><text x="60" y="76" text-anchor="middle" font-size="46" font-weight="800" fill="#2a2a33" font-family="Unbounded,sans-serif">?</text></svg></span>`;
   }
@@ -2810,7 +2957,7 @@
     CHS.forEach(ch => {
       const k = ch.key, a = old.ch[k] || 0, b = now.ch[k] || 0;
       if (now.rv[k] && !old.rv[k]) ev.push({ t, k: 'reveal', ch: k });
-      for (let v = a + 1; v <= b; v++) ev.push({ t, k: ['', 'boss', 'gold', 'red'][v], ch: k });
+      for (let v = a + 1; v <= b; v++) ev.push({ t, k: ['', 'boss', 'gold', 'red', 'god'][v], ch: k });
     });
     for (let i = (old.r || 0) + 1; i <= now.r; i++) ev.push({ t, k: 'rank', r: i });
     if (now.f && !old.f) ev.push({ t, k: 'final' });
@@ -2835,8 +2982,13 @@
   }
   // Rank events are rebuilt from the attempts themselves: the move from 32 steps to 16 and old tabs writing
   // old numbers left wrong ranks and dates. Each new rank is dated by the attempt that first reached it.
-  // bumped when the thresholds change: every copy rebuilds its ranks once from the attempts (2: 2026-11-07)
-  const RANK_REPLAY = 2;
+  // bumped when the thresholds change: every copy rebuilds its ranks once from the attempts (2: 2026-11-07,
+  // 3: 2026-11-20 Math's ladder raised to 55 555). A replay never takes a rank away: a rank held before it stays
+  // held, with its old event, even if the new thresholds put it further off (the owner kept Алмаз).
+  // 4: 2026-12-01 — the one exception. Math's new chapter tiers (2026-11-30) first paid XP for every beaten boss and gold
+  // chapter, now reached without the exams, and gave the owner a false Мастер («какой нахуй мастер»). Their XP is fixed
+  // (chTierXp: 100 / 200 / 400 / 1000), and this replay drops the ranks whose event came after RANK_BAD_FROM unless the attempts reach them again.
+  const RANK_REPLAY = 4, RANK_BAD_FROM = new Date(2026, 10, 30).getTime();
   function rankReplay() {
     const att = S.attempts.filter(a => (QBY[a.q] || TBY[a.q]) && !sessOff(a.sess)).sort((a, b) => a.t - b.t);
     const ev = [];
@@ -2858,9 +3010,19 @@
         }
       });
     } finally { RANK_FLOOR = true; rebuild(); }
-    S.events = (S.events || []).filter(e => e.k !== 'rank').concat(ev).sort((a, b) => a.t - b.t);
-    S.rankHi = have;
-    if (S.snap) S.snap.r = have;
+    let hi = +S.rankHi || 0;
+    if ((+S.rankReplay || 0) < 4) { // replay 4: a rank first reached after RANK_BAD_FROM was the bug's, not the owner's
+      const before = (S.events || []).filter(e => e.k === 'rank' && e.t < RANK_BAD_FROM).reduce((m, e) => Math.max(m, e.r), 0);
+      hi = Math.min(hi, before);
+    }
+    const held = Math.min(Math.max(hi, have), RANKS.length - 1);
+    // a kept rank's event never comes before the replayed ones under it (the history stays in rank order)
+    const floor = ev.length ? ev[ev.length - 1].t : 0;
+    const kept = (S.events || []).filter(e => e.k === 'rank' && e.r > have && e.r <= held).map(e => Object.assign({}, e, { t: Math.max(e.t, floor) }));
+    for (let r = have + 1; r <= held; r++) if (!kept.some(e => e.r === r)) kept.push({ t: Math.max(Date.now(), floor), k: 'rank', r });
+    S.events = (S.events || []).filter(e => e.k !== 'rank').concat(ev, kept).sort((a, b) => a.t - b.t);
+    S.rankHi = held;
+    if (S.snap) S.snap.r = held;
   }
   function progressCheck() {
     // on the site the study data arrives a moment after the page: checking before that would record
@@ -2875,6 +3037,7 @@
     const held = Math.max(li, +S.rankHi || 0), bad = (S.events || []).filter(e => e.k === 'rank' && e.r > held);
     if (bad.length || (S.snap && S.snap.r > held)) { S.events = S.events.filter(e => !bad.includes(e)); if (S.snap) S.snap.r = Math.min(S.snap.r, held); MEMO = {}; save(); setTimeout(render); }
     if (!S.snap) { backfillHistory(); S.snap = snapNow(); save(); return; }
+    tierCelebrate();
     const now = snapNow(), old = S.snap;
     if (JSON.stringify(now) === JSON.stringify(old)) return;
     const ev = snapDiff(old, now, Date.now());
@@ -2883,10 +3046,25 @@
     const up = new Set();
     ev.forEach(e => {
       if (e.k === 'reveal') bossReveal(TCH[e.ch]);
-      if (['boss', 'gold', 'red'].includes(e.k) && !up.has(e.ch)) { up.add(e.ch); chUp(TCH[e.ch]); }
     });
     if (now.r > old.r && hasPlan('pro')) rankUp(RANKS[now.r]);
     if (ev.some(e => e.k === 'final')) finalOpened(); // the subject's final, if it has one
+  }
+  /* Chapter tier celebrations (2026-12-01): every tier a chapter climbs gets its own, one after another (boss, then gold, then
+     crimson...), none lost. Before, the queue showed only the top one: a jump past gold or several chapters at once dropped
+     the rest. S.tierSeen = the highest tier celebrated per chapter. Its first run (the owner: «хочу получить все ранее
+     неполученные золотые анимации») sets every chapter at gold or above back to beaten, so its gold (and higher) plays now. */
+  function tierCelebrate() {
+    const lv = ch => CH_ORD[chState(ch).state] || 0;
+    if (!S.tierSeen) { S.tierSeen = {}; CHS.forEach(ch => { const v = lv(ch); S.tierSeen[ch.key] = v >= 2 ? 1 : v; }); }
+    const K = ['', 'boss', 'gold', 'red', 'god'], builds = [];
+    CHS.forEach(ch => { const v = lv(ch), a = S.tierSeen[ch.key] || 0; if (v <= a) return;
+      for (let l = a + 1; l <= v; l++) { const k = K[l]; builds.push([k, () => chUpNow(ch, k)]); }
+      S.tierSeen[ch.key] = v; });
+    if (!builds.length) return;
+    save();
+    const top = builds.reduce((m, b) => Math.max(m, OV_PRI[b[0]] || 0), 0);
+    showOverlay(() => { builds[0][1](); OVQ.push(...builds.slice(1).map(b => b[1])); }, Object.keys(OV_PRI).find(k => OV_PRI[k] === top));
   }
   // what a finished session brought: a quiet list on its summary instead of a pile of pop-ups
   function sessEvents(s) {
@@ -2899,7 +3077,7 @@
   /* ================= HISTORY ================= */
   let histMode = 'all';
   // the chapter events (reveal, boss, gold, red) and the final ones are named by the subject: evMeta(k)
-  const EV_SUBJ = ['reveal', 'boss', 'gold', 'red', 'final', 'seal'];
+  const EV_SUBJ = ['reveal', 'boss', 'gold', 'red', 'god', 'final', 'seal'];
   const EV_BASE = { topic: ['✓', 'Тема изучена'], tfull: ['★', 'Тема пройдена полностью'], rank: ['★', 'Новый ранг'], ach: ['⬡', 'Достижение'], lore: ['◬', 'Найдена записка'] };
   const EV_META = new Proxy({}, { get: (_, k) => EV_BASE[k] || evMeta(k) });
   function histEvents() {
@@ -2978,7 +3156,7 @@
     const remainTasks = (bk.total - bk.done) + (exUT - exU);
     const timed = LIVE.filter(a => a.time > 0), avgMin = timed.length ? timed.reduce((x, a) => x + a.time, 0) / 60 / timed.length : 3;
     const hours = remainTasks * 0.55 * avgMin / 60;
-    const todayN = LIVE.filter(a => dayOf(a.t) === td).length;
+    const todayN = nA(LIVE.filter(a => dayOf(a.t) === td));
     const lost = Math.round(wasted * ts.total / total);
     const fmtD = dt => dt.toLocaleDateString(LOC(), { day: 'numeric', month: 'long', year: 'numeric' });
     // full sentences per language: the phrase dictionary would give clumsy English word order here
@@ -3091,7 +3269,7 @@
       let uniqExam = Q.filter(qComplete).length, uniqBook = 0;
       uniq.forEach(id => { if (!QBY[id]) uniqBook++; });
       const dayCount = {}, dayTime = {};
-      L.forEach(a => { const d = dayOf(a.t); dayCount[d] = (dayCount[d] || 0) + 1; dayTime[d] = (dayTime[d] || 0) + (a.time || 0); });
+      L.forEach(a => { const d = dayOf(a.t); dayCount[d] = (dayCount[d] || 0) + attN(a); dayTime[d] = (dayTime[d] || 0) + (a.time || 0); });
       const days = Object.keys(dayCount).map(Number).sort((a, b) => a - b);
       let best = 0, run = 0, prev = null;
       days.forEach(d => { run = prev != null && d === prev + 1 ? run + 1 : 1; best = Math.max(best, run); prev = d; });
@@ -3126,7 +3304,7 @@
         weekend: days.filter(d => [0, 6].includes(dateOfDay(d).getDay())).length,
         years: new Set(L.filter(a => QBY[a.q]).map(a => QBY[a.q].year)).size,
         chapters: new Set(L.filter(a => TBY[a.q]).map(a => chKeyOf(TG[TBY[a.q].g]))).size,
-        bosses: chs.filter(s => s.state !== 'none').length, gold: chs.filter(s => s.state === 'gold' || s.state === 'red').length, red: chs.filter(s => s.state === 'red').length,
+        bosses: chs.filter(s => s.state !== 'none').length, gold: chs.filter(s => CH_ORD[s.state] >= 2).length, red: chs.filter(s => CH_ORD[s.state] >= 3).length,
         topicsDone: topicSum(ALL_TOPICS).done,
         stars: CHS.reduce((x, ch) => x + ((chBest(ch.key) || {}).stars || 0), 0),
         bestChal: Math.max(0, ...CHS.map(ch => (chBest(ch.key) || {}).score || 0)),
@@ -3198,7 +3376,7 @@
         tasks += Math.round(base * mult); seen.add(a.q);
       });
       let chal = 0; Object.values(S.challenges).forEach(l => l.forEach(r => { if (!sessOff(r.sess)) chal += STARXP * r.stars; }));
-      let bosses = 0; CHS.forEach(ch => { const s = chState(ch).state; if (s !== 'none') bosses += CHXP[0]; if (s === 'gold' || s === 'red') bosses += CHXP[1]; if (s === 'red') bosses += CHXP[2]; });
+      let bosses = 0; CHS.forEach(ch => { const s = chState(ch).state; if (typeof chTierXp === 'function') { bosses += chTierXp(s); return; } if (s !== 'none') bosses += CHXP[0]; if (CH_ORD[s] >= 2) bosses += CHXP[1]; if (CH_ORD[s] >= 3) bosses += CHXP[2]; });
       const ast = awardStats(); let ach = 0;
       ACH.forEach(a => { const v = a.v(ast); ach += ACHXP * a.t.filter(x => v >= x).length; });
       tasks = xpTasks(tasks);
@@ -3269,7 +3447,8 @@
       <div class="grid" style="grid-template-columns:minmax(0,1fr) 300px;gap:16px;margin-top:12px" id="pvgrid">
         <div>
           <div class="seg" style="margin-bottom:8px"><button class="${pvTab === 'q' ? 'on' : ''}" data-a="pvTab" data-v="q" data-id="${id}">Вопрос</button>${q.ms ? `<button class="${pvTab === 'ms' ? 'on' : ''}" data-a="pvTab" data-v="ms" data-id="${id}">Решение</button>` : ''}</div>
-          ${(() => { const cut = cutFor(q, pvCtx), ms = pvTab === 'ms' && q.ms;
+          ${(() => { if (isWhole(q)) { const keep = pvCtx ? ctxParts(q, pvCtx).map(p => p.p) : [], ms = pvTab === 'ms' && EXR[q.id].ms; return wholeBar(q, keep, pvCtx) + `<div class="paper">${wholePaper(q, !!ms, keep, ms ? 'Marking scheme' : qTitle(q))}</div>`; }
+            const cut = cutFor(q, pvCtx), ms = pvTab === 'ms' && q.ms;
             return (cut ? cutBar(cut, pvFull, 'pvCut', id) : '') + `<div class="paper">${ms ? qPaper(q, cut && !pvFull ? cut.keep : null, true, 'Marking scheme', cut) : (cut && !pvFull ? givenSheet(cut) : '') + qPaper(q, cut && !pvFull ? cut.keep : null, false, qTitle(q), cut)}</div>`; })()}
         </div>
         <div>
@@ -3418,21 +3597,13 @@
       S.attempts.slice().sort((a, b) => a.t - b.t).forEach(a => { const q = QBY[a.q]; if (!q) { const t = TBY[a.q]; if (t) { const g = TG[t.g]; rows.push([new Date(a.t).toISOString(), t.id, TBOOK[g.book].title, '', t.n, g.key, '', a.conf, '', '', a.time || '', a.iv ?? 'never', g.sec || '']); } return; } rows.push([new Date(a.t).toISOString(), q.id, q.year, q.paper, q.q, q.section, q.marks, a.conf, a.parts ? Object.entries(a.parts).map(([p, v]) => p + ':' + v).join(' ') : '', a.score ?? '', a.time || '', a.iv ?? 'never', codesOf(q).join(' ')]); });
       download(`bedarev-math-attempts-${stamp()}.csv`, rows.map(r => r.map(x => /[",;\n]/.test(String(x)) ? '"' + String(x).replace(/"/g, '""') + '"' : x).join(',')).join('\n'), 'text/csv');
     },
-    logout: async () => { try { await ACC.signOut(); } catch (e) { /* offline: the session is dropped locally anyway */ } location.href = '../index.html'; },
-    portal: el => { el.disabled = true; ACC.portal().catch(e => { el.disabled = false; toast(L('Не удалось открыть управление подпиской: ', 'Could not open the subscription page: ') + e.message); }); },
+    logout: async () => { try { await ACC.signOut(); } catch (e) { /* offline: the session is dropped locally anyway */ } location.href = CAVE_URL; },
     syncNow: () => { syncNow().then(() => toast(SYNC.err ? L('Синхронизация не удалась', 'Sync failed') : L('Синхронизировано', 'Synced'))); },
     exportAccount: async () => {
       const acc = ACC ? await ACC.accountData() : null;
       download(`bedarev-math-my-data-${stamp()}.json`, JSON.stringify({ exported: new Date().toISOString(), account: acc, progress: S }, null, 1), 'application/json');
     },
-    deleteAccount: async () => {
-      if (!ask(L('Удалить аккаунт? Подписка будет отменена сразу, без возврата за оставшийся период. Это нельзя отменить.', 'Delete the account? The subscription is cancelled at once, with no refund for the rest of the period. This cannot be undone.'))) return;
-      if (!ask(L('Точно удалить аккаунт навсегда?', 'Delete the account for good?'))) return;
-      try { await ACC.deleteAccount(); } catch (e) { toast(L('Не удалось удалить аккаунт: ', 'Could not delete the account: ') + e.message); return; }
-      if (ask(L('Аккаунт удалён. Стереть и прогресс в этом браузере?', 'The account is deleted. Erase the progress in this browser too?'))) { try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ } }
-      location.href = '../index.html';
-    },
-    resetAll: () => { if (!ask('Удалить весь прогресс? Это нельзя отменить (если нет резервной копии).')) return; if (!ask('Точно удалить?')) return; S = fresh(); rebuild(); save(); diskNow(); applyTheme(); render(); toast('Прогресс удалён'); if (ACC && hasPlan('max')) ACC.sb.from('progress').delete().eq('user_id', ACC.user.id).then(() => { }); },
+    resetAll: () => { if (!ask('Удалить весь прогресс? Это нельзя отменить (если нет резервной копии).')) return; if (!ask('Точно удалить?')) return; S = fresh(); rebuild(); save(); diskNow(); applyTheme(); render(); toast('Прогресс удалён'); if (ACC && hasPlan('max')) ACC.sb.from('progress').delete().eq('user_id', ACC.user.id).eq('site', SITE.id).then(() => { }); },
   };
   const BOOK_IDX = {}; BOOK_ORDER.forEach((id, i) => { BOOK_IDX[id] = i; });
   function orderList(ids, order) {
@@ -3485,7 +3656,7 @@
     }
     const ri = rankInfo(), tr_ = $('#topRank');
     // ranks are Pro: a free account sees the way to the plans instead
-    if (tr_ && !hasPlan('pro')) { if (hdrRank !== 'up' + EN()) { hdrRank = 'up' + EN(); tr_.innerHTML = `<a class="upchip" href="../index.html#pricing">★ ${L('Перейти на Pro', 'Go Pro')}</a>`; } }
+    if (tr_ && !hasPlan('pro')) { if (hdrRank !== 'up' + EN()) { hdrRank = 'up' + EN(); tr_.innerHTML = `<a class="upchip" href="${CAVE_URL}">cave</a>`; } }
     else if (tr_) {
       const key = [ri.r.i, ri.xp, EN()].join();
       if (hdrRank !== key) {
@@ -3883,7 +4054,9 @@
     if (view !== 'practice' || !R || !curQ() || !$('#modal').classList.contains('hidden')) return;
     const tag = (e.target.tagName || '').toLowerCase(); if (tag === 'textarea' || tag === 'input' || tag === 'select') return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.key === '3') ACT.tricky();
+    const wq = curQ() && curQ().kind === 'exam' && isWhole(curQ().q) ? curQ().q : null;
+    if (wq && /^[1-5]$/.test(e.key)) { const ctx = itemCtx(S.session, wq), keep = ctx ? ctxParts(wq, ctx).map(p => p.p) : [], u = wholeCursor(wq, keep); if (u) { R.parts[u] = { 1: 1, 2: 3, 3: 3, 4: 4, 5: 5 }[e.key]; const vals = Object.values(R.parts); R.conf = Math.max(1, Math.min(5, Math.round(avg(vals)))); R.iv = undefined; render(); } }
+    else if (e.key === '3') ACT.tricky();
     else if (/^[1245]$/.test(e.key)) { R.tricky = false; R.conf = e.key === '2' ? 3 : +e.key; R.confManual = true; R.iv = undefined; if (R.conf === 5) { const b = $('.confbtn[data-v="5"]'); if (b) { const r = b.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2); } } render(); }
     else if (e.key === 's' || e.key === 'S' || e.key === 'ы' || e.key === 'Ы') { const it = curQ(); (!it.sol && it.csol ? ACT.toggleCs : ACT.toggleMs)(); }
     else if (e.key === 'Enter' && R.conf) { e.preventDefault(); saveAttempt(); }
@@ -3914,11 +4087,12 @@
     // a subscriber's study data from the last visit, so the page is right from the first paint
     if (CLOUD && hasPlan('pro')) { try { const c = JSON.parse(localStorage.getItem(SITE.studyCache)); if (c && c.uid && c.uid === ACC.uidHint) Object.assign(STUDY, c.data); } catch (e) { /* none */ } }
     ACC.on(ev => {
-      if (ev === 'SIGNED_OUT') { location.replace('../index.html#login'); return; }
-      if (ev === 'plan' || ev === 'INITIAL_SESSION') { SUBS = null; MEMO = {}; hdrRank = -1; loadPaid(); syncNow(); render(); }
+      if (ev === 'SIGNED_OUT') { location.replace(CAVE_URL); return; }
+      // signed in but not (or no longer) in the club: back to the door
+      if (ev === 'plan' && ACC.planKnown && ACC.plan === 'none') { location.replace(CAVE_URL); return; }
+      if (ev === 'plan' || ev === 'INITIAL_SESSION') { MEMO = {}; hdrRank = -1; loadPaid(); syncNow(); render(); }
     });
-    ACC.ready.then(sess => { if (!sess) location.replace('../index.html#login'); });
-    ACC.afterCheckout((st, plan) => { SUBS = null; render(); toast(st === 'success' ? L(`Оплата прошла — тариф ${PLAN_LABEL[plan]} активен.`, `Payment done — ${PLAN_LABEL[plan]} is active.`) : L('Оплата отменена — ничего не списано.', 'Checkout cancelled — nothing was charged.')); });
+    ACC.ready.then(sess => { if (!sess) location.replace(CAVE_URL); });
     addEventListener('visibilitychange', () => { if (document.hidden && SYNC.t) { clearTimeout(SYNC.t); SYNC.t = null; syncNow(); } });
   }
   else diskLoad();
@@ -4063,6 +4237,7 @@
   function topicOwn() { return null; }           // a topic measured by the subject instead of by its exercises
   function xpTasks(x) { return x; }              // what the solved tasks are worth in XP
   function xpTopOwn() { return 0; }              // the XP of the top rank, if the subject sets it
+  function rankTopOwn() { return 55555; }        // Миф: raised from 40 000 when the mocks came (2026-11-20, the owner's number)
   function nextOwn() { return undefined; }       // the next step on Home and the Path
   function homeActions(next, check) { return next + check(); } // the buttons next to «Continue» on Home
   function homeCheckKpi() { return ''; }         // Home's daily-check count
@@ -4114,7 +4289,7 @@
     if (keep && cut) return ms ? (cut.ms ? imgTag(cut.ms, cut.msSize, alt) : imgTag(q.ms, q.msSize, alt)) : imgTag(cut.img, cut.size, alt);
     return ms ? imgTag(q.ms, q.msSize, alt) : imgTag(q.img, q.size, alt);
   }
-  function qTools() { return ''; }
+  // qTools: the study notes chip by the question (STUDY NOTES)
   function qSolNote() { return ''; }
 
   /* ---------- words: the Path's names where the engine needs them ---------- */
@@ -4124,14 +4299,15 @@
       chaptersTab: 'Главы и боссы',
       topRank: L('Высший ранг. Выше — только Экзаменатор.', 'The highest rank. Above it there is only the Examiner.'),
       xpChapters: 'боссы и главы',
-      xpChaptersLong: `поверженные боссы (+${a[0]}), золотые (+${a[1]}) и багровые (+${a[2]}) главы`,
+      xpChaptersLong: `поверженные боссы (+${tierStep('boss')}), золотые (+${tierStep('gold')}), багровые (+${tierStep('red')}) и богоподобные (+${tierStep('god')}) главы`,
       kind_boss: 'Бой с боссом', kind_final: 'Финальный босс', kind_sim: 'Пробный экзамен',
       fightCtx: 'бой с боссом главы', fightIn: 'в бою с боссом главы', fightWhere: 'боссе',
       recTier1: 'боссов', histReveal: 'боссов раскрыто', histTier1: 'боссов повержено',
       tier1g: '☠', tier1n: 'боссов повержено',
       ach1g: '☠', ach1: 'Охотник на боссов', ach1d: 'боссов повержено',
-      ach2d: 'золотых глав (все задачи на 4–5)',
-      ach3g: '✶', ach3: 'Багровый абсолют', ach3d: 'багровых глав (все задачи на 5)',
+      ach2d: 'золотых глав (половина частей экзаменов на 4–5)',
+      ach3g: '✶', ach3: 'Багровый абсолют', ach3d: 'багровых глав (80% частей экзаменов на 4–5)',
+      tier4g: '◐', tier4n: L('богоподобных', 'godlike'),
       trialBoss: L(`Все ${a} боссов повержены`, `All ${a} bosses beaten`),
       trialGold: L(`Все ${a} глав золотые`, `All ${a} chapters gold`),
       trialRed: a >= b ? L(`Все ${b} глав багровые`, `All ${b} chapters crimson`) : L(`${a} багровых глав`, `${a} crimson chapters`),
@@ -4139,10 +4315,45 @@
   }
 
   /* ---------- the chapter: a boss at its end ---------- */
-  // the boss is beaten when every topic is studied, the whole revision is at 4–5 and every exam part too
+  // The tiers (the owner's rules, 2026-11-30), each standing on the one below:
+  //   ☠ beaten   every topic of the chapter studied and the chapter's revision at 4–5;
+  //   ◆ gold     half of the chapter's exam parts at 4–5;  ✶ crimson  80% of them;
+  //   ◐ godlike  every question of the chapter at 5: exercises, revision and every exam part.
+  // Exam parts are the boss's HP (chState().units): the percentages are of ALL of them, the newer questions too, so a tier always
+  // matches the HP shown (a frozen chapter judged on its older parts showed crimson at 56/89 HP; the owner: «?»).
+  const GOLD_P = 0.5, RED_P = 0.8;
+  const tierNeed = (n, p) => Math.ceil(n * p - 1e-9);
   function chapterState(x) {
-    const boss = x.ts.done === x.ts.total && x.revOk === x.revN && x.uOk === x.units.length;
-    return x.total && x.all5 === x.total ? 'red' : x.total && x.allOk === x.total ? 'gold' : boss ? 'boss' : 'none';
+    const n = x.nAll;
+    if (x.ts.done < x.ts.total || x.revOk < x.revN) return 'none';
+    if (x.uOkAll < tierNeed(n, GOLD_P)) return 'boss';
+    if (x.uOkAll < tierNeed(n, RED_P)) return 'gold';
+    return x.it5 === x.itN && x.u5All === x.nAll ? 'god' : 'red';
+  }
+  // XP of a chapter's tiers (2026-12-01, the owner chose it): every tier pays, beaten 1, gold 2, crimson 4, godlike 10 parts
+  // of seventeen of what a whole chapter paid before (300 + 500 + 900 = 1700 → 100 / 200 / 400 / 1000). A chapter is worth
+  // no more than before, so Миф still needs everything; the old 300 / 500 for a beaten boss and gold now reached without
+  // the exams gave the owner a false Мастер.
+  // function declarations: term() builds its words before this part of the file runs
+  function tierStep(k) { return Math.round((CHXP[0] + CHXP[1] + CHXP[2]) * { boss: 1, gold: 2, red: 4, god: 10 }[k] / 17 / 10) * 10; }
+  function chTierXp(state) { const o = CH_ORD[state] || 0; return ['boss', 'gold', 'red', 'god'].slice(0, o).reduce((x, k) => x + tierStep(k), 0); }
+  // what the next tier still asks: k = the tier, have / need, left
+  function tierNext(st) {
+    const n = st.hpMax, g = tierNeed(n, GOLD_P), r = tierNeed(n, RED_P);
+    if (st.state === 'none') return { k: 'boss', left: (st.ts.total - st.ts.done) + (st.revN - st.revOk) };
+    if (st.state === 'boss') return { k: 'gold', have: st.uOk, need: g, left: g - st.uOk };
+    if (st.state === 'gold') return { k: 'red', have: st.uOk, need: r, left: r - st.uOk };
+    if (st.state === 'red') return { k: 'god', have: st.it5 + st.u5, need: st.itN + st.hpMax, left: st.itN + st.hpMax - st.it5 - st.u5 };
+    return null;
+  }
+  const godKnown = () => CHS.some(c => chState(c).state === 'god');
+  // the exam tiers as conditions: [done, label, value]; a tier not yet seen anywhere stays a secret
+  function tierReqs(st) {
+    const n = st.hpMax, g = tierNeed(n, GOLD_P), r = tierNeed(n, RED_P), up = CH_ORD[st.state];
+    const out = [[up >= 2, L('◆ Половина частей экзаменов на 4–5', '◆ Half of the exam parts at 4–5'), `${Math.min(st.uOk, g)}/${g}`]];
+    if (up >= 2 || redKnown()) out.push([up >= 3, L('✶ 80% частей экзаменов на 4–5', '✶ 80% of the exam parts at 4–5'), `${Math.min(st.uOk, r)}/${r}`]);
+    if (up >= 3 || godKnown()) out.push([up >= 4, L('◐ Каждая задача главы на 5', '◐ Every question of the chapter at 5'), `${st.it5 + st.u5}/${st.itN + st.hpMax}`]);
+    return out;
   }
   function chapterHref(ch) { return `book/${ch.key}`; }
   function navTab(v) { return v === 'archive' ? 'book' : v; }
@@ -4156,30 +4367,33 @@
       : `<div class="minib unknown" data-a="go" data-v="book/${cur.key}" style="--bh:240">${bossSilhouette(150)}<div class="grow" style="min-width:0"><div class="boss-cap">босс главы ${cur.n} · скрыт</div><div class="mb-name">???</div><div class="boss-title">Кто-то ждёт в конце этой главы. Пройдите учебник одной темы — и узнаете, кто.</div></div></div>`;
   }
   function statsChapterCard() {
-    const cnt = { boss: 0, gold: 0, red: 0 }; CHS.forEach(ch => { const s = chState(ch).state; if (s !== 'none') cnt.boss++; if (s === 'gold' || s === 'red') cnt.gold++; if (s === 'red') cnt.red++; });
-    const nextBoss = CHS.map(ch => ({ ch, st: chState(ch) })).filter(x => x.st.state === 'none' && bossKnown(x.ch)).sort((a, b) => (b.st.exOk / (b.st.ex.length || 1)) - (a.st.exOk / (a.st.ex.length || 1)))[0];
-    return `<div class="eyebrow">главы</div><div class="bosscount">${[['boss', '☠', 'боссов'], ['gold', '◆', 'золотых'], ['red', '✶', 'багровых']].map(([k, i, l]) => `<div class="pst ${k}"><span>${i}</span><b>${cnt[k]}<small>/${CHS.length}</small></b><small>${l}</small></div>`).join('')}</div>
-      ${nextBoss ? `<div class="tiny muted" style="margin-top:10px">Ближайший босс: <a href="#book/${nextBoss.ch.key}">${esc(BOSS[nextBoss.ch.key].n)}</a> — глава ${nextBoss.ch.n}, HP ${nextBoss.st.hp}/${nextBoss.st.ex.length}</div>` : ''}`;
+    const cnt = { boss: 0, gold: 0, red: 0, god: 0 }; CHS.forEach(ch => { const s = chState(ch).state; if (s !== 'none') cnt.boss++; if (CH_ORD[s] >= 2) cnt.gold++; if (CH_ORD[s] >= 3) cnt.red++; if (s === 'god') cnt.god++; });
+    const nextBoss = CHS.map(ch => ({ ch, st: chState(ch) })).filter(x => x.st.state === 'none' && bossKnown(x.ch)).sort((a, b) => tierNext(a.st).left - tierNext(b.st).left)[0];
+    const tiles = [['boss', '☠', 'боссов'], ['gold', '◆', 'золотых'], ['red', '✶', 'багровых']].concat(cnt.red ? [['god', '◐', L('богоподобных', 'godlike')]] : []);
+    return `<div class="eyebrow">главы</div><div class="bosscount">${tiles.map(([k, i, l]) => `<div class="pst ${k}"><span>${k === 'god' && !cnt.god ? '?' : i}</span><b>${cnt[k]}<small>/${CHS.length}</small></b><small>${k === 'god' && !cnt.god ? '???' : l}</small></div>`).join('')}</div>
+      ${nextBoss ? `<div class="tiny muted" style="margin-top:10px">Ближайший босс: <a href="#book/${nextBoss.ch.key}">${esc(BOSS[nextBoss.ch.key].n)}</a> — глава ${nextBoss.ch.n}: темы ${nextBoss.st.ts.done}/${nextBoss.st.ts.total}, повторение ${nextBoss.st.revOk}/${nextBoss.st.revN}</div>` : ''}`;
   }
   // the quickest way up through the chapters: the nearest boss, gold and crimson chapter
   function rankHintsChapters() {
     const chs = CHS.map(ch => ({ ch, st: chState(ch) })), out = [];
     const near = (list, f) => list.map(c => Object.assign(c, { left: f(c.st) })).sort((a, b) => a.left - b.left)[0];
-    const b = near(chs.filter(c => c.st.state === 'none' && bossKnown(c.ch)), s => s.hp + (s.ts.total - s.ts.done) + (s.revN - s.revOk));
-    if (b) out.push(['☠', `${L('Добей босса', 'Beat the boss')} <b>${esc(BOSS[b.ch.key].n)}</b> · ${L('глава', 'chapter')} ${b.ch.n}`, L(`осталось ${b.left}`, `${b.left} left`), `+${CHXP[0]} XP`, `#book/${b.ch.key}`]);
-    const g = near(chs.filter(c => c.st.state === 'boss'), s => s.total - s.allOk);
-    if (g) out.push(['◆', `${L('Золото для главы', 'Gold for chapter')} ${g.ch.n}. ${esc(g.ch.name)}`, L(`ещё ${g.left} задач на 4–5`, `${g.left} more at 4–5`), `+${CHXP[1]} XP`, `#book/${g.ch.key}`]);
-    const rd = near(chs.filter(c => c.st.state === 'gold'), s => s.total - s.all5);
-    if (rd) out.push(['✶', `${L('Багровая глава', 'Crimson chapter')} ${rd.ch.n}. ${esc(rd.ch.name)}`, L(`ещё ${rd.left} задач на 5`, `${rd.left} more at 5`), `+${CHXP[2]} XP`, `#book/${rd.ch.key}`]);
+    const b = near(chs.filter(c => c.st.state === 'none' && bossKnown(c.ch)), s => tierNext(s).left);
+    if (b) out.push(['☠', `${L('Добей босса', 'Beat the boss')} <b>${esc(BOSS[b.ch.key].n)}</b> · ${L('глава', 'chapter')} ${b.ch.n}`, L(`осталось ${b.left}`, `${b.left} left`), `+${tierStep('boss')} XP`, `#book/${b.ch.key}`]);
+    const g = near(chs.filter(c => c.st.state === 'boss'), s => tierNext(s).left);
+    if (g) out.push(['◆', `${L('Золото для главы', 'Gold for chapter')} ${g.ch.n}. ${esc(g.ch.name)}`, L(`ещё ${g.left} частей экзаменов на 4–5`, `${g.left} more exam parts at 4–5`), `+${tierStep('gold')} XP`, `#book/${g.ch.key}`]);
+    const rd = near(chs.filter(c => c.st.state === 'gold'), s => tierNext(s).left);
+    if (rd) out.push(['✶', `${L('Багровая глава', 'Crimson chapter')} ${rd.ch.n}. ${esc(rd.ch.name)}`, L(`ещё ${rd.left} частей экзаменов на 4–5`, `${rd.left} more exam parts at 4–5`), `+${tierStep('red')} XP`, `#book/${rd.ch.key}`]);
+    const gd = near(chs.filter(c => c.st.state === 'red'), s => tierNext(s).left);
+    if (gd && godKnown()) out.push(['◐', `${L('Богоподобие для главы', 'Godlike for chapter')} ${gd.ch.n}. ${esc(gd.ch.name)}`, L(`ещё ${gd.left} задач на 5`, `${gd.left} more at 5`), `+${tierStep('god')} XP`, `#book/${gd.ch.key}`]);
     return out;
   }
 
   /* ---------- history ---------- */
-  const EV_MATH = { topic: ['✓', 'Тема изучена'], tfull: ['★', 'Тема пройдена полностью'], reveal: ['◉', 'Босс раскрыт'], boss: ['☠', 'Босс повержен'], gold: ['◆', 'Золотая глава'], red: ['✶', 'Багровая глава'], rank: ['★', 'Новый ранг'], ach: ['⬡', 'Достижение'], final: ['✶', 'Финал открыт'], seal: ['⛓', 'Печать'] };
+  const EV_MATH = { topic: ['✓', 'Тема изучена'], tfull: ['★', 'Тема пройдена полностью'], reveal: ['◉', 'Босс раскрыт'], boss: ['☠', 'Босс повержен'], gold: ['◆', 'Золотая глава'], red: ['✶', 'Багровая глава'], god: ['◐', 'Богоподобие'], rank: ['★', 'Новый ранг'], ach: ['⬡', 'Достижение'], final: ['✶', 'Финал открыт'], seal: ['⛓', 'Печать'] };
   function evMeta(k) { return EV_MATH[k]; }
   function evSubject(e) {
     let body = '', art = '';
-    if (['reveal', 'boss', 'gold', 'red'].includes(e.k)) { const ch = TCH[e.ch]; if (ch) { body = e.k === 'reveal' || e.k === 'boss' ? `${esc(BOSS[ch.key].n)} <span class="muted">· глава ${ch.n}. ${esc(ch.name)}</span>` : `${ch.n}. ${esc(ch.name)}`; art = `<span class="ev-art">${bossArt(ch, 46, e.k === 'reveal' ? 'alive' : e.k === 'boss' ? 'dead' : e.k)}</span>`; } }
+    if (['reveal', 'boss', 'gold', 'red', 'god'].includes(e.k)) { const ch = TCH[e.ch]; if (ch) { body = e.k === 'reveal' || e.k === 'boss' ? `${esc(BOSS[ch.key].n)} <span class="muted">· глава ${ch.n}. ${esc(ch.name)}</span>` : `${ch.n}. ${esc(ch.name)}`; art = `<span class="ev-art">${bossArt(ch, 46, e.k === 'reveal' ? 'alive' : e.k === 'boss' ? 'dead' : e.k)}</span>`; } }
     else if (e.k === 'final' || e.k === 'seal') { body = `<a href="#book/final" data-notr>${L('Экзаменатор', 'The Examiner')}</a>${e.k === 'seal' ? ` <span class="muted">· ${L('до полуночи', 'until midnight')}</span>` : ''}`; art = `<span class="ev-art">${examinerArt(46, e.k === 'seal' ? 'sealed' : 'awake')}</span>`; }
     return { body, art };
   }
@@ -4195,6 +4409,18 @@
     if (data.final) { const F = finalOf(); Object.assign(F.seals, data.final.seals || {}); if (data.final.opened && (!F.opened || data.final.opened < F.opened)) F.opened = data.final.opened; }
   }
   async function loadPaidSubject() {
+    // the study notes are beta: on the site they come from the club's storage, for levels S and Patriarch only
+    if (CLOUD && isBeta() && !window.NOTES && !loadPaidSubject.notes) {
+      loadPaidSubject.notes = true;
+      try {
+        const { data, error } = await ACC.sb.storage.from('content').download('beta/math/notes.js');
+        if (error) throw error;
+        const sc = document.createElement('script');
+        sc.src = URL.createObjectURL(new Blob([await data.text()], { type: 'text/javascript' }));
+        sc.onload = () => { URL.revokeObjectURL(sc.src); render(); };
+        document.head.appendChild(sc);
+      } catch (e) { loadPaidSubject.notes = false; console.error('notes', e); }
+    }
     if (hasPlan('max') && !Object.keys(LORE_DB).length) {
       const { data } = await ACC.sb.from('lore_notes').select('n, ru, en');
       (data || []).forEach(r => { LORE_DB[r.n] = { ru: r.ru, en: r.en }; });
@@ -4217,10 +4443,10 @@
         <div class="chrow-main"><div class="row" style="gap:8px"><b>${esc(TBOOK[ch.book].short)} · ${ch.n}. ${esc(ch.name)}</b>${chBadge(st)}</div><div class="tiny muted">босс: ${esc(bossName(ch))} · HP ${known ? `${st.hp}/${st.ex.length}` : '?'}${best ? ` · испытание ${best.score}% ${starStr(best.stars)}` : ''}</div></div>
         <div class="chrow-bars"><div><span>темы</span><div class="tbar-t">${topicTrack(st.ts)}</div><b>${st.ts.done}/${st.ts.total}${st.ts.full ? ` ★${st.ts.full}` : ''}</b></div>
           <div><span>повторение</span>${bar(st.revN ? st.revOk / st.revN : 0, 'var(--c2)')}<b>${st.revOk}/${st.revN}</b></div>
-          <div><span>экзамен</span>${bar(st.ex.length ? st.exOk / st.ex.length : 0, 'var(--c1)')}<b>${st.exOk}/${st.ex.length}</b></div>
-          <div><span>вся глава 4–5</span>${bar(st.total ? st.allOk / st.total : 0, '#e0a100')}<b>${st.allOk}/${st.total}</b></div></div></a>`;
+          <div><span>части экзаменов</span>${bar(st.hpMax ? st.uOk / st.hpMax : 0, '#e0a100')}<b>${st.uOk}/${st.hpMax}</b></div>
+          <div><span>всё на 5</span>${bar(st.itN + st.hpMax ? (st.it5 + st.u5) / (st.itN + st.hpMax) : 0, '#fff')}<b>${st.it5 + st.u5}/${st.itN + st.hpMax}</b></div></div></a>`;
     }).join('');
-    return `<p class="small muted" style="margin-top:0">Босс главы скрыт, пока не пройден учебник хотя бы одной её темы. ☠ Босс повержен — все темы главы изучены, всё повторение и все вопросы экзаменов по главе на 4–5.${goldKnown() ? ' ◆ Золотая глава — все задачи главы на 4–5.' : ' ◆ ???'}${redKnown() ? ' ✶ Багровая — все на 5.' : ' ✶ ???'}</p>
+    return `<p class="small muted" style="margin-top:0">Босс главы скрыт, пока не пройден учебник хотя бы одной её темы. ☠ Босс повержен — все темы главы изучены и всё повторение на 4–5.${goldKnown() ? ' ◆ Золотая глава — половина частей экзаменов по главе на 4–5.' : ' ◆ ???'}${redKnown() ? ' ✶ Багровая — 80% частей на 4–5.' : ' ✶ ???'}${godKnown() ? ' ◐ Богоподобие — каждая задача главы на 5.' : redKnown() ? ' ◐ ???' : ''}</p>
       <div class="chrows">${rows}</div>${flagsCard()}`;
   }
   function mapTab() {
@@ -4260,15 +4486,24 @@
   }
 
   /* ---------- tier names, the fight's result ---------- */
-  const CH_STATE = { none: '', boss: 'босс повержен', gold: 'золотая глава', red: 'багровая глава' };
-  const chBadge = st => (st.state === 'none' ? '' : `<span class="chbadge ${st.state}">${st.state === 'boss' ? '☠ ' : st.state === 'gold' ? '◆ ' : '✶ '}${CH_STATE[st.state]}</span>`);
+  const CH_STATE = { none: '', boss: 'босс повержен', gold: 'золотая глава', red: 'багровая глава', god: 'богоподобие' };
+  const chBadge = st => (st.state === 'none' ? '' : `<span class="chbadge ${st.state}">${{ boss: '☠ ', gold: '◆ ', red: '✶ ', god: '◐ ' }[st.state]}${CH_STATE[st.state]}</span>`);
 
   function bossResult(s) {
     const ch = TCH[s.boss]; if (!ch) return '';
     const st = chState(ch), B = BOSS[ch.key], sv = bossStateOf(st), dmg = Math.max(0, (s.bossHp0 != null ? s.bossHp0 : st.hp) - st.hp);
     return `<div class="bossres ${sv}" style="--bh:${B.h}">${bossArt(ch, 130, sv)}<div class="grow"><div class="boss-cap">${sv === 'alive' ? 'бой окончен' : CH_STATE[st.state]}</div><div class="mb-name">${esc(B.n)}</div>
       <div class="small" style="margin-top:6px">Урон за бой: <b>−${dmg} HP</b> · осталось ${st.hp}/${st.hpMax}</div>
-      ${sv === 'alive' ? `<div class="tiny boss-hint" style="margin-top:6px">${st.hp ? `Для победы: все экзаменационные вопросы главы на 4–5${st.ts.done < st.ts.total ? `, темы главы ${st.ts.done}/${st.ts.total}` : ''}${st.revOk < st.revN ? `, повторение ${st.revOk}/${st.revN}` : ''}.` : `HP на нуле. Осталось: ${st.ts.done < st.ts.total ? `темы главы ${st.ts.done}/${st.ts.total}` : ''}${st.ts.done < st.ts.total && st.revOk < st.revN ? ', ' : ''}${st.revOk < st.revN ? `повторение на 4–5 ${st.revOk}/${st.revN}` : ''}.`}</div>` : ''}</div></div>`;
+      <div class="tiny boss-hint" style="margin-top:6px">${bossNextLine(st)}</div></div></div>`;
+  }
+
+  // one line: what the next tier asks
+  function bossNextLine(st) {
+    const nx = tierNext(st); if (!nx) return L('Каждая задача главы — на 5. Выше не бывает.', 'Every question of the chapter at 5. There is nothing above.');
+    if (nx.k === 'boss') return `Для победы: ${[st.ts.done < st.ts.total ? `темы главы ${st.ts.done}/${st.ts.total}` : '', st.revOk < st.revN ? `повторение на 4–5 ${st.revOk}/${st.revN}` : ''].filter(Boolean).join(', ')}.`;
+    if (nx.k === 'gold') return goldKnown() ? L(`До золота: ещё ${nx.left} ${plural(nx.left, 'часть', 'части', 'частей')} экзаменов на 4–5 (${nx.have}/${nx.need}).`, `To gold: ${nx.left} more exam parts at 4–5 (${nx.have}/${nx.need}).`) : L('Говорят, у поверженной главы есть ещё формы. Возьми её экзамены — и увидишь.', 'They say a beaten chapter has more forms. Take its exams and you will see.');
+    if (nx.k === 'red') return redKnown() ? L(`До багровой: ещё ${nx.left} ${plural(nx.left, 'часть', 'части', 'частей')} экзаменов на 4–5 (${nx.have}/${nx.need}).`, `To crimson: ${nx.left} more exam parts at 4–5 (${nx.have}/${nx.need}).`) : L('Говорят, есть форма выше золота. Её видел только тот, кто дошёл почти до конца.', 'They say there is a form above gold. Only those who went nearly to the end have seen it.');
+    return godKnown() ? L(`До богоподобия: каждая задача главы на 5, осталось ${nx.left} (${nx.have}/${nx.need}).`, `To godlike: every question of the chapter at 5, ${nx.left} left (${nx.have}/${nx.need}).`) : L('Говорят, есть форма выше багровой. Её видел только тот, кто ни разу не ошибся.', 'They say there is a form above crimson. Only one who never erred has seen it.');
   }
 
   /* ================= THE PATH (two books, two acts, a boss per chapter) ================= */
@@ -4279,7 +4514,7 @@
     return ch ? chapterView(ch) : pathMap();
   };
   function pathMap() {
-    let h = pathTop(L('Две книги — два акта. В конце каждой главы стоит босс: его держат настоящие вопросы экзаменов 2015–2026 по этой главе. Реши их — и он падёт.', 'Two books, two acts. A boss stands at the end of every chapter: the real 2015–2026 exam questions on the chapter hold it up. Solve them and it falls.'), loreBtn());
+    let h = pathTop(L('Две книги — два акта. В конце каждой главы стоит босс. Изучи её темы и повторение — и он падёт; настоящие вопросы экзаменов 2015–2026 по главе сделают её золотой и багровой.', 'Two books, two acts. A boss stands at the end of every chapter. Study its topics and its revision and it falls; the real 2015–2026 exam questions on the chapter make it gold and crimson.'), loreBtn());
     TT.books.forEach((b, bi) => {
       const ids = b.chapters.flatMap(ch => ch.exItems.concat(ch.revItems)), p = prog(ids);
       h += pathAct(`АКТ ${ROMAN[bi + 1]}`, esc(b.title), `${esc(b.name)} · задачи ${p.done}/${p.total}`) + `<div class="chapgrid">${b.chapters.map(chapCard).join('')}</div>`;
@@ -4292,8 +4527,8 @@
       <div class="cc-head"><span class="cc-num">${String(ch.n).padStart(2, '0')}</span><span class="cc-tag">${L('закрыто', 'locked')}</span></div>
       <div><div class="cc-title">${esc(ch.name)}</div><div class="cc-bn">${L('закрыто для этого аккаунта', 'locked for this account')}</div></div><div></div></a>`;
     const st = chState(ch), B = BOSS[ch.key], known = bossKnown(ch), s = bossStateOf(st);
-    const tag = { boss: '☠ повержен', gold: '◆ золото', red: '✶ багровая' }[st.state] || '';
-    return `<a class="cc s-${st.state} ${known ? '' : 'unknown'}" href="#book/${ch.key}" style="--bh:${known ? B.h : 240}">${st.state === 'gold' || st.state === 'red' ? chFx(14) : ''}
+    const tag = { boss: '☠ повержен', gold: '◆ золото', red: '✶ багровая', god: '◐ богоподобие' }[st.state] || '';
+    return `<a class="cc s-${st.state} ${known ? '' : 'unknown'}" href="#book/${ch.key}" style="--bh:${known ? B.h : 240}">${CH_ORD[st.state] >= 2 ? chFx({ gold: 14, red: 18, god: 24 }[st.state], st.state === 'god') : ''}
       <div class="cc-bg">${known ? bossArt(ch, st.state === 'none' ? 176 : 330, s, true) : bossSilhouette(200)}</div>
       <div class="cc-head"><span class="cc-num">${String(ch.n).padStart(2, '0')}</span>${chLaterChip(ch)}${tag ? `<span class="cc-tag">${tag}</span>` : ''}</div>
       <div><div class="cc-title">${esc(ch.name)}</div><div class="cc-bn">${known ? esc(B.n) : '??? · босс скрыт'}</div></div>
@@ -4318,7 +4553,7 @@
     const ready = pe.p >= 0.7;
     return `<div class="crumbs"><a href="#book">Путь</a> › ${esc(b.title)} › Глава ${ch.n}</div>
       ${chHead({ state: st.state, hue: bossKnown(ch) ? B.h : 240, art: bossKnown(ch) ? bossArt(ch, 300, bossStateOf(st)) : bossSilhouette(300), n: ch.n, title: ch.name,
-        meta: `${esc(b.title)} · упражнения ${pe.done}/${pe.total} · повторение ${pr.done}/${pr.total} · экзамен ${st.exTried}/${st.ex.length}`, badge: chBadge(st),
+        meta: `${esc(b.title)} · упражнения ${pe.done}/${pe.total} · повторение ${pr.done}/${pr.total} · ${L('экзамен', 'exam')} ${st.hpMax - st.hp}/${st.hpMax}`, badge: chBadge(st),
         body: `${topicBar(st.codes, { title: 'Темы главы' })}
           <div class="grid g3" style="margin-top:12px">
             <div><div class="tiny muted">Упражнения: решено ${pe.done}/${pe.total}</div>${bar(pe.p)}</div>
@@ -4327,7 +4562,7 @@
         panel: `<div class="chp-k">${L('глава', 'chapter')} ${ch.n}</div>
           ${nextCh ? chpGo(`data-a="startOne" data-id="${nextCh}" data-cont="1"`, 'Продолжить главу', (() => { const sec = SEC[TG[TBY[nextCh].g].sec]; return sec ? `${sec.n} ${sec.name}` : ''; })()) : chpDone(L('Все задачи главы решены', 'Every question of the chapter solved'))}
           <div class="row chp-row"><button class="btn" data-a="chCheck" data-ch="${ch.key}" title="${esc(L('10 случайных задач из пройденных типов главы, на верхних уровнях сложности. Ответ на 3 и ниже — тип становится красным', '10 random questions from the chapter types you have passed, at their upper levels. A 3 or lower turns the type red'))}">✓ ${L('Проверка', 'Check')}</button>
-            <button class="btn" data-a="scrollTo" data-id="boss-${ch.key}" title="${esc(bossName(ch))}">☠ ${L('Босс', 'Boss')}</button></div>` })}
+            <button class="btn" data-a="scrollTo" data-id="boss-${ch.key}" title="${esc(bossName(ch))}">☠ ${L('Босс', 'Boss')}</button></div>${nmBtn(ch)}` })}
       <div class="path">${nodes}
         <div class="node"><div class="bubble rev">Σ</div>
           <div class="nbody card">
@@ -4350,11 +4585,12 @@
       <div class="boss-cap">босс главы ${ch.n} · скрыт</div><div class="boss-name" data-text="???">???</div>
       <div class="boss-title">Кто-то ждёт в конце этой главы. Пройдите учебник хотя бы одной темы — и узнаете, кто.</div>
       <div class="hp"><div class="hp-l"><span>HP</span><b>?</b><span>/ ?</span></div><div class="hp-bar">${'<i></i>'.repeat(14)}</div></div>
-      <ul class="boss-req"><li><span>○</span><span class="grow">Пройти учебник одной темы главы, чтобы раскрыть босса</span><b>${bookTopics(ch)}/1</b></li></ul></div></div>`;
+      <ul class="boss-req"><li><span>○</span><span class="grow">Пройти учебник одной темы главы, чтобы раскрыть босса</span><b>${bookTopics(ch)}/1</b></li></ul></div>${WHOLE_CH.has(ch.key) && st.ex.length ? bossQs(ch, st) : ''}</div>`;
+    if (WHOLE_CH.has(ch.key)) return bossWhole(ch, st, B, s);
     const segs = st.units.map(x => `<i class="${st.uState(x)}" title="${esc(qTitle(x.q))}${x.u ? ' ' + esc(partLabel(x.u)) : ''}${st.uState(x) === 'else' ? ' — решено в другой главе: реши здесь, чтобы нанести урон' : ''}"></i>`).join('');
-    const req = [[st.ts.done === st.ts.total, 'Темы главы изучены', `${st.ts.done}/${st.ts.total}`], [st.revOk === st.revN, 'Повторение главы на 4–5', `${st.revOk}/${st.revN}`], [st.exOk === st.ex.length, 'Экзаменационные вопросы на 4–5', `${st.exOk}/${st.ex.length}`]];
-    const cap = { alive: 'босс главы ' + ch.n, dead: 'повержен', gold: 'золотая глава', red: 'багровая глава' }[s];
-    return `<div class="bosscard ${s}" style="--bh:${B.h}">
+    const req = [[st.ts.done === st.ts.total, '☠ Темы главы изучены', `${st.ts.done}/${st.ts.total}`], [st.revOk === st.revN, '☠ Повторение главы на 4–5', `${st.revOk}/${st.revN}`]].concat(tierReqs(st));
+    const cap = { alive: 'босс главы ' + ch.n, dead: 'повержен', gold: 'золотая глава', red: 'багровая глава', god: 'богоподобие' }[s];
+    return `<div class="bosscard ${s}" style="--bh:${B.h}">${s === 'god' ? '<div class="negfx" aria-hidden="true"></div>' : ''}
       <div class="boss-art">${bossArt(ch, 250, s)}</div>
       <div class="boss-info">
         <div class="boss-cap">${esc(cap)}</div>
@@ -4365,8 +4601,28 @@
         <div class="boss-q">${examPills(st.ex, 'ch:' + ch.key)}</div>${st.ex.some(q => st.exState(q) === 'else') ? `<div class="tiny boss-hint" style="margin-top:6px"><span class="else-key"></span> обведены вопросы, решённые в других главах — здесь они урона не наносят, их нужно решить в бою с этим боссом или в темах этой главы</div>` : ''}
         <div class="row" style="margin-top:14px"><button class="btn boss-btn" data-a="bossFight" data-ch="${ch.key}">${st.hp ? '⚔ В бой' : '⚔ Реванш'}</button>
           <span class="tiny boss-hint">${st.hp ? L(`ещё ${st.hp} ${plural(st.hp, 'часть', 'части', 'частей')} экзаменационных вопросов не взяты на 4–5`, `${st.hp} exam ${st.hp === 1 ? 'part is' : 'parts are'} not yet taken at 4–5`) : L('Все части взяты — можно повторить для закрепления.', 'Every part is taken: fight again to keep it.')}</span></div>
-        <div class="tiny boss-hint" style="margin-top:8px">${s === 'red' ? 'Каждая задача главы решена уверенно. Абсолют.' : s === 'gold' ? (redKnown() ? 'Все задачи главы на 4–5. Осталось сделать их все на 5 — и глава станет багровой.' : 'Все задачи главы на 4–5. Говорят, есть форма выше золота. Её видел только тот, кто не ошибался.') : st.boss ? (goldKnown() ? 'Дальше: все задачи главы на 4–5 — глава станет золотой, все на 5 — багровой.' : 'Говорят, у поверженной главы есть ещё формы. Пройди её до последней задачи — и увидишь.') : 'Победа: все темы главы изучены, всё повторение и все вопросы экзаменов по главе — на 4–5.'}</div>
+        <div class="tiny boss-hint" style="margin-top:8px">${bossNextLine(st)}</div>
       </div></div>`;
+  }
+  /* ----- a whole chapter's boss card (2026-11-23; 2026-11-30). One card in the boss's own hue (--bh). Top: the picture, the
+     name, HP, the three conditions on one line and the fight. Below: the chapter's exam questions as a timeline (bossQs). ----- */
+  function bossWhole(ch, st, B, s) {
+    const cap = { alive: L('босс главы ', 'chapter boss ') + ch.n, dead: L('повержен', 'beaten'), gold: L('золотая глава', 'golden chapter'), red: L('багровая глава', 'crimson chapter'), god: L('богоподобие', 'godlike') }[s];
+    const segs = st.units.map(x => `<i class="${st.uState(x)}"></i>`).join('');
+    // the two conditions of the fall, then only the next exam tier (one line); the whole ladder in the tooltip
+    const tr = tierReqs(st), nx = tr.find(x => !x[0]) || tr[tr.length - 1], god5 = nx[1].startsWith('◐');
+    const req = [[st.ts.done === st.ts.total, L('Темы', 'Topics'), `${st.ts.done}/${st.ts.total}`], [st.revOk === st.revN, L('Повторение', 'Revision'), `${st.revOk}/${st.revN}`], [nx[0], god5 ? L('◐ Всё на 5', '◐ All at 5') : nx[1].slice(0, 1) + ' ' + L('Экзамены', 'Exams'), nx[2]]];
+    const win = [L('☠ Босс повержен: все темы главы изучены и всё повторение на 4–5.', '☠ Beaten: every topic studied and all revision at 4–5.')].concat(tr.map(x => `${x[1]}: ${x[2]}`), bossNextLine(st)).join('\n');
+    return `<div class="bosscard bwc ${s}" style="--bh:${B.h}">${s === 'god' ? '<div class="negfx" aria-hidden="true"></div>' : ''}
+      <div class="boss-art">${bossArt(ch, 190, s)}</div>
+      <div class="boss-info">
+        <div class="boss-cap">${esc(cap)}</div>
+        <div class="boss-name" data-text="${esc(B.n)}">${esc(B.n)}</div>
+        <div class="boss-title">${esc(B.t)}</div>
+        <div class="hp"><div class="hp-l"><span>HP</span><b>${st.hp}</b><span>/ ${st.hpMax}</span></div><div class="hp-bar">${segs}</div></div>
+        <div class="bwc-row"><div class="breq" title="${esc(win)}">${req.map(([ok, l, v]) => `<span class="${ok ? 'ok' : ''}"><i>${ok ? '✓' : '○'}</i>${l}<b>${v}</b></span>`).join('')}</div>
+          <button class="btn boss-btn" data-a="bossFight" data-ch="${ch.key}">${st.hp ? L('⚔ В бой', '⚔ Fight') : L('⚔ Реванш', '⚔ Rematch')}</button></div>
+      </div>${bossQs(ch, st)}</div>`;
   }
   function bossPanel(s) {
     const ch = TCH[s.boss]; if (!ch) return '';
@@ -4375,14 +4631,16 @@
     return `<div class="bossbar ${bossStateOf(st)}" style="--bh:${B.h}">${bossArt(ch, 70, bossStateOf(st))}<div class="grow" style="min-width:0"><div class="boss-cap">бой с боссом · глава ${ch.n}</div><b class="bb-name">${esc(B.n)}</b><div class="hp-bar sm">${segs}</div></div><div class="hpnum"><span>HP</span> ${st.hp}<small>/${st.ex.length}</small></div></div>`;
   }
   function chUp(ch) { showOverlay(() => chUpNow(ch), chState(ch).state); }
-  function chUpNow(ch) {
-    const st = chState(ch), s = bossStateOf(st), B = BOSS[ch.key];
+  // k: the tier to celebrate (tierCelebrate plays each tier climbed); none = the chapter's current one
+  function chUpNow(ch, k) {
+    const st = chState(ch), s = bossStateOf(k ? { state: k } : st), B = BOSS[ch.key];
     const el = document.createElement('div');
     el.className = 'rankup bossup ' + s;
-    el.style.setProperty('--g', s === 'gold' ? '#ffc531' : s === 'red' ? '#ff2a3d' : `hsl(${B.h} 90% 60%)`);
-    let sp = ''; for (let j = 0; j < 40; j++) sp += `<i style="--a:${Math.round(Math.random() * 360)}deg;--d:${Math.round(150 + Math.random() * 320)}px;--s:${(0.4 + Math.random()).toFixed(2)};animation-delay:${(Math.random() * 0.35).toFixed(2)}s"></i>`;
-    const cap = { dead: 'босс повержен', gold: 'золотая глава', red: 'багровая глава' }[s] || '';
-    el.innerHTML = `<div class="ru-rays"></div><div class="ru-sp">${sp}</div><div class="ru-in"><div class="ru-cap">${esc(cap)}</div>${bossArt(ch, 250, s)}<div class="ru-name">${esc(s === 'dead' ? B.n : ch.name)}</div><div class="ru-sub">${s === 'dead' ? `Глава ${ch.n}. ${esc(ch.name)} пройдена. Следующая цель — все задачи главы на 4–5.` : s === 'gold' ? 'Все задачи главы на 4–5. Глава горит золотом.' : 'Каждая задача главы — на «Уверенно». Багровый абсолют.'}</div><button class="btn pri lg">Продолжить</button></div>`;
+    el.style.setProperty('--g', s === 'gold' ? '#ffc531' : s === 'red' ? '#ff2a3d' : s === 'god' ? '#ffffff' : `hsl(${B.h} 90% 60%)`);
+    let sp = ''; for (let j = 0; j < ({ gold: 50, red: 64, god: 90 }[s] || 40); j++) sp += `<i style="--a:${Math.round(Math.random() * 360)}deg;--d:${Math.round(150 + Math.random() * 320)}px;--s:${(0.4 + Math.random()).toFixed(2)};animation-delay:${(Math.random() * 0.35).toFixed(2)}s"></i>`;
+    const cap = { dead: 'босс повержен', gold: 'золотая глава', red: 'багровая глава', god: 'богоподобие' }[s] || '';
+    const sub = { dead: `Глава ${ch.n}. ${esc(ch.name)} пройдена. Следующая цель — половина частей экзаменов главы на 4–5.`, gold: 'Половина частей экзаменов главы на 4–5. Глава горит золотом.', red: '80% частей экзаменов главы на 4–5. Багровая глава.', god: 'Каждая задача главы — на 5. Ни одной ошибки. Цвет кончился: остался только свет.' }[s] || '';
+    el.innerHTML = `<div class="ru-rays"></div><div class="ru-sp">${sp}</div>${s === 'god' ? '<div class="negfx" aria-hidden="true"></div>' : ''}<div class="ru-in"><div class="ru-cap">${esc(cap)}</div>${bossArt(ch, 250, s)}<div class="ru-name">${esc(s === 'dead' ? B.n : ch.name)}</div><div class="ru-sub">${sub}</div><button class="btn pri lg">Продолжить</button></div>`;
     document.body.appendChild(el);
     el.addEventListener('click', () => closeOverlay(el));
   }
@@ -4405,7 +4663,7 @@
     '2-1': { n: 'Мнимый Король', t: 'Правит осью, которой нет. Корень из минус единицы', h: 265, m: 'king', gl: 'i² = −1 · r cis θ · ' },
     '2-2': { n: 'Увеличитель', t: 'Растёт из центра гомотетии', h: 175, m: 'enlarge', gl: 'k · |OA′| = k|OA| · ' },
     '2-3': { n: 'Жнец Площадей', t: 'Собирает всё под кривой', h: 0, m: 'reaper', gl: '∫ f(x) dx · F(b) − F(a) · ' },
-    '2-4': { n: 'Экстремум', t: 'Живёт там, где производная равна нулю', h: 25, m: 'peaks', gl: "f′(x) = 0 · f″(x) < 0 · " },
+    '2-4': { n: 'Экстремум', t: 'Живёт там, где производная равна нулю', h: 38, m: 'peaks', gl: "f′(x) = 0 · f″(x) < 0 · " },
     '2-5': { n: 'Ростовщик', t: 'Сложный процент. Растёт быстрее, чем ты платишь', h: 48, m: 'usurer', gl: 'F = P(1 + i)ᵗ · APR · ' },
     '2-6': { n: 'Многогранник', t: 'Объём без дна', h: 220, m: 'poly3d', gl: 'V = ⅓πr²h · 4πr² · ' },
     '2-7': { n: 'Биномиальный Жнец', t: 'Каждая ветка дерева — его коготь', h: 120, m: 'tree', gl: 'ⁿCᵣ pʳ qⁿ⁻ʳ · E(X) · ' },
@@ -4470,8 +4728,30 @@
     reaper: c => `<path d="M150,30 C110,28 104,70 116,118 C128,166 122,206 84,210" stroke-width="4" stroke-linecap="round"/><path d="M150,30 C176,30 196,48 200,70 C176,54 160,52 150,30" fill="#0b0b0e" stroke-width="1.6"/>
       <path d="M30,190 C70,120 110,170 150,120 L150,190Z" fill="${c}" opacity=".16" stroke="none"/><path d="M30,190 C70,120 110,170 150,120" opacity=".7"/>${[0, 1, 2, 3, 4, 5].map(j => `<line x1="${44 + j * 20}" y1="190" x2="${44 + j * 20}" y2="${f2(170 - Math.sin(j / 5 * Math.PI) * 18 - j * 4)}" opacity=".35"/>`).join('')}
       <circle cx="126" cy="80" r="16" fill="#0b0b0e" stroke-width="1.4"/>${bEye(126, 80, 10, c, 0)}`,
-    peaks: c => `<path d="M14,200 L60,90 L92,150 L130,46 L168,140 L196,100 L226,200Z" fill="#0b0b0e" stroke-width="2"/><path d="M60,90 L72,118 M130,46 L146,92 M196,100 L206,128" opacity=".6"/>
-      ${bEye(60, 104, 8, c, 0)}${bEye(130, 66, 10, c, 0.5)}${bEye(196, 114, 7, c, 1)}<line x1="40" y1="90" x2="80" y2="90" opacity=".8"/><line x1="110" y1="46" x2="150" y2="46" opacity=".8"/><line x1="72" y1="150" x2="112" y2="150" opacity=".8"/><line x1="148" y1="140" x2="188" y2="140" opacity=".8"/>`,
+    // a cubic whose spine bristles with spikes as long as its slope: they die out where f′(x) = 0. It lives there: its head on
+    // the maximum, its eye in the minimum, each under a horizontal tangent blade
+    peaks: c => {
+      const X1 = 84, X2 = 156, k = 92 / (Math.pow(X2 - X1, 3) / 6), G = x => x * x * x / 3 - (X1 + X2) * x * x / 2 + X1 * X2 * x;
+      const Y0 = 76 + k * G(X1), f = x => Y0 - k * G(x), s = x => -k * (x - X1) * (x - X2);   // screen y and its slope
+      let d = '', sp = '';
+      const inside = x => f(x) >= 46 && f(x) <= 200;   // the tails leave the picture: cut them at its rim
+      for (let x = 30; x <= 210; x += 1) if (inside(x)) d += `${d ? 'L' : 'M'}${x},${f2(f(x))}`;
+      for (let x = 38; x <= 204; x += 7) {
+        if (!inside(x)) continue;
+        const m = s(x), L = 15 * Math.abs(m) / (0.35 + Math.abs(m)), n = Math.hypot(1, m);
+        if (L > 1.2) sp += `<line x1="${x}" y1="${f2(f(x))}" x2="${f2(x + (m / n) * L)}" y2="${f2(f(x) - L / n)}" stroke-width="1.1" opacity=".8"/>`;
+      }
+      const yMax = f(X1), yMin = f(X2);
+      const blade = (x, y, dl) => bSway(x, y, `<line x1="${x - 40}" y1="${f2(y)}" x2="${x + 40}" y2="${f2(y)}" stroke-width="1.5"/><path d="M${x - 40},${f2(y - 4)} v8 M${x + 40},${f2(y - 4)} v8" stroke-width="1.2"/>`, 7, dl);
+      return `<line x1="40" y1="210" x2="200" y2="210" opacity=".28"/>${[X1, X2].map(x => `<line x1="${x}" y1="${f2(f(x))}" x2="${x}" y2="210" stroke-dasharray="2 4" opacity=".45"/>`).join('')}
+      ${sp}<path d="${d}" stroke-width="3" stroke-linecap="round"/><path d="${d}" stroke="#0b0b0e" stroke-width="1" stroke-dasharray="1 6"/>
+      ${blade(X1, yMax - 2, 0)}${blade(X2, yMin + 2, 1.2)}
+      <path d="M${X1 - 22},${f2(yMax - 4)} Q${X1 - 20},${f2(yMax - 40)} ${X1},${f2(yMax - 50)} Q${X1 + 20},${f2(yMax - 40)} ${X1 + 22},${f2(yMax - 4)} Z" fill="#0b0b0e" stroke-width="1.8"/>
+      <path d="M${X1 - 14},${f2(yMax - 36)} l-12,-14 M${X1 + 14},${f2(yMax - 36)} l12,-14" stroke-width="1.5"/>
+      ${bEye(X1 - 8, f2(yMax - 22), 6.5, c, 0)}${bEye(X1 + 8, f2(yMax - 22), 6.5, c, 0.35)}<path d="M${X1 - 7},${f2(yMax - 10)} l3.5,4 l3.5,-4 l3.5,4 l3.5,-4" stroke-width="1" opacity=".8"/>
+      <circle cx="${X2}" cy="${f2(yMin + 20)}" r="15" fill="#0b0b0e" stroke-width="1.6"/>${bEye(X2, f2(yMin + 20), 10, c, 0.8)}
+      <text x="${X1 + 30}" y="${f2(yMax - 30)}" font-size="11" fill="${c}" stroke="none" font-family="Unbounded" opacity=".85">max</text><text x="${X2 - 58}" y="${f2(yMin + 26)}" font-size="11" fill="${c}" stroke="none" font-family="Unbounded" opacity=".85">min</text>`;
+    },
     // compound interest: coins on an exponential spiral, each further out and bigger than the last, round an eye
     usurer: c => {
       let s = '', d = '';
@@ -4494,18 +4774,28 @@
   if (TEST) window.__bossArt = (key, size, state) => bossArt(TCH[key], size, state);
   // lite: no blurred glow filter (Path cards: 22 animated pictures at once, and a moving filter is costly to redraw)
   function bossArt(ch, size = 220, state = 'alive', lite = false) {
-    const B = BOSS[ch.key] || BOSS['1-1'], id = 'bs' + (++EMB), h = B.h, mini = size < 100;
-    const col = state === 'gold' ? '#ffcf4d' : state === 'red' ? '#ff2a3d' : `hsl(${h} 92% 62%)`, deep = state === 'gold' ? '#6b4a00' : state === 'red' ? '#4a0008' : `hsl(${h} 85% 18%)`;
-    let em = ''; if (!mini) for (let j = 0; j < 9; j++) em += `<circle class="b-ember" cx="${30 + (j * 83) % 180}" cy="${200 + (j * 37) % 30}" r="${1 + (j % 3) * 0.6}" fill="${col}" style="animation-delay:${(j * 0.7) % 5}s;animation-duration:${4 + j % 4}s"/>`;
+    const B = BOSS[ch.key] || BOSS['1-1'], id = 'bs' + (++EMB), h = B.h, mini = size < 100, god = state === 'god';
+    const col = state === 'gold' ? '#ffcf4d' : state === 'red' ? '#ff2a3d' : god ? '#ffffff' : `hsl(${h} 92% 62%)`, deep = state === 'gold' ? '#6b4a00' : state === 'red' ? '#4a0008' : god ? '#1a1a1a' : `hsl(${h} 85% 18%)`;
+    let em = ''; if (!mini) for (let j = 0, n = { gold: 12, red: 15, god: 22 }[state] || 9; j < n; j++) em += `<circle class="b-ember" cx="${30 + (j * 83) % 180}" cy="${200 + (j * 37) % 30}" r="${1 + (j % 3) * 0.6 + (god && j % 4 === 0 ? 0.8 : 0)}" fill="${col}" style="animation-delay:${(j * 0.7) % 5}s;animation-duration:${4 + j % 4}s"/>`;
     const glyphs = B.gl.repeat(4);
+    // the tiers climb: gold = a thin outer ring; crimson = the ring and a crown of short rays;
+    // godlike = black and white: a black sun with a white corona of 36 rays, a ring of 60 ticks, and now and then the whole picture
+    // flashes to its negative (b-neg, a white disc blended by difference)
+    const ray = (n, r0, r1, every, r2) => { let d = ''; for (let j = 0; j < n; j++) { const a = j * 2 * Math.PI / n, R = every && j % every === 0 ? r2 : r1; d += `M${f2(120 + r0 * Math.cos(a))},${f2(120 + r0 * Math.sin(a))}L${f2(120 + R * Math.cos(a))},${f2(120 + R * Math.sin(a))}`; } return d; };
+    const back = state === 'gold' ? `<circle cx="120" cy="120" r="113" fill="none" stroke="${col}" stroke-width=".8" opacity=".55"/>`
+      : state === 'red' ? `<circle cx="120" cy="120" r="113" fill="none" stroke="${col}" stroke-width=".9" opacity=".65"/><g class="b-rays"><path d="${ray(24, 100, 110)}" stroke="${col}" stroke-width="1.2" opacity=".55"/></g>`
+      : god ? `<g class="b-rays"><path d="${ray(36, 66, 104, 3, 118)}" stroke="#fff" stroke-width="1.1" opacity=".55"/><path d="${ray(72, 70, 88)}" stroke="#fff" stroke-width=".5" opacity=".35"/></g>
+        ${mini ? '' : `<circle cx="120" cy="120" r="114" fill="none" stroke="#fff" stroke-width=".9" opacity=".8"/><path d="${ray(60, 109, 114, 5, 106)}" stroke="#fff" stroke-width=".8" opacity=".7"/>`}
+        <circle cx="120" cy="120" r="64" fill="#000" stroke="#fff" stroke-width="1.6"/><circle cx="120" cy="120" r="58" fill="none" stroke="#fff" stroke-width=".5" stroke-dasharray="1 3" opacity=".7"/>` : '';
     return `<svg class="boss-svg ${state}" viewBox="0 0 240 240" width="${size}" height="${size}" aria-hidden="true" style="color:${col}">
-      <defs><radialGradient id="${id}h"><stop offset="0" stop-color="${col}" stop-opacity=".42"/><stop offset=".5" stop-color="${deep}" stop-opacity=".35"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+      <defs><radialGradient id="${id}h"><stop offset="0" stop-color="${col}" stop-opacity="${god ? '.18' : '.42'}"/><stop offset=".5" stop-color="${deep}" stop-opacity=".35"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
         <path id="${id}c" d="M120,120 m-108,0 a108,108 0 1,1 216,0 a108,108 0 1,1 -216,0"/>
         <filter id="${id}g" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
       <circle cx="120" cy="120" r="119" fill="url(#${id}h)" class="b-halo"/>
-      <g class="b-ring"><text font-size="8.5" letter-spacing="2.6" fill="${col}" opacity=".5" font-family="Unbounded,monospace"><textPath href="#${id}c">${esc(glyphs)}</textPath></text></g>
-      <circle cx="120" cy="120" r="98" fill="none" stroke="${col}" stroke-width=".6" stroke-dasharray="1 5" opacity=".55" class="b-ring2"/>
+      <g class="b-ring"><text font-size="8.5" letter-spacing="2.6" fill="${col}" opacity="${god ? '.85' : '.5'}" font-family="Unbounded,monospace"><textPath href="#${id}c">${esc(glyphs)}</textPath></text></g>
+      <circle cx="120" cy="120" r="98" fill="none" stroke="${col}" stroke-width=".6" stroke-dasharray="1 5" opacity=".55" class="b-ring2"/>${back}
       <g class="b-body" ${mini || lite ? '' : `filter="url(#${id}g)"`} stroke="${col}" fill="none" stroke-width="1.3" stroke-linejoin="round">${MOTIF[B.m](col)}</g>${em}
+      ${god && !lite ? '<circle class="b-neg" cx="120" cy="120" r="119" fill="#fff"/>' : ''}
       ${state === 'dead' ? '<g class="b-slash"><path d="M40,40 L200,200" stroke="#ff2a3d" stroke-width="5" stroke-linecap="round"/><path d="M200,40 L40,200" stroke="#ff2a3d" stroke-width="5" stroke-linecap="round" opacity=".85"/></g>' : ''}
     </svg>`;
   }
@@ -4540,7 +4830,7 @@
   // The mechanism is the engine's (LORE); the texts are tools/lore/math.txt.
   function loreStats() {
     const sts = CHS.map(chState);
-    return { b: sts.filter(x => x.state !== 'none').length, g: sts.filter(x => x.state === 'gold' || x.state === 'red').length, r: sts.filter(x => x.state === 'red').length, seals: finalSeals().length };
+    return { b: sts.filter(x => x.state !== 'none').length, g: sts.filter(x => CH_ORD[x.state] >= 2).length, r: sts.filter(x => CH_ORD[x.state] >= 3).length, seals: finalSeals().length };
   }
   const LORE_SET = {
     title: ['Записки', 'Notes'], cap: ['записка', 'note'],
@@ -4573,14 +4863,14 @@
   const FIN = { ex: 3, bk: 5, need: 6 };
   const finalOf = () => S.final || (S.final = { seals: {}, tries: {} });
   // once open, it stays open: the fights themselves bring chapters back below crimson
-  const finalOpen = () => { const F = finalOf(); if (!F.opened && memo('fo', () => CHS.every(ch => chState(ch).state === 'red'))) F.opened = Date.now(); return !!F.opened; };
+  const finalOpen = () => { const F = finalOf(); if (!F.opened && memo('fo', () => CHS.every(ch => CH_ORD[chState(ch).state] >= 3))) F.opened = Date.now(); return !!F.opened; };
   const finalSeals = () => Object.keys(finalOf().seals).map(Number).sort((a, b) => a - b);
   const finalSealed = () => !!finalOf().seals[today()];
   const finalState = () => (!finalOpen() ? 'locked' : finalSealed() ? 'sealed' : 'awake');
   function finalStreak() { const s = new Set(finalSeals()); let d = s.has(today()) ? today() : today() - 1, n = 0; while (s.has(d)) { n++; d--; } return n; }
   function finalBest() { let best = 0, run = 0, prev = null; finalSeals().forEach(d => { run = prev != null && d === prev + 1 ? run + 1 : 1; best = Math.max(best, run); prev = d; }); return best; }
   const msToMidnight = () => Math.max(0, dateOfDay(today() + 1).getTime() - Date.now());
-  const redCount = () => CHS.filter(ch => chState(ch).state === 'red').length;
+  const redCount = () => CHS.filter(ch => CH_ORD[chState(ch).state] >= 3).length;
   const hardPool = () => memo('hard', () => {
     const ids = new Set();
     Object.keys(STUDY).forEach(gid => STUDY[gid].forEach(([, list]) => list.forEach(([n, d]) => { if (d === 3 && TBY[`${gid}-${n}`]) ids.add(`${gid}-${n}`); })));
@@ -4640,7 +4930,7 @@
     const crumbs = `<div class="crumbs"><a href="#book">Путь</a> › ${L('Финал', 'Finale')}</div>`;
     if (st === 'locked') return crumbs + finalCard() + `<div class="card" style="margin-top:14px"><h2>${L('Что нужно, чтобы открыть', 'What it takes to open')}</h2>
       <p class="small muted">${L('Каждая глава: все упражнения, всё повторение и все экзаменационные вопросы главы — на 5. Порядок не важен.', 'Every chapter: all exercises, all revision and all exam questions of the chapter at 5. Order does not matter.')}</p>
-      ${TT.books.map(b => `<div class="fchs-b"><div class="tiny muted">${esc(b.title)} · ${esc(b.name)}</div><div class="fchs">${b.chapters.map(ch => { const s = chState(ch); return `<a class="fch ${s.state === 'red' ? 'ok' : ''}" href="#book/${ch.key}" title="${esc(ch.name)}"><b>${ch.n}</b><span>${s.all5}/${s.total}</span></a>`; }).join('')}</div></div>`).join('')}</div>`;
+      ${TT.books.map(b => `<div class="fchs-b"><div class="tiny muted">${esc(b.title)} · ${esc(b.name)}</div><div class="fchs">${b.chapters.map(ch => { const s = chState(ch); return `<a class="fch ${CH_ORD[s.state] >= 3 ? 'ok' : ''}" href="#book/${ch.key}" title="${esc(ch.name)}"><b>${ch.n}</b><span>${s.all5}/${s.total}</span></a>`; }).join('')}</div></div>`).join('')}</div>`;
     const seals = new Set(finalSeals()), td = today();
     let days = ''; for (let d = td - 27; d <= td; d++) days += `<i class="${seals.has(d) ? 'ok' : d === td ? 'now' : ''}" title="${fmtDay(d)}"></i>`;
     const fights = Object.values(S.sessions).filter(r => r.final).sort((a, b) => b.started - a.started).slice(0, 8);
@@ -4704,7 +4994,8 @@
       if (!bossKnown(ch)) { toast('Босс ещё скрыт — пройдите учебник одной темы главы'); return; }
       const st = chState(ch), B = BOSS[ch.key];
       const open = st.ex.filter(q => st.exConf(q) < 4);
-      const pick = open.length ? shuffle(open.filter(q => !chAtt(q, ch.key))).concat(open.filter(q => chAtt(q, ch.key)).sort((a, b) => st.exConf(a) - st.exConf(b))) : shuffle(st.ex.slice());
+      let pick = open.length ? shuffle(open.filter(q => !chAtt(q, ch.key))).concat(open.filter(q => chAtt(q, ch.key)).sort((a, b) => st.exConf(a) - st.exConf(b))) : shuffle(st.ex.slice());
+      if (WHOLE_CH.has(ch.key)) { const core = new Set(chExamSplit(ch, pick).core); pick = pick.filter(q => core.has(q)).concat(pick.filter(q => !core.has(q))); }
       startSession(pick.slice(0, 8).map(q => q.id), `☠ ${B.n} · глава ${ch.n}`, { boss: ch.key });
     },
     finalFight: (el, e) => {
@@ -4719,6 +5010,393 @@
     examPick: () => examPick(),
     examGo: () => { const k = $('#ex-year').value, p = +$('#ex-paper').value, qs = Q.filter(q => srcKey(q) === k && q.paper === p).sort((a, b) => a.q - b.q); if (!qs.length) return; startSession(qs.map(q => q.id), `Экзамен ${srcName(qs[0])} Paper ${p}`, { exam: true }); },
   });
+
+  /* ================= STUDY NOTES (beta, 2026-11-19) =================
+     A chapter's notes on a white sheet with its own look, apart from the site's (app/notes.css; the text is app/notes.js,
+     NOTES[chapter key] in a small line markup read by nmParse). Opened on the chapter page by the white «Конспект» button
+     under Check / Boss, a topic's own «Конспект» or numpad − (a tap); in a session by HOLDING − (or the chip by the question):
+     it opens at the question's topic, marked «сейчас», and stays open (− or Esc closes; a peek
+     that closed on release was tried 2026-11-19 and dropped by the owner: `peek` in nmOpen is unused). The sheet grows out of whatever opened it (a clip-path from its rect)
+     and closes back into it. Inside: 0 the basics, 1–6 the topics (a closing @sheet, if a text has one, is the next key); − or Esc closes. Ticks of «Готов, если
+     умеешь» and the reading place live in this browser (localStorage bm_nm_*). Only chapter 2-4 so far. */
+  const NM = { open: false, el: null, main: null, ch: null, fromEl: null, fromRect: null, hold: null, raf: 0, closing: false, peek: false, down: false };
+  const NM_HOLD = 380;
+  const nmHas = ch => !!(window.NOTES && window.NOTES[ch]);
+  const nmChOf = code => String(code || '').replace(/^ch:/, '').split('.')[0];
+  const nmIsKey = e => e.code === 'NumpadSubtract' || e.key === '-' || e.key === '−';
+  function nmGet(k, d) { try { const v = localStorage.getItem('bm_nm_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
+  function nmSet(k, v) { try { localStorage.setItem('bm_nm_' + k, JSON.stringify(v)); } catch (e) { /* storage blocked: only a convenience */ } }
+  let nmKx = null;
+  function nmKatex() {
+    if (window.katex) return Promise.resolve();
+    if (!nmKx) nmKx = new Promise(res => { const s = document.createElement('script'); s.src = '../assets/katex/katex.min.js'; s.onload = res; s.onerror = res; document.head.appendChild(s); });
+    return nmKx;
+  }
+  function nmMath(root) {
+    if (!window.katex) return;
+    root.querySelectorAll('.nm-tx').forEach(el => {
+      try { window.katex.render(el.textContent, el, { displayMode: el.classList.contains('d'), throwOnError: false, strict: false }); } catch (e) { /* left as text */ }
+      el.classList.remove('nm-tx');
+    });
+  }
+
+  /* ---------- the markup ---------- */
+  function nmParse(src) {
+    const secs = []; let cur = null;
+    const add = (t, v) => { const b = cur.blocks, l = b[b.length - 1]; if (l && l.t === t) l.items.push(v); else b.push({ t, items: [v] }); };
+    src.split('\n').forEach(raw => {
+      const ln = raw.trim(); let m;
+      if (!ln) return;
+      if ((m = ln.match(/^@(intro|sec|sheet)\s*(.*)$/))) {
+        const f = m[2].split('|').map(s => s.trim());
+        cur = m[1] === 'sec' ? { kind: 'sec', id: f[0], en: f[1], ru: f[2], blocks: [] } : { kind: m[1], id: m[1], ru: f[1], en: f[2], blocks: [] };
+        secs.push(cur); return;
+      }
+      if (!cur) return;
+      const ex = () => { const l = cur.blocks[cur.blocks.length - 1]; return l && l.t === 'ex' ? l : null; };
+      if ((m = ln.match(/^ex\s+(.*)$/))) { cur.blocks.push({ t: 'ex', title: m[1], q: [], s: [], a: [] }); return; }
+      if ((m = ln.match(/^([qsa])\s+(.*)$/)) && ex()) { ex()[m[1]].push(m[2]); return; }
+      if ((m = ln.match(/^>\s*(.*)$/))) return add('lead', m[1]);
+      if ((m = ln.match(/^([+~])\s*(.*)$/))) return add('new', [m[1], m[2]]);
+      if ((m = ln.match(/^##\s*(.*)$/))) return add('h', m[1]);
+      if ((m = ln.match(/^=\s*(.*?)\s*\|\|\s*(.*)$/))) return add('fx', [m[1], m[2]]);
+      if ((m = ln.match(/^\d+\.\s+(.*)$/))) return add('step', m[1]);
+      if ((m = ln.match(/^-\s+(.*)$/))) return add('li', m[1]);
+      if ((m = ln.match(/^tip\s+(.*)$/))) return add('tip', m[1]);
+      if ((m = ln.match(/^!\s*(.*)$/))) return add('trap', m[1]);
+      if ((m = ln.match(/^\?\s*(.*?)\s*\|\|\s*(.*)$/))) return add('ph', [m[1], m[2]]);
+      if ((m = ln.match(/^\[\]\s*(.*)$/))) return add('chk', m[1]);
+      if (ln[0] === '|') return add('tr', ln.replace(/^\||\|$/g, '').split('|').map(s => s.trim()));
+      if ((m = ln.match(/^plot\s+(\w+)$/))) return add('plot', m[1]);
+      add('p', ln);
+    });
+    return secs;
+  }
+  // inline: $TeX$, **bold**, ==highlighter== (bold and highlight may hold a formula: they are applied after the formulas are cut out)
+  function nmIn(s) {
+    return String(s).split(/(\$[^$]+\$)/g).map(p => p.length > 2 && p[0] === '$' && p[p.length - 1] === '$'
+      ? `<span class="nm-tx">${esc((p.includes('\\frac') ? '\\displaystyle ' : '') + p.slice(1, -1))}</span>`
+      : esc(p)).join('').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/==(.+?)==/g, '<mark>$1</mark>');
+  }
+  const nmNum = s => s.kind === 'sec' ? s.id.split('-')[1] : s.kind === 'intro' ? '0' : 'Σ';
+  function nmBlock(b, sec, chk) {
+    const it = b.items || [];
+    switch (b.t) {
+      case 'lead': return it.map(x => `<p class="nm-lead">${nmIn(x)}</p>`).join('');
+      case 'new': {
+        const col = (k, cls, h) => { const xs = it.filter(x => x[0] === k); return xs.length ? `<div class="${cls}"><div class="nm-nt">${h}</div><ul>${xs.map(x => `<li>${nmIn(x[1])}</li>`).join('')}</ul></div>` : ''; };
+        return `<div class="nm-new">${col('+', 'a', L('Что добавляется', 'What is new'))}${col('~', 'b', L('Что меняется', 'What changes'))}</div>`;
+      }
+      case 'h': return it.map(x => `<h3 class="nm-h">${nmIn(x)}</h3>`).join('');
+      case 'fx': return `<div class="nm-fx">${it.map(([l, t]) => `<div class="nm-fr"><span class="nm-fl">${nmIn(l)}</span><span class="nm-ff"><span class="nm-tx">${esc(t)}</span></span></div>`).join('')}</div>`;
+      case 'step': return `<ol class="nm-steps">${it.map(x => `<li>${nmIn(x)}</li>`).join('')}</ol>`;
+      case 'li': return `<ul class="nm-ul">${it.map(x => `<li>${nmIn(x)}</li>`).join('')}</ul>`;
+      case 'p': return it.map(x => `<p>${nmIn(x)}</p>`).join('');
+      case 'tip': return it.map(x => `<div class="nm-tip"><i>i</i><div>${nmIn(x)}</div></div>`).join('');
+      case 'trap': return `<div class="nm-trap"><div class="nm-bt">${it.length > 1 ? L('Ловушки', 'Traps') : L('Ловушка', 'Trap')}</div><ul>${it.map(x => `<li>${nmIn(x)}</li>`).join('')}</ul></div>`;
+      case 'ph': return `<div class="nm-ph"><div class="nm-bt">${L('Как это звучит на экзамене', 'How the exam puts it')}</div><table class="nm-pt">${it.map(([en, ru]) => `<tr><td class="en">${esc(en)}</td><td class="ru">${esc(ru)}</td></tr>`).join('')}</table></div>`;
+      case 'chk': return `<div class="nm-chk"><div class="nm-bt">${L('Готов к задачам, если умеешь', 'Ready when you can')}</div>${it.map(x => { const k = `${sec.id}:${chk.n++}`; return `<label><input type="checkbox" data-nmk="${esc(k)}"${chk.on[k] ? ' checked' : ''}><span>${nmIn(x)}</span></label>`; }).join('')}</div>`;
+      case 'tr': return `<table class="nm-tbl"><tr>${it[0].map(c => `<th>${nmIn(c)}</th>`).join('')}</tr>${it.slice(1).map(r => `<tr>${r.map(c => `<td>${nmIn(c)}</td>`).join('')}</tr>`).join('')}</table>`;
+      case 'plot': return it.map(x => NM_PLOTS[x] ? NM_PLOTS[x]() : '').join('');
+      case 'ex': return `<div class="nm-ex"><div class="nm-exh"><span>${L('Пример', 'Example')}</span>${nmIn(b.title)}</div>
+        ${b.q.map(x => `<div class="nm-q">${nmIn(x)}</div>`).join('')}
+        ${b.s.length ? `<ol class="nm-sol">${b.s.map(x => `<li>${nmIn(x)}</li>`).join('')}</ol>` : ''}
+        ${b.a.map(x => `<div class="nm-ans"><b>${L('Ответ', 'Answer')}</b><span>${nmIn(x)}</span></div>`).join('')}</div>`;
+    }
+    return '';
+  }
+  const nmChkCount = (sec, on) => { let n = 0, d = 0; sec.blocks.forEach(b => { if (b.t === 'chk') b.items.forEach(() => { if (on[`${sec.id}:${n}`]) d++; n++; }); }); return [d, n]; };
+  // the text in the site's language: NOTES[ch].src is Russian, NOTES[ch].en English (2026-12-01; Russian when a chapter has no English yet)
+  const nmSrc = N => (EN() && N.en ? N.en : N.src);
+  function nmHTML(ch, ctx) {
+    const N = window.NOTES[ch], en = EN() && !!N.en, secs = nmParse(nmSrc(N)), C = TCH[ch], subs = secs.filter(s => s.kind === 'sec');
+    const on = nmGet('chk', {});
+    // a topic's own title in the reading language; in English its Russian name is not shown at all
+    const main = s => (en && s.kind === 'sec' ? s.en : s.ru), sub = s => (en && s.kind === 'sec' ? '' : s.en || '');
+    const toc = secs.map(s => {
+      const [d, n] = nmChkCount(s, on);
+      return `<button class="nm-ti${s.id === ctx ? ' now' : ''}" data-nmto="${esc(s.id)}"><span class="n">${nmNum(s)}</span><span class="t">${esc(main(s))}${sub(s) ? `<small>${esc(sub(s))}</small>` : ''}</span>${n ? `<span class="c${d === n ? ' full' : ''}" data-nmc="${esc(s.id)}">${d}/${n}</span>` : '<span></span>'}</button>`;
+    }).join('');
+    const body = secs.map(s => {
+      const chk = { n: 0, on }, i = subs.indexOf(s) + 1, ex = s.kind === 'sec' ? topicExam(s.id).length : 0;
+      const eb = s.kind === 'sec' ? L(`Подтема ${i} из ${subs.length}`, `Topic ${i} of ${subs.length}`) : s.kind === 'intro' ? L('Перед стартом', 'Before you start') : L('Итог главы', 'Chapter summary');
+      const exs = L(`${ex} ${plural(ex, 'экзаменационный вопрос', 'экзаменационных вопроса', 'экзаменационных вопросов')}`, `${ex} exam question${ex === 1 ? '' : 's'}`);
+      const hd = s.kind === 'sec' ? (en ? `<h2 class="nm-ru">${esc(s.en)}</h2>` : `<div class="nm-en">${esc(s.en)}</div><h2 class="nm-ru">${esc(s.ru)}</h2>`) : `<h2 class="nm-ru">${esc(s.ru)}</h2><div class="nm-en">${esc(s.en)}</div>`;
+      return `<section class="nm-sec k-${s.kind}" id="nm-${esc(s.id)}" data-id="${esc(s.id)}">
+        <div class="nm-eb"><span>${eb}</span>${s.id === ctx ? `<span class="nm-now">${L('сейчас в сессии', 'in your session now')}</span>` : ''}${ex ? `<span class="x">${exs}</span>` : ''}</div>
+        <div class="nm-shr"><span class="nm-num">${nmNum(s)}</span><div class="nm-hd">${hd}</div></div>
+        ${s.blocks.map(b => nmBlock(b, s, chk)).join('')}</section>`;
+    }).join('');
+    return `<div class="nm-in">
+      <header class="nm-top"><div class="nm-brand"><span class="nm-logo">∂</span><span>${L('Конспект', 'Notes')}</span><span class="nm-beta">beta</span></div>
+        <div class="nm-ttl"><b>${esc(N.title)}</b><span>${L('Глава', 'Chapter')} ${C.n} · ${esc(TBOOK[C.book].title)}${en ? '' : ` · ${esc(N.ru)}`}</span></div>
+        <button class="nm-x" data-nmx title="${L('Закрыть', 'Close')}"><span><kbd>−</kbd> ${L('или', 'or')} <kbd>Esc</kbd></span>✕</button><div class="nm-bar"><i></i></div></header>
+      <div class="nm-body"><nav class="nm-toc"><div class="nm-tl">${L('Содержание', 'Contents')}</div>${toc}
+          <div class="nm-keys"><div><kbd>1</kbd>–<kbd>${subs.length}</kbd> ${L('подтема', 'topic')}</div><div><kbd>0</kbd> ${L('основа', 'basics')}${secs.some(s => s.kind === 'sheet') ? ` · <kbd>${subs.length + 1}</kbd> ${L('итог', 'summary')}` : ''}</div><div><kbd>−</kbd> / <kbd>Esc</kbd> ${L('закрыть', 'close')}</div></div></nav>
+        <div class="nm-main" tabindex="-1"><div class="nm-col">${body}<div class="nm-end">${L('Конец конспекта', 'End of the notes')}</div></div></div></div></div>`;
+  }
+
+  /* ---------- pictures (drawn from the functions themselves) ---------- */
+  let nmPN = 0;
+  function nmPlot(o) {
+    const W = o.w, H = o.h, F = o.foot || 0, P = 8, [x0, x1] = o.x, [y0, y1] = o.y, id = 'nmc' + (++nmPN);
+    const X = x => +(P + (x - x0) / (x1 - x0) * (W - 2 * P)).toFixed(1), Y = y => +(P + (y1 - y) / (y1 - y0) * (H - 2 * P)).toFixed(1);
+    const path = (f, a = x0, b = x1) => { let d = '', pen = false; for (let i = 0; i <= 220; i++) { const x = a + (b - a) * i / 220, y = f(x); if (!isFinite(y) || y < y0 - 2 || y > y1 + 2) { pen = false; continue; } d += (pen ? 'L' : 'M') + X(x) + ' ' + Y(y); pen = true; } return d; };
+    let s = `<svg class="nm-svg" viewBox="0 0 ${W} ${H + F}" width="${W}" height="${H + F}"><defs><clipPath id="${id}"><rect x="${P}" y="${P}" width="${W - 2 * P}" height="${H - 2 * P}"/></clipPath></defs>`;
+    if (!o.noax) {
+      if (y0 < 0 && y1 > 0) s += `<line class="ax" x1="${P}" x2="${W - P}" y1="${Y(0)}" y2="${Y(0)}"/><text class="lb it" x="${W - P - 2}" y="${Y(0) - 6}" text-anchor="end">x</text>`;
+      if (x0 < 0 && x1 > 0) s += `<line class="ax" y1="${P}" y2="${H - P}" x1="${X(0)}" x2="${X(0)}"/><text class="lb it" x="${X(0) + 6}" y="${P + 10}">y</text>`;
+    }
+    (o.vl || []).forEach(x => { s += `<line class="vl" x1="${X(x)}" x2="${X(x)}" y1="${P}" y2="${H - P + (o.vlFoot ? F : 0)}"/>`; });
+    (o.c || []).forEach(c => { s += `<path class="cv ${c.k || ''}" d="${path(c.f, c.a, c.b)}" clip-path="url(#${id})"/>`; });
+    if (o.raw) s += o.raw(X, Y, H);
+    (o.pt || []).forEach(p => { s += `<circle class="pt ${p.k || ''}" cx="${X(p.x)}" cy="${Y(p.y)}" r="4.2"/>`; });
+    (o.tx || []).forEach(t => { s += `<text class="lb ${t.k || ''}" x="${X(t.x) + (t.dx || 0)}" y="${Y(t.y) + (t.dy || 0)}" text-anchor="${t.a || 'start'}">${esc(t.t)}</text>`; });
+    return s + '</svg>';
+  }
+  const nmFig = (svg, cap) => `<figure class="nm-fig">${svg}${cap ? `<figcaption>${nmIn(cap)}</figcaption>` : ''}</figure>`;
+  const NM_PLOTS = {
+    tangent: () => nmFig(nmPlot({ w: 380, h: 300, x: [-1.6, 5], y: [-1.6, 3.6],
+      c: [{ f: x => x * x / 4 }, { f: x => x - 1, k: 'pen' }, { f: x => 3 - x, k: 'blu dash' }],
+      raw: (X, Y) => { const s = 0.3, u = [s / Math.SQRT2, s / Math.SQRT2], n = [-s / Math.SQRT2, s / Math.SQRT2], p = [2, 1];
+        return `<path class="ra" d="M${X(p[0] + u[0])} ${Y(p[1] + u[1])}L${X(p[0] + u[0] + n[0])} ${Y(p[1] + u[1] + n[1])}L${X(p[0] + n[0])} ${Y(p[1] + n[1])}"/>`; },
+      pt: [{ x: 2, y: 1 }],
+      tx: [{ x: -1.45, y: 1.05, t: 'y = f(x)', k: 'b' }, { x: 3.55, y: 2.1, t: L('касательная', 'tangent'), k: 'pen' }, { x: 3.55, y: 2.1, dy: 15, t: L('наклон m = f′(a)', 'slope m = f′(a)'), k: 'pen' },
+        { x: 4.05, y: -0.75, t: L('нормаль', 'normal'), k: 'blu' }, { x: 4.05, y: -0.75, dy: 15, t: L('наклон −1/m', 'slope −1/m'), k: 'blu' }, { x: 2.05, y: 0.12, t: '(a, f(a))', k: 'b', a: 'middle' }] }),
+      L('Касательная и нормаль проходят через точку $(a,\\ f(a))$ под прямым углом: $m \\cdot m_N = -1$.', 'The tangent and the normal pass through $(a,\\ f(a))$ at right angles: $m \\cdot m_N = -1$.')),
+    incdec: () => nmFig(nmPlot({ w: 440, h: 210, foot: 46, x: [-2.4, 2.4], y: [-3.2, 3.2], vl: [-1, 1], vlFoot: true,
+      c: [{ f: x => x ** 3 - 3 * x, a: -2.4, b: -1, k: 'ok' }, { f: x => x ** 3 - 3 * x, a: -1, b: 1, k: 'bad' }, { f: x => x ** 3 - 3 * x, a: 1, b: 2.4, k: 'ok' }],
+      pt: [{ x: -1, y: 2 }, { x: 1, y: -2 }],
+      raw: (X, Y, H) => { const y = H + 16; return `<line class="ax" x1="8" x2="432" y1="${y}" y2="${y}"/><text class="lb b" x="10" y="${y + 18}">${L('знак f′(x)', 'sign of f′(x)')}</text>
+        <text class="lb ok sg" x="${(X(-2.4) + X(-1)) / 2}" y="${y - 7}" text-anchor="middle">${L('+ растёт', '+ increasing')}</text><text class="lb bad sg" x="${X(0)}" y="${y - 7}" text-anchor="middle">${L('− убывает', '− decreasing')}</text>
+        <text class="lb ok sg" x="${(X(1) + X(2.4)) / 2}" y="${y - 7}" text-anchor="middle">${L('+ растёт', '+ increasing')}</text>
+        <text class="lb" x="${X(-1)}" y="${y + 18}" text-anchor="middle">−1</text><text class="lb" x="${X(1)}" y="${y + 18}" text-anchor="middle">1</text>`; },
+      tx: [{ x: -1, y: 2, dy: -10, t: 'f′ = 0', a: 'middle' }, { x: 1, y: -2, dy: 20, t: 'f′ = 0', a: 'middle' }] }),
+      L('$f(x) = x^3 - 3x$, $f\'(x) = 3(x-1)(x+1)$: ветви вверх, поэтому $f\'<0$ между корнями. Убывает при $-1 < x < 1$.',
+        '$f(x) = x^3 - 3x$, $f\'(x) = 3(x-1)(x+1)$ opens upwards, so $f\'<0$ between its roots. Decreasing for $-1 < x < 1$.')),
+    stat: () => {
+      const one = (f, py, cap, k) => `<figure class="nm-fig">${nmPlot({ w: 170, h: 118, x: [-1.6, 1.6], y: [-1.9, 1.9], noax: true,
+        c: [{ f }, { f: () => py, a: -0.75, b: 0.75, k: 'pen dash' }], pt: [{ x: 0, y: py }] })}<figcaption>${nmIn(cap)}</figcaption></figure>`;
+      return `<div class="nm-trio">${one(x => 1.2 - x * x, 1.2, '**Local max** · $f\'$: $+\\ 0\\ -$ · $f\'\'<0$')}${one(x => x * x - 1.2, -1.2, '**Local min** · $f\'$: $-\\ 0\\ +$ · $f\'\'>0$')}${one(x => x ** 3 * 1.3, 0, L('**Горизонтальный перегиб**', '**Horizontal inflection**') + ' · $f\'$: $+\\ 0\\ +$')}</div>`;
+    },
+    stack: () => {
+      const g = (f, y, lab, pt, tx) => `<div class="nm-stkr"><span>${lab}</span>${nmPlot({ w: 440, h: 118, x: [-2.3, 2.3], y, vl: [-1, 0, 1], c: [{ f }], pt, tx })}</div>`;
+      return `<figure class="nm-fig nm-stk">
+        ${g(x => x ** 3 - 3 * x, [-3.4, 3.4], '<b>f(x)</b> = x³ − 3x', [{ x: -1, y: 2 }, { x: 1, y: -2 }, { x: 0, y: 0 }], [{ x: -1, y: 2, dy: -11, t: 'max', a: 'middle' }, { x: 1, y: -2, dy: 21, t: 'min', a: 'middle' }, { x: 0, y: 0, dx: -9, dy: 17, t: L('перегиб', 'inflection'), k: 'pen', a: 'end' }])}
+        ${g(x => 3 * x * x - 3, [-5, 7], '<b>f′(x)</b> = 3x² − 3', [{ x: -1, y: 0 }, { x: 1, y: 0 }, { x: 0, y: -3 }], [{ x: -1, y: 0, dx: -7, dy: 17, t: L('корень', 'root'), a: 'end' }, { x: 1, y: 0, dx: 7, dy: 17, t: L('корень', 'root') }, { x: 0, y: -3, dy: 20, t: L('вершина', 'vertex'), k: 'pen', a: 'middle' }])}
+        ${g(x => 6 * x, [-9, 9], '<b>f″(x)</b> = 6x', [{ x: 0, y: 0 }], [{ x: 0, y: 0, dx: 9, dy: 15, t: L('корень', 'root'), k: 'pen' }])}
+        <figcaption>${nmIn(L('Пунктир связывает три графика: **max и min** $f$ — корни $f\'$; **перегиб** $f$ — вершина $f\'$ и корень $f\'\'$.', 'The dashed lines join the three graphs: **max and min** of $f$ are the roots of $f\'$; the **inflection** of $f$ is the vertex of $f\'$ and the root of $f\'\'$.'))}</figcaption></figure>`;
+    },
+    box: () => nmFig(`<svg class="nm-svg" viewBox="0 0 440 200" width="440" height="200">
+        <path class="sh" d="M50 24H140V54H170V144H140V174H50V144H20V54H50Z"/>
+        <rect class="cut" x="20" y="24" width="30" height="30"/><rect class="cut" x="140" y="24" width="30" height="30"/><rect class="cut" x="20" y="144" width="30" height="30"/><rect class="cut" x="140" y="144" width="30" height="30"/>
+        <rect class="fold" x="50" y="54" width="90" height="90"/>
+        <text class="lb it" x="35" y="18" text-anchor="middle">x</text><text class="lb it" x="12" y="43" text-anchor="end">x</text>
+        <text class="lb b" x="95" y="18" text-anchor="middle">12</text><text class="lb" x="95" y="103" text-anchor="middle">${L('дно', 'base')}</text><text class="lb it" x="95" y="160" text-anchor="middle">12 − 2x</text>
+        <text class="lb pen" x="215" y="104" text-anchor="middle">${L('загнуть →', 'fold up →')}</text>
+        <path class="sh" d="M268 112H380V152H268Z"/><path class="sh2" d="M380 112L414 88V128L380 152Z"/>
+        <path class="cv" d="M268 112L302 88H414"/><path class="vl" d="M302 88V128H414M302 128L268 152"/>
+        <text class="lb it" x="420" y="126">x</text><text class="lb it" x="324" y="170" text-anchor="middle">12 − 2x</text></svg>`,
+      L('Высота коробки — вырезанный $x$, дно — квадрат со стороной $12-2x$: $V = x(12-2x)^2$, и $0 < x < 6$.',
+        'The height is the cut $x$, the base a square of side $12-2x$: $V = x(12-2x)^2$, with $0 < x < 6$.')),
+    cone: () => nmFig(`<svg class="nm-svg" viewBox="0 0 320 236" width="320" height="236">
+        <path class="water" d="M120 122L200 122L160 212Z"/><ellipse class="water" cx="160" cy="122" rx="40" ry="7"/>
+        <ellipse class="rim" cx="160" cy="32" rx="80" ry="13"/><path class="cv" d="M80 32L160 212L240 32"/>
+        <path class="vl" d="M160 32V212"/><path class="cv pen" d="M160 32H240"/><path class="cv blu" d="M160 122H200"/>
+        <text class="lb pen b" x="200" y="13" text-anchor="middle">10</text><text class="lb blu it" x="180" y="113" text-anchor="middle">r</text>
+        <path class="dim" d="M48 32V212M42 32H54M42 212H54"/><text class="lb b" x="38" y="126" text-anchor="end">20</text>
+        <path class="dim blu" d="M272 122V212M266 122H278M266 212H278"/><text class="lb blu it" x="284" y="172">h</text></svg>`,
+      L('Вода — маленький конус, подобный большому: $\\frac{r}{h} = \\frac{10}{20}$, значит $r = \\frac h2$, и в $V$ остаётся одна переменная $h$.',
+        'The water is a small cone similar to the big one: $\\frac{r}{h} = \\frac{10}{20}$, so $r = \\frac h2$ and $V$ is left with one variable, $h$.')),
+    // chapter 1-5 (Probability 1)
+    venn: () => nmFig(`<svg class="nm-svg" viewBox="0 0 440 226" width="440" height="226">
+        <rect class="rim" x="8" y="8" width="424" height="210" rx="10"/>
+        <circle class="va" cx="164" cy="113" r="94"/><circle class="vb" cx="276" cy="113" r="94"/>
+        <text class="lb it blu" x="88" y="40">A</text><text class="lb it pen" x="346" y="40">B</text><text class="lb it" x="22" y="30">S</text>
+        <text class="lb" x="126" y="110" text-anchor="middle">${L('только A', 'only A')}</text><text class="lb" x="126" y="127" text-anchor="middle">P(A) − P(A∩B)</text>
+        <text class="lb b" x="220" y="110" text-anchor="middle">A∩B</text><text class="lb" x="220" y="127" text-anchor="middle">${L('«и»', '“and”')}</text>
+        <text class="lb" x="314" y="110" text-anchor="middle">${L('только B', 'only B')}</text><text class="lb" x="314" y="127" text-anchor="middle">P(B) − P(A∩B)</text>
+        <text class="lb" x="424" y="28" text-anchor="end">${L('снаружи: 1 − всё внутри', 'outside: 1 − all inside')}</text></svg>`,
+      L('Заполняй с середины. $A \\cup B$ («или») — всё внутри кругов: середина входит один раз.', 'Fill it in from the middle. $A \\cup B$ (“or”) is everything inside the circles: the middle counts once.')),
+    tree: () => {
+      const ln = (x1, y1, x2, y2) => `<path class="cv" d="M${x1} ${y1}L${x2} ${y2}"/>`;
+      const lb = (x, y, t, k = '') => `<text class="lb ${k}" x="${x}" y="${y}" text-anchor="middle">${t}</text>`;
+      const lf = (y, t, v, k) => `<text class="lb b" x="300" y="${y + 4}">${t}</text><text class="lb ${k}" x="352" y="${y + 4}">${v}</text>`;
+      const [H, M] = EN() ? ['H', 'M'] : ['П', 'Х']; // hit, miss
+      return nmFig(`<svg class="nm-svg" viewBox="0 0 470 216" width="470" height="216">
+        ${ln(24, 108, 150, 54)}${ln(24, 108, 150, 162)}${ln(166, 54, 286, 24)}${ln(166, 54, 286, 84)}${ln(166, 162, 286, 132)}${ln(166, 162, 286, 192)}
+        <circle class="pt" cx="24" cy="108" r="4.2"/>
+        ${lb(158, 58, H, 'b')}${lb(158, 166, M, 'b')}
+        ${lb(78, 70, '0.7', 'blu')}${lb(78, 156, '0.3', 'pen')}${lb(222, 30, '0.7', 'blu')}${lb(222, 88, '0.3', 'pen')}${lb(222, 138, '0.7', 'blu')}${lb(222, 196, '0.3', 'pen')}
+        ${lf(24, `${H} ${H}`, '0.7 · 0.7 = 0.49', 'ok')}${lf(84, `${H} ${M}`, '0.7 · 0.3 = 0.21', 'ok')}${lf(132, `${M} ${H}`, '0.3 · 0.7 = 0.21', 'ok')}${lf(192, `${M} ${M}`, '0.3 · 0.3 = 0.09', '')}</svg>`,
+        L('Два выстрела, попадание (П) с вероятностью 0.7, промах (Х). Вдоль ветки умножай; «хотя бы одно попадание» — сложи три зелёные ветки: $0.91 = 1 - 0.09$.',
+          'Two shots: a hit (H) with probability 0.7, a miss (M). Multiply along a branch; “at least one hit” adds the three green branches: $0.91 = 1 - 0.09$.'));
+    },
+  };
+
+  /* ---------- open, move, close ---------- */
+  // the sheet grows out of (and shrinks back into) whatever opened it: the scale's origin is that element's centre
+  function nmOrigin(sheet, r) {
+    const s = sheet.getBoundingClientRect();
+    const x = r ? (r.left + r.right) / 2 - s.left : s.width / 2, y = r ? (r.top + r.bottom) / 2 - s.top : s.height;
+    sheet.style.setProperty('--nmo', `${Math.round(x)}px ${Math.round(y)}px`);
+  }
+  function nmGo(id, smooth) {
+    const m = NM.main, t = m && m.querySelector(`.nm-sec[data-id="${CSS.escape(id)}"]`); if (!t) return;
+    m.scrollTo({ top: Math.max(0, t.offsetTop - 8), behavior: smooth && !motionOff() ? 'smooth' : 'auto' });
+  }
+  function nmSpy() {
+    const m = NM.main; if (!m) return;
+    const secs = [...m.querySelectorAll('.nm-sec')]; let cur = secs[0];
+    secs.forEach(s => { if (s.offsetTop - 160 <= m.scrollTop) cur = s; });
+    if (m.scrollTop + m.clientHeight >= m.scrollHeight - 4) cur = secs[secs.length - 1];
+    NM.el.querySelectorAll('.nm-ti').forEach(b => {
+      const on = b.dataset.nmto === cur.dataset.id;
+      if (on && !b.classList.contains('on')) { b.classList.add('on'); const toc = b.parentNode; if (toc.scrollWidth > toc.clientWidth) toc.scrollLeft += b.getBoundingClientRect().left - toc.getBoundingClientRect().left - 40; }
+      else if (!on) b.classList.remove('on');
+    });
+    const max = m.scrollHeight - m.clientHeight;
+    NM.el.querySelector('.nm-bar i').style.transform = `scaleX(${max > 0 ? (m.scrollTop / max).toFixed(4) : 0})`;
+  }
+  async function nmOpen(ch, to, from, ctx, peek) {
+    if (NM.open || !nmHas(ch) || !TCH[ch]) return;
+    NM.open = true; NM.peek = !!peek;
+    await nmKatex();
+    if (peek && !NM.down) { NM.open = NM.peek = false; return; } // − let go while KaTeX loaded
+    const el = document.createElement('div');
+    // the notes carry their own English (NOTES[ch].en, L() for the labels): the site's word-by-word English pass must not touch them
+    el.className = 'nm'; el.setAttribute('data-notr', ''); el.lang = EN() && window.NOTES[ch].en ? 'en' : 'ru';
+    el.innerHTML = `<div class="nm-dim"></div><section class="nm-sheet" role="dialog" aria-modal="true" aria-label="${L('Конспект', 'Notes')}">${nmHTML(ch, ctx || null)}</section>`;
+    document.body.appendChild(el);
+    Object.assign(NM, { el, ch, main: el.querySelector('.nm-main'), fromEl: from instanceof Element ? from : null, fromRect: from instanceof Element ? from.getBoundingClientRect() : from || null });
+    nmMath(el);
+    if (peek) { // a peek: the sheet says how it closes
+      el.classList.add('nm-peek');
+      el.querySelector('.nm-x span').innerHTML = 'отпусти <kbd>−</kbd>';
+      const k = el.querySelector('.nm-keys div:last-child'); if (k) k.innerHTML = 'отпусти <kbd>−</kbd> — закрыть';
+    }
+    document.documentElement.classList.add('nm-lock');
+    if (to) nmGo(to, false); else NM.main.scrollTop = nmGet('pos_' + ch, 0);
+    nmSpy();
+    NM.main.addEventListener('scroll', () => { if (!NM.raf) NM.raf = requestAnimationFrame(() => { NM.raf = 0; nmSpy(); }); }, { passive: true });
+    el.addEventListener('click', e => {
+      const t = e.target.closest('[data-nmto]'); if (t) { nmGo(t.dataset.nmto, true); return; }
+      if (e.target.closest('[data-nmx]') || e.target.classList.contains('nm-dim')) nmClose();
+    });
+    el.addEventListener('change', e => {
+      const k = e.target.dataset && e.target.dataset.nmk; if (!k) return;
+      const on = nmGet('chk', {}); if (e.target.checked) on[k] = 1; else delete on[k]; nmSet('chk', on);
+      const id = k.slice(0, k.lastIndexOf(':')), sec = nmParse(nmSrc(window.NOTES[NM.ch])).find(s => s.id === id), c = el.querySelector(`[data-nmc="${CSS.escape(id)}"]`);
+      if (sec && c) { const [d, n] = nmChkCount(sec, on); c.textContent = `${d}/${n}`; c.classList.toggle('full', d === n); }
+    });
+    NM.main.focus({ preventScroll: true });
+    if (motionOff()) return;
+    // only opacity and transform (2026-12-01): an animated clip-path and a blurred backdrop repainted the whole sheet every frame
+    const sheet = el.querySelector('.nm-sheet'), ease = 'cubic-bezier(.2,.9,.22,1)';
+    nmOrigin(sheet, NM.fromRect);
+    sheet.animate([{ opacity: 0, transform: 'scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: ease });
+    el.querySelector('.nm-dim').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: 'ease-out' });
+  }
+  function nmClose() {
+    if (!NM.open || !NM.el || NM.closing) return;
+    const el = NM.el, sheet = el.querySelector('.nm-sheet');
+    nmSet('pos_' + NM.ch, NM.main.scrollTop);
+    NM.closing = true;
+    let fin = false;
+    const done = () => { if (fin) return; fin = true; el.remove(); Object.assign(NM, { open: false, closing: false, peek: false, el: null, main: null }); document.documentElement.classList.remove('nm-lock'); };
+    if (motionOff()) { done(); return; }
+    setTimeout(done, 400); // a tab that paints no frames never finishes the animation
+    nmOrigin(sheet, NM.fromEl && NM.fromEl.isConnected ? NM.fromEl.getBoundingClientRect() : NM.fromRect);
+    sheet.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.94)' }], { duration: 200, easing: 'cubic-bezier(.55,0,.35,1)', fill: 'forwards' });
+    el.querySelector('.nm-dim').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: 'forwards' }).onfinish = done;
+  }
+
+  /* ---------- where the notes open from ---------- */
+  // the question in a session: its topic (book exercise: its section; exam: its context, else the first topic of its parts)
+  function nmCodeOf(it) {
+    if (!it) return null;
+    if (it.kind !== 'exam') {
+      const g = it.g; if (!g) return null;
+      const ch = `${g.book}-${g.chapter}`; if (!nmHas(ch)) return null;
+      return { ch, to: g.sec || null };
+    }
+    const ctx = itemCtx(S.session, it.q);
+    if (ctx && !String(ctx).startsWith('ch:') && nmHas(nmChOf(ctx))) return { ch: nmChOf(ctx), to: ctx };
+    const codes = ctxParts(it.q, ctx).flatMap(p => p.codes || []).concat(codesOf(it.q) || []);
+    const c = codes.find(x => nmHas(nmChOf(x)));
+    return c ? { ch: nmChOf(c), to: c } : null;
+  }
+  function nmTarget() {
+    if (view === 'practice' && S.session) { const t = nmCodeOf(curQ()); return t ? Object.assign(t, { hold: true }) : null; }
+    if (view === 'book' && TCH[bookSub] && nmHas(bookSub)) return { ch: bookSub, to: null, hold: false };
+    return null;
+  }
+  function nmHoldStart(t) {
+    nmKatex();
+    const p = document.createElement('div');
+    p.className = 'nm-hold'; p.setAttribute('data-notr', ''); p.style.setProperty('--hold', NM_HOLD + 'ms');
+    p.innerHTML = `<span class="nm-hl">∂</span><span>${L('Конспект', 'Notes')}${t.to ? ' ' + esc(t.to.split('-')[1]) : ''}<small>${L('держите', 'hold')} <kbd>−</kbd></small></span><i><b></b></i>`;
+    document.body.appendChild(p);
+    requestAnimationFrame(() => requestAnimationFrame(() => p.classList.add('go')));
+    NM.hold = { el: p, timer: setTimeout(() => {
+      NM.hold = null; const r = p.getBoundingClientRect(); p.classList.add('done'); setTimeout(() => p.remove(), 320);
+      nmOpen(t.ch, t.to, r, t.to);
+    }, NM_HOLD) };
+  }
+  function nmHoldCancel() { const h = NM.hold; if (!h) return; clearTimeout(h.timer); NM.hold = null; h.el.classList.add('out'); setTimeout(() => h.el.remove(), 220); }
+  window.addEventListener('keydown', e => {
+    // a repeat is judged by our own key state too: some keyboards / key remappers (AutoHotkey) send the held key again
+    // without e.repeat, and each such press would close the sheet it had just opened and start a new hold
+    const rep = e.repeat || (nmIsKey(e) && NM.down);
+    if (nmIsKey(e)) NM.down = true;
+    if (NM.open) {
+      // the sheet owns the keyboard: nothing reaches the page under it (no rating, no Enter, no site switch)
+      e.stopPropagation();
+      if (NM.closing) return;
+      if (e.key === 'Escape' || (nmIsKey(e) && !rep)) { e.preventDefault(); nmClose(); return; }
+      if (/^[0-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const ids = [...NM.el.querySelectorAll('.nm-ti')].map(b => b.dataset.nmto);
+        if (ids[+e.key]) { e.preventDefault(); nmGo(ids[+e.key], true); }
+      }
+      return;
+    }
+    if (!nmIsKey(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+    const tg = e.target || {}, tag = (tg.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select' || tg.isContentEditable) return;
+    if (!$('#modal').classList.contains('hidden') || $('.cpanel') || $('.rankup') || PROF.open) return;
+    const t = nmTarget(); if (!t) return;
+    e.preventDefault(); e.stopPropagation();
+    if (rep || NM.hold) return;
+    if (t.hold) nmHoldStart(t);
+    else nmOpen(t.ch, t.to, main.querySelector('.nm-open'), null);
+  }, true);
+  window.addEventListener('keyup', e => {
+    if (!nmIsKey(e)) return;
+    NM.down = false; nmHoldCancel();
+    if (NM.open && NM.peek) { e.stopPropagation(); nmClose(); }
+  }, true);
+  window.addEventListener('blur', () => { NM.down = false; nmHoldCancel(); if (NM.open && NM.peek) nmClose(); });
+  window.addEventListener('hashchange', () => { nmHoldCancel(); if (NM.open) nmClose(); });
+
+  /* ---------- the buttons that open it ---------- */
+  // on the chapter page: white, under Check / Boss
+  function nmBtn(ch) {
+    if (!nmHas(ch.key)) return '';
+    return `<button class="nm-open" data-notr data-a="nmOpen" data-ch="${ch.key}" title="${L('Конспект главы: что происходит в каждой подтеме (клавиша − на цифровой клавиатуре)', 'Chapter notes: what happens in each topic (numpad −)')}">
+      <span class="nm-oi">∂</span><span class="nm-ot"><b>${L('Конспект главы', 'Chapter notes')}</b><small>${L(`${ch.sections.length} подтем · формулы · примеры`, `${ch.sections.length} topics · formulas · examples`)}</small></span><span class="nm-ob">beta</span><kbd>−</kbd></button>`;
+  }
+  // on a topic of the chapter page (engine: topicNode calls topicExtra when a subject has it)
+  function topicExtra(sec) {
+    const ch = nmChOf(sec.code); if (!nmHas(ch)) return '';
+    return `<button class="nm-tbtn" data-notr data-a="nmOpen" data-ch="${ch}" data-to="${sec.code}" title="${L('Конспект подтемы', 'Notes on topic')} ${esc(sec.n)}"><i>∂</i> ${L('Конспект', 'Notes')} ${esc(sec.n)}</button>`;
+  }
+  // by the question in a session
+  function qTools(it) {
+    if (view !== 'practice') return '';
+    const t = nmCodeOf(it); if (!t) return '';
+    return `<button class="nm-qbtn" data-notr data-a="nmOpen" data-ch="${t.ch}" data-to="${t.to || ''}" data-ctx="1" title="${L('Конспект этой подтемы. Клавиатура: зажмите −', 'Notes on this topic. Keyboard: hold −')}"><i>∂</i> ${L('Конспект', 'Notes')}${t.to ? ' ' + esc(t.to.split('-')[1]) : ''}<span>${L('зажми', 'hold')} <kbd>−</kbd></span></button>`;
+  }
+  Object.assign(ACT, { nmOpen: el => nmOpen(el.dataset.ch, el.dataset.to || null, el, el.dataset.ctx ? el.dataset.to || null : null) });
 
   /* ---------- ranks (the engine draws them in one style) ---------- */
   // the ladder: metals and stones, then four titles; the cut in the middle is a five-pointed star

@@ -1845,3 +1845,153 @@ html.tz-on #main{position:relative;z-index:1}
 .cc-shut{position:absolute;right:22px;top:50%;margin-top:-34px;font-size:3.6rem;line-height:1;opacity:.55;z-index:-1}
 .qrow.shut{opacity:.45}.qrow.shut .id::before{content:"\1F512  "}
 .lockbox.shut{border-style:solid;border-color:var(--border)}
+
+/* ----- whole exam questions (2026-11-23): the parts of the topic or chapter marked on the whole picture ----- */
+.wq{position:relative}
+.wq img{display:block;width:100%;height:auto}
+.wq-m{position:absolute;left:-6px;right:-4px;border-left:4px solid var(--accent);background:color-mix(in oklab,var(--accent) 7%,transparent);border-radius:3px;pointer-events:none}
+.wq-m b{position:absolute;left:-4px;top:0;transform:translateX(-100%);font:600 10px/1 ui-monospace,monospace;color:var(--accent);background:var(--bg);padding:2px 3px;border-radius:3px;opacity:.9}
+.wqbar{display:flex;gap:10px;align-items:flex-start;padding:9px 12px;margin-bottom:8px;border:1px solid var(--border);border-radius:10px;background:var(--panel);font-size:.86rem;line-height:1.4}
+.wq-key{flex:none;width:4px;height:1.2em;margin-top:2px;border-radius:2px;background:var(--accent)}
+.wrows{display:flex;flex-direction:column;gap:4px}
+.wrow{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:6px;align-items:center;padding:4px 6px;border-radius:8px;border:1px solid transparent}
+.wrow.on{border-left:3px solid var(--accent);background:color-mix(in oklab,var(--accent) 6%,transparent)}
+.wrow.off{opacity:.72}
+.wrow.cur{border-color:var(--accent)}
+.wr-k{font:600 .82rem ui-monospace,monospace}
+.wr-t{font-size:.72rem;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wrow .mini.on.cf1{background:var(--c1);color:#fff}.wrow .mini.on.cf3{background:var(--c3);color:#111}.wrow .mini.on.cf4{background:var(--c4);color:#111}.wrow .mini.on.cf5{background:var(--c5);color:#111}
+.wgrp{margin-top:10px}.wgrp-h{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;margin-bottom:4px}
+/* ----- a whole chapter's boss card (2026-11-23; redone 2026-11-30: three big targets + the full list on demand, no endless
+   motion) in the boss's own hue (--bh) ----- */
+.bosscard.bwc{grid-template-columns:200px minmax(0,1fr);gap:8px 26px;align-items:start;padding:22px 26px}
+.bwc .boss-art{align-self:center}
+.bwc .boss-name{font-size:clamp(1.5rem,3vw,2.2rem);margin:6px 0 4px}
+.bwc .hp-l{color:hsl(var(--bh) 85% 72%)}
+.bwc .hp-bar{gap:2px}
+.bwc .hp-bar i{background:linear-gradient(180deg,hsl(var(--bh) 95% 62%),hsl(var(--bh) 90% 36%))}
+.bwc .hp-bar i.tried{background:hsl(var(--bh) 45% 78% / .55)}
+.bwc .hp-bar i.hit{background:rgba(255,255,255,.1)}
+.bwc-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-top:14px}
+.breq{display:flex;flex-wrap:wrap;gap:6px;flex:1;min-width:0}
+.breq span{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;font-size:.78rem;color:#c3c3cd;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07)}
+.breq span i{font-style:normal;color:#77778a}
+.breq span b{font-family:var(--fd);font-weight:500;font-size:.74rem;color:#fff}
+.breq span.ok{color:#9ff0c6;border-color:#1fa46355;background:#1fa4631a}
+.breq span.ok i{color:#5fe0a0}
+.bwc .boss-btn{background:linear-gradient(135deg,hsl(var(--bh) 90% 55%),hsl(var(--bh) 90% 28%));border-color:hsl(var(--bh) 95% 65%);box-shadow:0 10px 30px -10px hsl(var(--bh) 95% 50%)}
+.bwc .boss-btn:hover{border-color:#fff;box-shadow:0 10px 40px -6px hsl(var(--bh) 95% 55%)}
+
+/* the chapter's exam questions on the boss card: a column a year standing on one base line; partly on the chapter on top,
+   a line, mostly on it below in the boss's hue; under each year a ring of its parts taken (the owner's pick of 2026-11-30) */
+.bq{grid-column:1/-1;margin-top:12px;padding-top:12px;border-top:1px solid hsl(var(--bh) 40% 50% / .16)}
+.bq-top{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px;margin-bottom:12px}
+.bq-t{font-family:var(--fd);font-size:.7rem;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:hsl(var(--bh) 60% 72%)}
+.bq-sum{display:flex;flex-wrap:wrap;gap:4px 16px;margin-left:auto;font-size:.82rem;color:#8f8f9c}
+.bq-sum b{font-family:var(--fd);font-weight:600;color:#fff}
+.bq-sum .c{color:hsl(var(--bh) 70% 72%)}
+.yl{overflow-x:auto;padding-bottom:2px;scrollbar-width:thin}
+.ycols,.yfs{display:grid;grid-template-columns:repeat(var(--n),minmax(84px,1fr));gap:6px;min-width:calc(var(--n) * 90px)}
+/* one paper a year (Applied, «Q7»): up to 20 years, narrower columns */
+.yl.nar .ycols,.yl.nar .yfs{grid-template-columns:repeat(var(--n),minmax(52px,1fr));gap:4px;min-width:calc(var(--n) * 56px)}
+.yl.nar .yf span{font-size:.6rem}
+.ycols{align-items:end}
+.ycol{display:flex;flex-direction:column;gap:2px}
+.ysep{height:2px;margin:3px 2px;border-radius:1px;background:hsl(var(--bh) 70% 55% / .55)}
+.yq{all:unset;box-sizing:border-box;position:relative;display:grid;grid-template-columns:15px minmax(0,1fr);align-items:center;column-gap:4px;
+  padding:3px 5px 2px;border-radius:5px;cursor:pointer}
+.yq.core{background:hsl(var(--bh) 60% 40% / .42)}
+.yq.mix{background:rgba(255,255,255,.06)}
+.yq.done.core{background:#1f9d624d}
+.yq.done.mix{background:#1f9d6224}
+.yq:hover{background:hsl(var(--bh) 70% 50% / .6)}
+.yq.mix:hover{background:rgba(255,255,255,.14)}
+.yq.done:hover{background:#1f9d6277}
+.yq:focus-visible{outline:2px solid hsl(var(--bh) 80% 65%);outline-offset:1px}
+.yq.due::after{content:"";position:absolute;top:3px;right:3px;width:5px;height:5px;border-radius:50%;background:#e8b94a}
+.yq-s{width:15px;height:14px;border-radius:3px;font-family:var(--fd);font-size:.55rem;font-weight:700;line-height:14px;text-align:center;color:#fff;background:rgba(0,0,0,.4)}
+.yq.mix .yq-s{color:#c9c9d3;background:rgba(255,255,255,.08)}
+.yq-t{font-family:var(--fd);font-size:.66rem;font-weight:600;white-space:nowrap;text-align:center;color:#fff}
+.yq.mix .yq-t{color:#c4c4ce}
+.yq.done .yq-t{color:#c9f7df}
+.yq-b{grid-column:1/-1;display:flex;gap:1px;height:3px;margin-top:2px}
+.yq-b i{flex:1;border-radius:1px;background:rgba(0,0,0,.45)}
+.yq.mix .yq-b i{background:rgba(255,255,255,.14)}
+.yq-b i.k,.yq.mix .yq-b i.k{background:#3bd08a}
+.yq-b i.r,.yq.mix .yq-b i.r{background:hsl(var(--bh) 50% 75% / .7)}
+.yfs{margin-top:8px}
+.yf{display:flex;flex-direction:column;align-items:center;gap:1px;text-align:center}
+.yf svg{width:26px;height:26px;margin-bottom:1px}
+.yf circle{fill:none;stroke:rgba(255,255,255,.1);stroke-width:4}
+.yf circle.on{stroke:#3bd08a;stroke-linecap:round;transform:rotate(-90deg);transform-origin:17px 17px}
+.yf b{font-family:var(--fd);font-size:.86rem;font-weight:600;color:hsl(var(--bh) 70% 75%)}
+.yf span{font-size:.68rem;color:#8a8a96;white-space:nowrap}
+.ykey{display:flex;flex-wrap:wrap;align-items:center;gap:5px 14px;margin-top:10px;font-size:.72rem;color:#80808c}
+.ykey b{display:inline-block;min-width:15px;padding:0 3px;border-radius:4px;font-family:var(--fd);font-size:.56rem;line-height:15px;text-align:center;color:#fff;background:rgba(255,255,255,.1)}
+.ysw::before{content:"";display:inline-block;width:14px;height:9px;border-radius:2px;margin-right:5px}
+.ysw.core::before{background:hsl(var(--bh) 60% 40% / .75)}.ysw.mix::before{background:rgba(255,255,255,.12)}
+.ysw.k::before{height:4px;vertical-align:2px;background:#3bd08a}.ysw.l::before{height:4px;vertical-align:2px;background:rgba(0,0,0,.6);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}
+.bosscard.unknown .bq{margin-top:14px}
+@media (max-width:760px){.bosscard.bwc{grid-template-columns:1fr}.bwc .boss-art{justify-self:center}.bq-sum{margin-left:0}}
+
+/* ================= CHAPTER TIERS CLIMB (2026-11-30, the owner: «если золото в чём-то круче кримзона, то кримзон должен быть
+   ещё лучше этого»). Every tier keeps everything of the one below and adds more: gold → crimson → godlike (Math's fifth tier,
+   black and white: everything at 5). Crimson now also has gold's moving sheen on its titles, its diagonal lines, its top light
+   and bigger sparks; godlike has all of crimson's and a turning black-and-white frame, halftone, white sparks, and a band that
+   sweeps the card into its own negative (.negfx, mix-blend-mode: difference). ================= */
+/* crimson ≥ gold */
+.s-red .chfx i{width:4px;height:4px;box-shadow:0 0 12px #ff2a3d,0 0 2px #fff}
+.cc.s-red{box-shadow:0 0 0 1px #ff2a3d66,0 0 46px -12px #ff2a3d,0 24px 60px -24px #000,inset 0 1px 0 #ffb3ba66}
+.cc.s-red .cc-title,.chaphead.s-red .chtitle{background:linear-gradient(90deg,#fff,#ff9aa4 35%,#fff 55%,#ff2a3d 80%,#fff);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 0 8px #ff2a3daa);animation:rainbow 4s linear infinite,flick 4.5s infinite}
+.cc.s-red::after{background:radial-gradient(60% 50% at 75% 50%,#ff2a3d55,transparent 70%),repeating-linear-gradient(115deg,transparent 0 18px,rgba(255,42,61,.07) 18px 19px)}
+.bosscard.red .boss-name,.bossup.red .ru-name{background:linear-gradient(90deg,#ff2a3d,#fff,#ffb3ba,#fff,#ff2a3d);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 0 14px #ff2a3d);animation:rainbow 4s linear infinite,flick 3.5s infinite}
+.boss-svg .b-rays{transform-box:view-box;transform-origin:120px 120px;animation:rkspin 50s linear infinite}
+
+/* godlike: black and white */
+.pst.god>span{color:var(--text);text-shadow:0 0 12px currentColor}
+.chbadge.god{background:linear-gradient(100deg,#000 38%,#fff 50%,#000 62%);background-size:300% 100%;color:#fff;border:1px solid #fff;box-shadow:0 0 0 1px #000,0 0 26px -2px #fff;text-shadow:0 0 3px #000,0 0 6px #000;animation:rainbow 1.8s linear infinite}
+.cc.s-god,.chapcard.s-god,.chaphead.s-god{color:#fff;border-color:#fff;background:radial-gradient(110% 110% at 80% 40%,#161616 0%,#050505 40%,#000 75%);box-shadow:0 0 0 1px #000,0 0 0 2px #ffffff88,0 0 80px -8px #ffffffcc,0 24px 60px -24px #000,inset 0 1px 0 #fff}
+.cc.s-god::before,.chapcard.s-god::before,.chaphead.s-god::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.5px;pointer-events:none;z-index:2;
+  background:conic-gradient(from var(--ang),#fff,#000 12%,#fff 25%,#000 37%,#fff 50%,#000 62%,#fff 75%,#000 87%,#fff);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:angle 8s linear infinite}
+.cc.s-god::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(45% 45% at 75% 50%,#ffffff22,transparent 70%),radial-gradient(circle,#ffffff1c 1px,transparent 1.6px) 0 0/8px 8px,repeating-linear-gradient(115deg,transparent 0 18px,rgba(255,255,255,.05) 18px 19px);animation:pulseO 2s ease-in-out infinite;will-change:opacity}
+.cc.s-god .cc-bg{opacity:1}
+.cc.s-god .cc-bg,.cc.s-god.cc .cc-bg{width:330px;height:330px;margin-top:-165px;right:-96px}
+.cc-bg .boss-svg.god,.cc-boss .boss-svg.god,.wc-bg .boss-svg.god{animation:none}
+.cc.s-god .cc-num{color:#000;-webkit-text-stroke:1.2px #fff;text-shadow:0 0 22px #fff,0 0 4px #fff}
+.cc.s-god .cc-title,.chaphead.s-god .chtitle,.bosscard.god .boss-name,.bossup.god .ru-name{background:linear-gradient(90deg,#fff,#a8a8a8 28%,#fff 50%,#dcdcdc 72%,#fff);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 0 12px #ffffffaa);animation:rainbow 3s linear infinite,flick 3s infinite}
+.cc.s-god .cc-tag{background:#fff;color:#000;box-shadow:0 0 0 1px #000,0 0 0 2px #fff,0 0 22px #fff}
+.cc.s-god .cc-bn,.cc.s-god .cc-stat>span{color:#d6d6d6}
+.cc.s-god .cc-line i{background:linear-gradient(90deg,#fff,#9a9a9a)}
+.cc.s-god .cc-line.hp i{background:linear-gradient(90deg,#fff,#777);box-shadow:0 0 8px #fff}
+.s-god .chfx i{background:#fff;box-shadow:0 0 12px #fff,0 0 3px #fff}
+.s-god .chfx i:nth-child(4n){width:6px;height:6px}
+.s-god .chfx::after{background:linear-gradient(105deg,transparent,rgba(255,255,255,.32),transparent);animation-duration:2.2s}
+/* the negative: a white band blended by difference turns whatever it passes over (text too) to its negative */
+.negfx{position:absolute;inset:0;overflow:hidden;border-radius:inherit;pointer-events:none;z-index:4;mix-blend-mode:difference}
+.negfx::before{content:"";position:absolute;top:-30%;bottom:-30%;left:-40%;width:26%;background:#fff;animation:negsweep 8s cubic-bezier(.75,0,.25,1) infinite;will-change:transform}
+@keyframes negsweep{0%{transform:translateX(0) skewX(-16deg)}18%,100%{transform:translateX(620%) skewX(-16deg)}}
+.rankup>.negfx::before{animation-duration:5s;animation-delay:.6s;width:18%}
+.chaphead.s-god .muted,.chaphead.s-god .tiny{color:#d0d0d0!important}
+.chaphead.s-god .tbar-l b{color:#fff}
+.chaphead.s-god .ch-bg,.chaphead.s-god .chh-main>.ch-bg{opacity:.7}
+.chaphead.s-god .chh-panel{background:linear-gradient(160deg,rgba(255,255,255,.12),rgba(0,0,0,.65));border-color:#ffffff55}
+.chaphead.s-god .chp-done i{background:#fff;color:#000;box-shadow:0 0 18px #fff}
+.boss-svg.god{filter:drop-shadow(0 0 18px #ffffffaa);animation:glitch 4s steps(1) infinite}
+.boss-svg.god .b-rays{animation-duration:36s}
+.boss-svg.god .b-halo{animation-duration:1.4s}
+.boss-svg .b-neg{mix-blend-mode:difference;opacity:0;animation:negflash 7s steps(1) infinite}
+@keyframes negflash{0%,88%,100%{opacity:0}89%{opacity:1}90.5%{opacity:0}91.5%{opacity:1}92.5%{opacity:0}}
+.bosscard.god{color:#fff;border-color:#fff;background:radial-gradient(90% 130% at 15% 55%,#3a3a3a 0%,#0e0e0e 45%,#000 100%);box-shadow:0 0 0 1px #000,0 0 0 2px #ffffff88,0 0 100px -20px #ffffffaa,0 30px 80px -30px #000}
+.bosscard.god::before{background-image:radial-gradient(#ffffff26 1px,transparent 1.6px),repeating-linear-gradient(115deg,transparent 0 22px,rgba(255,255,255,.04) 22px 23px);background-size:12px 12px,auto;opacity:1}
+.bosscard.god .boss-cap{color:#fff;letter-spacing:.3em}
+.bosscard.god .boss-title,.bosscard.god .boss-hint,.bosscard.god .hp-l{color:#cfcfcf}
+.bosscard.god .hp-bar i{background:linear-gradient(180deg,#fff,#9a9a9a);box-shadow:0 0 8px #ffffff88}
+.bosscard.god .hp-bar i.hit{background:rgba(255,255,255,.12);box-shadow:none}
+.bosscard.god .boss-btn{background:#fff;color:#000;border-color:#fff;box-shadow:0 0 30px -6px #fff}
+.bosscard.god .breq span.ok,.bosscard.god .boss-req li.ok{color:#fff;border-color:#ffffff66;background:#ffffff14}
+.bosscard.god .breq span.ok i{color:#fff}
+.bossup.god .ru-cap{color:#fff;letter-spacing:.4em}
+.minib.god,.bossres.god,.bossbar.god{border-color:#ffffff88;background:radial-gradient(100% 120% at 10% 50%,#2c2c2c,#000 62%);box-shadow:0 0 40px -14px #fff}
+.chrow.s-god{border-color:#fff;background:linear-gradient(90deg,#1c1c1c,var(--panel) 70%);box-shadow:0 0 34px -12px #fff}
+.od-ch.s-god{background:#000;color:#fff;border-color:#fff}.od-ch.s-god>b{color:#fff;text-shadow:0 0 10px #fff}.od-ch.s-god>i>i{background:#fff}
+@media (prefers-reduced-motion:reduce){.negfx,.boss-svg .b-neg{display:none}}
