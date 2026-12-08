@@ -178,16 +178,20 @@ html:active-view-transition-type(fl-back)::view-transition-new(flippass){animati
 .flip-pass .fp-w b{font-weight:800;color:oklch(.74 .155 150)}
 .flip-pass .fp-cards{position:absolute;left:6%;right:6%;bottom:9%;display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
 .flip-pass .fp-cards i{height:110px;border-radius:16px;border:1px solid rgba(255,255,255,.08);background:linear-gradient(120deg,oklch(.4 .1 150 / .35),transparent)}
-/* the club (bedarev.com/cave/) and a site (2026-12-08, «красиво, быстро, приятно»): transform and opacity only. Going in,
-   cave steps forward and fades, this page comes up from a little further, the tile's name flies into the logo; back, this
-   page steps back (cave styles that way: the new page draws a transition). The heavy re-assembly with a circle lagged. */
+/* the club (bedarev.com/cave/) and a site: a cube (cave and this page are two faces of it; see cave/index.html) */
 html.cave-vt #main{view-transition-name:none!important}
-html.cave-vt .brand{view-transition-name:bm-name}
-html:active-view-transition-type(cave)::view-transition-group(*){animation-duration:.36s;animation-timing-function:cubic-bezier(.2,.8,.2,1)}
-html:active-view-transition-type(cave)::view-transition-old(root){animation:cvOut .26s cubic-bezier(.4,0,1,1) both;mix-blend-mode:normal}
-html:active-view-transition-type(cave)::view-transition-new(root){animation:cvIn .36s cubic-bezier(.2,.8,.2,1) .04s both;mix-blend-mode:normal}
-@keyframes cvOut{to{opacity:0;transform:scale(1.03)}}
-@keyframes cvIn{from{opacity:0;transform:scale(.97)}}`;
+html:active-view-transition-type(cube-fwd)::view-transition,html:active-view-transition-type(cube-back)::view-transition{background:#040506}
+html:active-view-transition-type(cube-fwd)::view-transition-group(root),html:active-view-transition-type(cube-back)::view-transition-group(root){animation:none}
+html:active-view-transition-type(cube-fwd)::view-transition-image-pair(root),html:active-view-transition-type(cube-back)::view-transition-image-pair(root){isolation:auto}
+html:active-view-transition-type(cube-fwd)::view-transition-old(root),html:active-view-transition-type(cube-fwd)::view-transition-new(root),html:active-view-transition-type(cube-back)::view-transition-old(root),html:active-view-transition-type(cube-back)::view-transition-new(root){mix-blend-mode:normal;backface-visibility:hidden;will-change:transform,opacity;animation-duration:.78s;animation-timing-function:cubic-bezier(.66,0,.3,1);animation-fill-mode:both}
+html:active-view-transition-type(cube-fwd)::view-transition-old(root){animation-name:cubeOutL}
+html:active-view-transition-type(cube-fwd)::view-transition-new(root){animation-name:cubeInR}
+html:active-view-transition-type(cube-back)::view-transition-old(root){animation-name:cubeOutR}
+html:active-view-transition-type(cube-back)::view-transition-new(root){animation-name:cubeInL}
+@keyframes cubeOutL{0%{transform:perspective(1500px) translateZ(0) translateZ(-50vw) rotateY(0) translateZ(50vw);opacity:1}50%{transform:perspective(1500px) translateZ(-9vw) translateZ(-50vw) rotateY(-45deg) translateZ(50vw);opacity:.72}100%{transform:perspective(1500px) translateZ(0) translateZ(-50vw) rotateY(-90deg) translateZ(50vw);opacity:.2}}
+@keyframes cubeInR{0%{transform:perspective(1500px) translateZ(0) translateZ(-50vw) rotateY(90deg) translateZ(50vw);opacity:.2}50%{transform:perspective(1500px) translateZ(-9vw) translateZ(-50vw) rotateY(45deg) translateZ(50vw);opacity:.72}100%{transform:perspective(1500px) translateZ(0) translateZ(-50vw) rotateY(0) translateZ(50vw);opacity:1}}
+@keyframes cubeOutR{0%{transform:perspective(1500px) translateZ(0) translateZ(-50vw) rotateY(0) translateZ(50vw);opacity:1}50%{transform:perspective(1500px) translateZ(-9vw) translateZ(-50vw) rotateY(45deg) translateZ(50vw);opacity:.72}100%{transform:perspective(1500px) translateZ(0) translateZ(-50vw) rotateY(90deg) translateZ(50vw);opacity:.2}}
+@keyframes cubeInL{0%{transform:perspective(1500px) translateZ(0) translateZ(-50vw) rotateY(-90deg) translateZ(50vw);opacity:.2}50%{transform:perspective(1500px) translateZ(-9vw) translateZ(-50vw) rotateY(-45deg) translateZ(50vw);opacity:.72}100%{transform:perspective(1500px) translateZ(0) translateZ(-50vw) rotateY(0) translateZ(50vw);opacity:1}}`;
   const fst = document.createElement('style');
   fst.textContent = FLIP_CSS;
   document.head.appendChild(fst);
@@ -218,10 +222,10 @@ html:active-view-transition-type(cave)::view-transition-new(root){animation:cvIn
     const vt = e.viewTransition; let f = null;
     try { f = JSON.parse(sessionStorage.getItem('bm_flip')); sessionStorage.removeItem('bm_flip'); } catch (err) { f = null; }
     if (!vt) return;
-    // from the club: this page comes up as cave steps forward (named by the CSS above)
+    // from the club: the cube turns from cave to this page
     const act = window.navigation && navigation.activation, from = (act && act.from && act.from.url) || document.referrer;
     if (from && isCave(from) && canFlip()) {
-      const root = document.documentElement; root.classList.add('cave-vt'); vt.types.add('cave');
+      const root = document.documentElement; root.classList.add('cave-vt'); vt.types.add('cube-fwd');
       vt.finished.finally(() => root.classList.remove('cave-vt'));
       return;
     }
