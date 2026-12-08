@@ -178,40 +178,16 @@ html:active-view-transition-type(fl-back)::view-transition-new(flippass){animati
 .flip-pass .fp-w b{font-weight:800;color:oklch(.74 .155 150)}
 .flip-pass .fp-cards{position:absolute;left:6%;right:6%;bottom:9%;display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
 .flip-pass .fp-cards i{height:110px;border-radius:16px;border:1px solid rgba(255,255,255,.08);background:linear-gradient(120deg,oklch(.4 .1 150 / .35),transparent)}
-/* the club (bedarev.com/cave/) and a site, «пересборка»: cave is taken apart and put together as this page (its tile → the
-   first card, its name → the logo, its ring → the dial, topics → the topics pill, rank → the rank chip, day stats → the
-   book stats, its bars → the topics bar), its other tiles pushed out, this page opening from the tile in a circle. Back, the
-   same pieces fly home and this page closes into the tile (cave styles that way: the new page draws a transition). */
+/* the club (bedarev.com/cave/) and a site (2026-12-08, «красиво, быстро, приятно»): transform and opacity only. Going in,
+   cave steps forward and fades, this page comes up from a little further, the tile's name flies into the logo; back, this
+   page steps back (cave styles that way: the new page draws a transition). The heavy re-assembly with a circle lagged. */
 html.cave-vt #main{view-transition-name:none!important}
-html.cave-vt .brand{view-transition-name:bm-name;view-transition-class:piece}
-html.cave-vt #topDoom{view-transition-name:bm-dial;view-transition-class:piece}
-html.cave-vt #topTopics{view-transition-name:bm-topics;view-transition-class:piece}
-html.cave-vt #topRank{view-transition-name:bm-rank;view-transition-class:piece}
-html.cave-vt #main .card.hero{view-transition-name:bm-card;view-transition-class:card}
-html.cave-vt #main .hero-books{view-transition-name:bm-stats;view-transition-class:piece}
-html.cave-vt #main .hero-l>.tbar{view-transition-name:bm-bars;view-transition-class:piece}
-html:active-view-transition-type(cave)::view-transition-group(*){animation-duration:.72s;animation-timing-function:cubic-bezier(.65,0,.25,1)}
-html:active-view-transition-type(cave)::view-transition-group(root){z-index:0}
-html:active-view-transition-type(cave)::view-transition-group(*.away),html:active-view-transition-type(cave)::view-transition-group(*.card){z-index:1}
-html:active-view-transition-type(cave)::view-transition-group(*.piece){z-index:2}
-html:active-view-transition-type(cave)::view-transition-image-pair(bm-card){overflow:hidden;border-radius:22px}
-html:active-view-transition-type(cave)::view-transition-old(bm-card),html:active-view-transition-type(cave)::view-transition-new(bm-card){width:100%;height:100%;object-fit:cover;object-position:0 0}
-html:active-view-transition-type(cave)::view-transition-group(bm-dial){animation-delay:.03s}
-html:active-view-transition-type(cave)::view-transition-group(bm-stats){animation-delay:.05s}
-html:active-view-transition-type(cave)::view-transition-group(bm-topics){animation-delay:.06s}
-html:active-view-transition-type(cave)::view-transition-group(bm-bars){animation-delay:.08s}
-html:active-view-transition-type(cave)::view-transition-group(bm-rank){animation-delay:.09s}
-html:active-view-transition-type(cave)::view-transition-old(root){animation:none;mix-blend-mode:normal}
-html:active-view-transition-type(cave)::view-transition-new(root){animation:cvOpen .64s cubic-bezier(.65,0,.25,1) both;mix-blend-mode:normal}
-html:active-view-transition-type(cave)::view-transition-old(*.l){animation:cvOutL .5s cubic-bezier(.55,0,.75,.2) both}
-html:active-view-transition-type(cave)::view-transition-old(*.r){animation:cvOutR .5s cubic-bezier(.55,0,.75,.2) both}
-html:active-view-transition-type(cave)::view-transition-old(*.u){animation:cvOutU .5s cubic-bezier(.55,0,.75,.2) both}
-html:active-view-transition-type(cave)::view-transition-old(*.d){animation:cvOutD .5s cubic-bezier(.55,0,.75,.2) both}
-@keyframes cvOpen{from{clip-path:circle(0 at var(--vx,50%) var(--vy,50%))}to{clip-path:circle(var(--vr,150vmax) at var(--vx,50%) var(--vy,50%))}}
-@keyframes cvOutL{to{transform:translateX(-46vw) rotate(-4deg) scale(.9);opacity:0}}
-@keyframes cvOutR{to{transform:translateX(46vw) rotate(4deg) scale(.9);opacity:0}}
-@keyframes cvOutU{to{transform:translateY(-46vh) scale(.9);opacity:0}}
-@keyframes cvOutD{to{transform:translateY(46vh) scale(.9);opacity:0}}`;
+html.cave-vt .brand{view-transition-name:bm-name}
+html:active-view-transition-type(cave)::view-transition-group(*){animation-duration:.36s;animation-timing-function:cubic-bezier(.2,.8,.2,1)}
+html:active-view-transition-type(cave)::view-transition-old(root){animation:cvOut .26s cubic-bezier(.4,0,1,1) both;mix-blend-mode:normal}
+html:active-view-transition-type(cave)::view-transition-new(root){animation:cvIn .36s cubic-bezier(.2,.8,.2,1) .04s both;mix-blend-mode:normal}
+@keyframes cvOut{to{opacity:0;transform:scale(1.03)}}
+@keyframes cvIn{from{opacity:0;transform:scale(.97)}}`;
   const fst = document.createElement('style');
   fst.textContent = FLIP_CSS;
   document.head.appendChild(fst);
@@ -242,13 +218,11 @@ html:active-view-transition-type(cave)::view-transition-old(*.d){animation:cvOut
     const vt = e.viewTransition; let f = null;
     try { f = JSON.parse(sessionStorage.getItem('bm_flip')); sessionStorage.removeItem('bm_flip'); } catch (err) { f = null; }
     if (!vt) return;
-    // from the club: cave is put together as this page (the pieces are named by the CSS above, the circle's centre comes from cave)
+    // from the club: this page comes up as cave steps forward (named by the CSS above)
     const act = window.navigation && navigation.activation, from = (act && act.from && act.from.url) || document.referrer;
     if (from && isCave(from) && canFlip()) {
       const root = document.documentElement; root.classList.add('cave-vt'); vt.types.add('cave');
-      let c = null; try { c = JSON.parse(sessionStorage.getItem('bm_vt')); sessionStorage.removeItem('bm_vt'); } catch (err) { c = null; }
-      if (c && Date.now() - c.t < 8000) { root.style.setProperty('--vx', c.x + 'px'); root.style.setProperty('--vy', c.y + 'px'); root.style.setProperty('--vr', c.r + 'px'); }
-      vt.finished.finally(() => { root.classList.remove('cave-vt'); ['--vx', '--vy', '--vr'].forEach(k => root.style.removeProperty(k)); });
+      vt.finished.finally(() => root.classList.remove('cave-vt'));
       return;
     }
     if (!f || f.to !== here || Date.now() - f.t > 6000 || !canFlip()) { vt.skipTransition(); return; }
