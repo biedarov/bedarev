@@ -290,6 +290,8 @@ main{min-height:100vh;display:flex;flex-direction:column;align-items:center;just
 @media (max-width:760px){.board{grid-template-columns:1fr}.me{grid-column:auto;flex-direction:column}}
 
 .r.off{cursor:default}.r.off:hover{background:none}
+.r.foreign{height:auto;padding:10px;grid-template-columns:30px 1fr 0 auto;background:#fdf6f5}.r.foreign:hover{background:#fdf6f5}
+.r.foreign .fx{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#c0362c;color:#fff;font:800 14px var(--display)}
 </style></head><body>
 <script src="../math/assets/config.js"></script>
 <script src="../math/assets/supabase.js"></script>
@@ -763,11 +765,20 @@ const rosette = ([p, col]) => { let g = ''; const n = 18; for (let i = 0; i < n;
    (bm_prof_<site>: rank, topics); lang keeps seconds per day and language. A day ends at 04:00, as in lang. */
 const DAY = 864e5, dkey = t => { const d = new Date(t - 4 * 36e5); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const readJSON = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
-function gather() {
+/* math's sites keep their progress in this browser, not tied to an account; math notes which account it last ran with
+   (bm_plan.uid). Progress left by another account (someone who used math here before) is not shown as this member's. */
+const MATH_KEYS = k => /^(lcm_|lam_|lbi_|bm_prof_)/.test(k) || ['bm_plan', 'bm_spectrum', 'bm_white'].includes(k);
+const mathForeign = () => {
+  const of = (readJSON('bm_plan') || {}).uid;
+  const has = ['lcm_state_v1', 'lam_state_v1', 'lbi_state_v1'].some(k => { const st = readJSON(k); return st && (st.attempts || []).length; });
+  return !!(of && user && of !== user.id && has);
+};
+function dropMath() { Object.keys(localStorage).filter(MATH_KEYS).forEach(k => localStorage.removeItem(k)); }
+function gather(skipMath) {
   const N = 30, now = Date.now(), keys = Array.from({ length: N }, (_, i) => dkey(now - (N - 1 - i) * DAY)), at = Object.fromEntries(keys.map((k, i) => [k, i]));
   const M = { min: Array(N).fill(0), total: 0, days: new Set(), sites: [] };
   for (const [id, name, key, path] of [['math', 'Math', 'lcm_state_v1', '../math/app/'], ['applied', 'Applied', 'lam_state_v1', null], ['biology', 'Biology', 'lbi_state_v1', null]]) {
-    const st = readJSON(key) || {}, sum = readJSON('bm_prof_' + id);
+    const st = skipMath ? {} : readJSON(key) || {}, sum = skipMath ? null : readJSON('bm_prof_' + id);
     const off = new Set(Object.values(st.sessions || {}).filter(r => r && r.off).map(r => r.id));
     let time = 0;
     for (const a of st.attempts || []) { if (!a || !a.t || off.has(a.sess)) continue; const s = a.time || 0, k = dkey(a.t); time += s; M.days.add(k); if (k in at) M.min[at[k]] += s / 60; }
@@ -791,7 +802,8 @@ function home() {
   const c = me;
   closeAll(); pairRun++;
   $('#door').hidden = true; $('#home').hidden = false;
-  const { N, M, G, allDays } = gather();
+  const foreign = mathForeign();
+  const { N, M, G, allDays } = gather(foreign);
   const h = new Date().getHours(), hi = h < 5 ? L('Доброй ночи', 'Good night') : h < 12 ? L('Доброе утро', 'Good morning') : h < 18 ? L('Добрый день', 'Good afternoon') : L('Добрый вечер', 'Good evening');
   const now = new Date();
   const day = now.toLocaleDateString(loc(), { weekday: 'long', day: 'numeric', month: 'long' });
@@ -832,7 +844,7 @@ function home() {
       <div class="mon"><div class="hd"><b>${L('30 дней', '30 days')}</b><span>${used} ${L('из 30 на сайтах', 'of 30 on the sites')}</span></div><div class="cal">${cal}</div></div>
      </div>
     </section>
-    ${site('math', 'math', [6, 'oklch(.58 .155 255)'], Mm, M.total, M.days.size, mathRows, '../math/app/')}
+    ${site('math', 'math', [6, 'oklch(.58 .155 255)'], Mm, M.total, M.days.size, foreign ? `<div class="r off foreign"><span class="fx">!</span><span class="n">${L('Здесь данные math другого аккаунта', 'Math data of another account is here')}<small>${L('Они не ваши и не показаны. Уберите их, прежде чем открывать math.', 'They are not yours and are not shown. Remove them before opening math.')}</small></span><span></span><button class="btn sm" id="dropMath">${L('Убрать', 'Remove')}</button></div>` : mathRows, '../math/app/')}
     ${site('lang', 'lang', [7, '#0b0c0e'], Gm, G.total, G.days.size, langRows, '../l/')}
     <section class="soon tile in" style="animation-delay:.15s">${CAVE.word('bank')}<p>${L('Счета, траты и цели.', 'Accounts, spending, goals.')}</p><span class="tag">${L('скоро', 'soon')}</span></section>
     <section class="soon tile in" style="animation-delay:.18s">${CAVE.word('plan')}<p>${L('День и неделя.', 'Your day and week.')}</p><span class="tag">${L('скоро', 'soon')}</span></section>
@@ -846,6 +858,10 @@ function home() {
   pw.onpointerleave = () => { sp.style.transform = ''; lightAt(sp, 0, 0); };
   $('.ptile').onclick = () => look(c);
   const cb = $('#clubBtn'); if (cb) cb.onclick = club;
+  const dm = $('#dropMath');
+  if (dm) dm.onclick = () => { if (!confirm(L('Убрать с этого устройства прогресс math, оставленный другим аккаунтом? Ваш lang останется.', 'Remove the math progress another account left on this device? Your lang stays.'))) return; dropMath(); home(); };
+  // while another account's math data is here, math itself is not opened from cave (it would take that data as this member's)
+  if (foreign) document.querySelectorAll('.site.math a').forEach(a => a.addEventListener('click', e => { e.preventDefault(); $('#dropMath').focus(); $('.foreign').animate([{ background: '#fdecea' }, { background: 'transparent' }], 900); }));
   // a level that changed since this device last saw it is shown once: the old card turns into the new one
   const seenK = 'cave-lv-' + user.id, seen = localStorage.getItem(seenK);
   localStorage.setItem(seenK, c.level);
