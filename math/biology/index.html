@@ -9,9 +9,9 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%233a0d0d'/%3E%3Cpath d='M16 5l2.9 7.6 8.1.4-6.3 5.1 2.2 7.9L16 21.5 9.1 26l2.2-7.9L5 13l8.1-.4z' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="../assets/fonts.css">
 <link rel="stylesheet" href="../assets/katex/katex.min.css">
-<link rel="stylesheet" href="../assets/engine.css?v=55b2298d">
+<link rel="stylesheet" href="../assets/engine.css?v=70d72676">
 <link rel="stylesheet" href="subject.css?v=16">
-<script src="../assets/siteswitch.js?v=14"></script>
+<script src="../assets/siteswitch.js?v=15"></script>
 </head>
 <body>
 <header id="top"><div class="in">
@@ -47,7 +47,7 @@
   try { await BM.ready; } catch (e) { /* the app sends a stranger to the door */ }
   const got = await Promise.all(need.map(p => BM.sb.storage.from('content').download(p).then(r => r.data ? r.data.text() : '', () => '')));
   got.forEach(t => { if (t) { const s = document.createElement('script'); s.textContent = t; document.head.appendChild(s); } });
-  const a = document.createElement('script'); a.src = "app.js?v=55b2298d"; document.body.appendChild(a);
+  const a = document.createElement('script'); a.src = "app.js?v=70d72676"; document.body.appendChild(a);
 })();</script>
 </body>
 </html>

@@ -294,6 +294,16 @@ main{min-height:100vh;display:flex;flex-direction:column;align-items:center;just
 .r.off{cursor:default}.r.off:hover{background:none}
 .r.foreign{height:auto;padding:10px;grid-template-columns:30px 1fr 0 auto;background:#fdf6f5}.r.foreign:hover{background:#fdf6f5}
 .r.foreign .fx{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#c0362c;color:#fff;font:800 14px var(--display)}
+/* going to a site: its colour floods from the click with its name, the site drains it into its logo (the sites' own switch,
+   ../math/assets/siteswitch.js); coming back the club's ground fades off */
+.sw-flood{position:fixed;z-index:9999;border-radius:50%;pointer-events:none;transform:translate(-50%,-50%) scale(0);will-change:transform}
+.sw-flood.go{transition:transform .34s cubic-bezier(.7,0,.3,1)}
+.sw-word{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;pointer-events:none;font-family:var(--display);font-weight:300;font-size:clamp(2rem,7vw,4.2rem);letter-spacing:-.04em;opacity:0;transform:translateY(10px) scale(.96)}
+.sw-word b{font-weight:800}
+.sw-word.go{transition:opacity .22s ease .08s,transform .32s cubic-bezier(.2,.8,.2,1) .06s;opacity:1;transform:none}
+.sw-back{position:fixed;inset:0;z-index:9999;background:#f2f2f0;pointer-events:none;transition:opacity .38s ease .08s}
+.sw-back .sw-word{opacity:1;transform:none;transition:opacity .2s ease,transform .38s cubic-bezier(.2,.8,.2,1)}
+.sw-back.out{opacity:0}.sw-back.out .sw-word{opacity:0;transform:scale(.97)}
 </style></head><body>
 <script src="../math/assets/config.js"></script>
 <script src="../math/assets/supabase.js"></script>
@@ -404,6 +414,7 @@ async function signOutHere() { homeOn = false; try { await sb.auth.signOut({ sco
 /* the gear: language; inside: the name, the devices, the club (Patriarch), sign out */
 const GEAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
 function gear(redraw, inside) {
+  settleBack(); // every screen draws its gear: the overlay of the way back fades then
   document.querySelectorAll('.gear,.menu').forEach(e => e.remove());
   const g = document.createElement('button'); g.className = 'gear'; g.innerHTML = GEAR; g.title = L('Настройки', 'Settings');
   document.body.appendChild(g);
@@ -514,6 +525,7 @@ function door(note) {
     },
   });
   gear(() => door(), false);
+  settleBack();
   $('#other').onclick = () => swap(() => pairAsk());
 }
 
@@ -903,7 +915,7 @@ function home() {
      </div>
     </section>
     ${site('math', 'math', [6, 'oklch(.58 .155 255)'], Mm, M.total, M.days.size, foreign ? `<div class="r off foreign"><span class="fx">!</span><span class="n">${L('Здесь данные math другого аккаунта', 'Math data of another account is here')}<small>${L('Они не ваши и не показаны. Уберите их, прежде чем открывать math.', 'They are not yours and are not shown. Remove them before opening math.')}</small></span><span></span><button class="btn sm" id="dropMath">${L('Убрать', 'Remove')}</button></div>` : mathRows, '../math/app/')}
-    ${site('lang', 'lang', [7, '#0b0c0e'], Gm, G.total, G.days.size, langRows, '../l/')}
+    ${site('lang', 'lang', [7, '#0b0c0e'], Gm, G.total, G.days.size, langRows, (G.langs.slice().sort((a, b) => b.total - a.total)[0] || G.langs[0]).path)}
     <section class="soon tile in" style="animation-delay:.15s">${CAVE.word('bank')}<p>${L('Счета, траты и цели.', 'Accounts, spending, goals.')}</p><span class="tag">${L('скоро', 'soon')}</span></section>
     <section class="soon tile in" style="animation-delay:.18s">${CAVE.word('plan')}<p>${L('День и неделя.', 'Your day and week.')}</p><span class="tag">${L('скоро', 'soon')}</span></section>
    </div>
@@ -927,7 +939,53 @@ function home() {
   localStorage.setItem(seenK, c.level);
   if (seen && LV[seen] && RANK[c.level] > RANK[seen]) setTimeout(() => look(c, seen), 700);
   if (!homeOn) { homeOn = true; askLoop(); }
+  settleBack();
 }
+
+/* ---------- the way to the sites: the site's colour floods from the click with its name, then the site drains it into its
+   logo (its siteswitch.js reads the same note, bm_switch). Colours as the sites show them (the accent chosen in their settings). */
+const SW_ACC = { blue: [219, 63, 55, 55], indigo: [248, 80, 60, 74], violet: [268, 78, 58, 74], pink: [330, 82, 54, 70], red: [2, 52, 53, 53], orange: [22, 92, 50, 60], amber: [40, 96, 43, 56], lime: [84, 70, 38, 56], green: [144, 80, 32, 32], teal: [172, 74, 34, 50], cyan: [192, 84, 40, 58], mono: [0, 0, 11, 93] };
+const SW_SITE = { math: ['lcm_state_v1', 'blue'], applied: ['lam_state_v1', 'green'], biology: ['lbi_state_v1', 'red'] };
+const swSite = h => /\/math\/app\//.test(h) ? 'math' : /\/math\/applied\//.test(h) ? 'applied' : /\/math\/biology\//.test(h) ? 'biology' : /\/l\//.test(h) ? 'lang' : null;
+function swLook(site) {
+  if (!SW_SITE[site]) return { c: '#f2f2f0', on: '#0b0c0e' }; // lang: the club's own ground
+  const st = (readJSON(SW_SITE[site][0]) || {}).settings || {};
+  const a = SW_ACC[st.accent] || SW_ACC[SW_SITE[site][1]];
+  const dk = st.theme && st.theme !== 'auto' ? st.theme === 'dark' : !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+  return { c: `hsl(${a[0]} ${a[1]}% ${dk && a === SW_ACC.mono ? a[3] : a[2]}%)`, on: dk && a === SW_ACC.mono ? '#07070a' : '#fff' };
+}
+const swCalm = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+document.addEventListener('click', e => {
+  const a = e.target.closest && e.target.closest('#home a[href]');
+  if (!a || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  const site = swSite(a.getAttribute('href')); if (!site) return;
+  e.preventDefault();
+  try { sessionStorage.setItem('bm_switch', JSON.stringify({ from: 'cave', to: site, t: Date.now() })); } catch (err) { /* no arrival animation */ }
+  if (swCalm()) { location.href = a.href; return; }
+  const lk = swLook(site), x = e.clientX || innerWidth / 2, y = e.clientY || innerHeight / 2;
+  const r = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 4;
+  const f = document.createElement('div'); f.className = 'sw-flood';
+  f.style.cssText = `left:${x}px;top:${y}px;width:${2 * r}px;height:${2 * r}px;background:${lk.c}`;
+  const w = document.createElement('div'); w.className = 'sw-word'; w.style.color = lk.on;
+  w.innerHTML = `<span>bedarev <b>${site === 'lang' ? 'lang' : site}</b></span>`;
+  document.body.append(f, w);
+  void f.offsetWidth; f.classList.add('go'); f.style.transform = 'translate(-50%,-50%) scale(1)'; w.classList.add('go');
+  setTimeout(() => { location.href = a.href; }, 360);
+});
+// back from a site: the club's ground with its name, fading off once the page is drawn
+let backOv = null;
+try {
+  const b = JSON.parse(sessionStorage.getItem('bm_switch') || 'null');
+  if (b && b.to === 'cave' && Date.now() - b.t < 5000 && !swCalm()) {
+    sessionStorage.removeItem('bm_switch');
+    backOv = document.createElement('div'); backOv.className = 'sw-back';
+    backOv.innerHTML = '<div class="sw-word" style="color:#0b0c0e"><span><b>cave</b></span></div>';
+    document.body.appendChild(backOv);
+  }
+} catch (e) { /* none */ }
+function settleBack() { const o = backOv; if (!o) return; backOv = null; setTimeout(() => { o.classList.add('out'); setTimeout(() => o.remove(), 520); }, 30); }
+// the page shows when the flood comes back here (the browser keeps it as it was): nothing must stay over it
+addEventListener('pageshow', e => { if (e.persisted) document.querySelectorAll('.sw-flood,.sw-word:not(.sw-back .sw-word)').forEach(x => x.remove()); });
 
 // start: a ticket in the address → the ticket; a member signed in already (here, in math or lang) → home; otherwise the door
 (async () => {

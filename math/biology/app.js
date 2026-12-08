@@ -686,7 +686,7 @@
     const hr = new Date().getHours();
     const hello = hr < 5 ? 'Доброй ночи' : hr < 12 ? 'Доброе утро' : hr < 18 ? 'Добрый день' : 'Добрый вечер';
     let h = '';
-    if (exportOld && !DISK.on) h += `<div class="notice row"><span class="grow">Прогресс хранится только в этом браузере. Сделайте резервную копию, чтобы его не потерять.</span><button class="btn sm pri" data-a="export">Скачать копию</button></div>`;
+    if (exportOld && !DISK.on && !ACC) h +=`<div class="notice row"><span class="grow">Прогресс хранится только в этом браузере. Сделайте резервную копию, чтобы его не потерять.</span><button class="btn sm pri" data-a="export">Скачать копию</button></div>`;
     h += homeNotices(); // the subject's own notices (Math: the Examiner is awake)
     if (S.session) {
       const s = S.session;
@@ -1681,7 +1681,7 @@
       ${[1, 2, 3, 4, 5].map(v => `<div class="row" style="margin:6px 0"><span class="dot cf${v}"></span><span style="width:170px">${v} — ${esc(CONF[v].n)}</span><input class="num" type="number" min="0" value="${s.iv[v]}" data-f="iv" data-v="${v}"> <span class="muted">дней</span></div>`).join('')}
       <h2 style="margin-top:22px">Данные</h2>
       ${DISK.on ? `<p class="muted small" style="margin-top:0">${L(`Прогресс сохраняется сам: сразу в браузере и через секунду — в файл <b>Maths/progress/${TEST ? 'test' : 'localhost'}.json</b> на диске. При запуске файл подхватывается, так что прогресс не пропадёт, даже если очистить браузер, открыть другой браузер или закрыть вкладку посреди вопроса. Резервные копии на диске: последнее состояние каждого дня (60 дней) и копия перед любым сохранением, в котором стало меньше попыток.`, `Progress saves itself: at once in the browser and a second later to <b>Maths/progress/${TEST ? 'test' : 'localhost'}.json</b> on disk. The file is read at start-up, so nothing is lost even if you clear the browser, switch browsers or close the tab mid-question. Backups on disk: the last state of each day (60 days) and a copy before any save that has fewer attempts.`)}</p>
-      <p class="small">${L('Автосохранение', 'Autosave')}: <b id="diskline">${diskLine()}</b> <button class="btn sm ghost" data-a="diskBackups">${L('Резервные копии на диске…', 'Backups on disk…')}</button></p>` : `<p class="muted small" style="margin-top:0">Весь прогресс (оценки, интервалы, заметки, избранное, изменённые темы) хранится в этом браузере. Если очистить данные браузера или открыть страницу в другом браузере, его не будет — поэтому периодически скачивайте резервную копию.</p>`}
+      <p class="small">${L('Автосохранение', 'Autosave')}: <b id="diskline">${diskLine()}</b> <button class="btn sm ghost" data-a="diskBackups">${L('Резервные копии на диске…', 'Backups on disk…')}</button></p>` : ACC ? `<p class="muted small" style="margin-top:0">${L('Весь прогресс хранится в облаке клуба и сам синхронизируется между вашими устройствами.', 'All progress is kept in the club cloud and syncs between your devices by itself.')}</p>` : `<p class="muted small" style="margin-top:0">Весь прогресс (оценки, интервалы, заметки, избранное, изменённые темы) хранится в этом браузере. Если очистить данные браузера или открыть страницу в другом браузере, его не будет — поэтому периодически скачивайте резервную копию.</p>`}
       <p class="small">Попыток: <b>${S.attempts.length}</b> · заметок: <b>${Object.keys(S.notes).length}</b> · избранных: <b>${Object.keys(S.stars).length}</b> · вопросов с изменёнными темами: <b>${Object.keys(S.tags).length}</b><br>
       Последняя копия: <b>${S.lastExport ? fmtDate(S.lastExport) : 'ещё не делалась'}</b></p>
       <div class="row"><button class="btn pri" data-a="export">Скачать резервную копию (.json)</button>
@@ -3692,6 +3692,9 @@
     t('.pfm-row > span', L('Язык', 'Language')); t('.pfm-go > span', L('Настройки', 'Settings'));
     const k = m.querySelector('.pfm-keys'); if (k) k.innerHTML = `<span><kbd>⏎</kbd> ${L('продолжить', 'continue')}</span><span><kbd>7</kbd><kbd>8</kbd><kbd>9</kbd> ${L('предметы', 'subjects')}</span>`;
     const b = $('#pfBtn'); if (b) b.setAttribute('aria-label', L('Профиль', 'Profile'));
+    // on the hosted sites: the way back to the club (siteswitch.js floods the page with cave's ground on the way)
+    const g = $('#gearBtn');
+    if (ACC && g && !m.querySelector('.pfm-cave')) g.insertAdjacentHTML('afterend', `<a class="pfm-row pfm-go pfm-cave" href="${CAVE_URL}"><span>${L('В клуб', 'To the club')} · <b>cave</b></span><span class="gear" aria-hidden="true" style="display:grid;place-items:center">↩</span></a>`);
   })();
   /* ================= PROFILE «Призма» (engine 2.0) =================
      One profile for the three subjects. It flies out of the profile button as a prism: white light (all the time you

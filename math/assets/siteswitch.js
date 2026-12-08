@@ -118,14 +118,29 @@
     try { sessionStorage.setItem('bm_switch', JSON.stringify({ from: here, to, t: Date.now() })); } catch (err) { /* storage blocked: no arrival animation */ }
     if (reduced()) { location.href = url; return; }
     const [x, y] = logoPoint(), f = flood(x, y, tone(to)), w = word(to);
-    requestAnimationFrame(() => requestAnimationFrame(() => { f.classList.add('go'); f.style.transform = 'translate(-50%,-50%) scale(1)'; w.classList.add('go'); }));
+    void f.offsetWidth; f.classList.add('go'); f.style.transform = 'translate(-50%,-50%) scale(1)'; w.classList.add('go');
     setTimeout(() => { location.href = url; }, 360);
   }, true);
 
-  // arriving from another site: the flood (now this site's colour) drains back into the logo
+  // back to the club (bedarev.com/cave/, the hosted sites only): the club's light ground floods from the link, its name in it
+  document.addEventListener('click', e => {
+    const a = e.target.closest && e.target.closest('a[href="/cave/"]');
+    if (!a || e.button || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    try { sessionStorage.setItem('bm_switch', JSON.stringify({ from: here, to: 'cave', t: Date.now() })); } catch (err) { /* no arrival animation */ }
+    if (reduced()) { location.href = '/cave/'; return; }
+    const r = a.getBoundingClientRect(), f = flood(r.left + r.width / 2, r.top + r.height / 2, '#f2f2f0');
+    const w = document.createElement('div'); w.className = 'sw-word'; w.style.color = '#0b0c0e'; w.innerHTML = '<span><b>cave</b></span>'; document.body.appendChild(w);
+    void f.offsetWidth; f.classList.add('go'); f.style.transform = 'translate(-50%,-50%) scale(1)'; w.classList.add('go');
+    setTimeout(() => { location.href = '/cave/'; }, 360);
+  }, true);
+
+  // arriving from another site or from cave: the flood (now this site's colour) drains back into the logo.
+  // A page cave prerendered ran this file before the click: it looks for the flag when it is shown.
+  const arrive = () => {
   let s = null;
   try { s = JSON.parse(sessionStorage.getItem('bm_switch')); sessionStorage.removeItem('bm_switch'); } catch (err) { s = null; }
-  if (s && SITES[s.from] && s.from !== here && Date.now() - s.t < 5000 && !reduced()) {
+  if (s && (SITES[s.from] || s.from === 'cave') && s.from !== here && (!s.to || s.to === here) && Date.now() - s.t < 5000 && !reduced()) {
     // until the page is built, show only the colour (this file loads in <head>)
     const hold = document.createElement('style');
     hold.textContent = `html{background:${tone(here)}!important}body{visibility:hidden}`;
@@ -134,13 +149,15 @@
       const [x, y] = logoPoint(), f = flood(x, y, tone(here)), w = word(here, 'go');
       f.style.transform = 'translate(-50%,-50%) scale(1)';
       hold.remove();
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        f.classList.add('go'); f.style.transform = 'translate(-50%,-50%) scale(0)'; w.classList.add('out');
-        setTimeout(() => { f.remove(); w.remove(); }, 400);
-      }));
+      // a forced layout, not animation frames: a page opened in a hidden tab gets no frames and kept the colour over it
+      void f.offsetWidth;
+      f.classList.add('go'); f.style.transform = 'translate(-50%,-50%) scale(0)'; w.classList.add('out');
+      setTimeout(() => { f.remove(); w.remove(); }, 400);
     };
     if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
   }
+  };
+  if (document.prerendering) document.addEventListener('prerenderingchange', arrive, { once: true }); else arrive();
   /* Keys 7 / 8 / 9 (engine 2.0, 2026-11-17): Math / Applied / Biology as pages of one book, turned sideways. The old page
      swings out, the new one swings in from the other side; Math ⇄ Biology goes straight there (the turn past Applied was dropped). It is a
      cross-document view transition: the browser slides two pictures of the pages (only transform and opacity move), so
