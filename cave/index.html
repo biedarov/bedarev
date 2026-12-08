@@ -294,17 +294,42 @@ main{min-height:100vh;display:flex;flex-direction:column;align-items:center;just
 .r.off{cursor:default}.r.off:hover{background:none}
 .r.foreign{height:auto;padding:10px;grid-template-columns:30px 1fr 0 auto;background:#fdf6f5}.r.foreign:hover{background:#fdf6f5}
 .r.foreign .fx{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#c0362c;color:#fff;font:800 14px var(--display)}
-/* going to a site: its colour floods from the click with its name, the site drains it into its logo (the sites' own switch,
-   ../math/assets/siteswitch.js); coming back the club's ground fades off */
-.sw-flood{position:fixed;z-index:9999;border-radius:50%;pointer-events:none;transform:translate(-50%,-50%) scale(0);will-change:transform}
-.sw-flood.go{transition:transform .34s cubic-bezier(.7,0,.3,1)}
-.sw-word{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;pointer-events:none;font-family:var(--display);font-weight:300;font-size:clamp(2rem,7vw,4.2rem);letter-spacing:-.04em;opacity:0;transform:translateY(10px) scale(.96)}
-.sw-word b{font-weight:800}
-.sw-word.go{transition:opacity .22s ease .08s,transform .32s cubic-bezier(.2,.8,.2,1) .06s;opacity:1;transform:none}
-.sw-back{position:fixed;inset:0;z-index:9999;background:#f2f2f0;pointer-events:none;transition:opacity .38s ease .08s}
-.sw-back .sw-word{opacity:1;transform:none;transition:opacity .2s ease,transform .38s cubic-bezier(.2,.8,.2,1)}
-.sw-back.out{opacity:0}.sw-back.out .sw-word{opacity:0;transform:scale(.97)}
-</style></head><body>
+/* the way between cave and the sites («пересборка», 2026-12-08): one cross-document view transition. The page is taken
+   apart and put together as the other one: the clicked tile (or row) becomes the site's first card, its name the site's
+   logo, its ring the countdown dial, the topics count the topics pill, the rank the rank chip, the day stats
+   the book stats, the 30 days of bars the topics bar; the other tiles of the board are pushed out, each away from the
+   tile, and the site opens from the tile in a widening circle. Back, the same pieces return, the tiles come back in and
+   the site closes into the tile. This file styles the way back (the new page draws a transition); the way there is in
+   ../math/assets/siteswitch.js. The names are put by the script below. */
+@view-transition{navigation:auto}
+html:active-view-transition-type(cave)::view-transition-group(*){animation-duration:.72s;animation-timing-function:cubic-bezier(.65,0,.25,1)}
+html:active-view-transition-type(cave)::view-transition-group(root){z-index:0}
+html:active-view-transition-type(cave)::view-transition-group(*.away){z-index:1}
+html:active-view-transition-type(cave)::view-transition-group(*.piece){z-index:2}
+html:active-view-transition-type(cave)::view-transition-group(bm-card){z-index:1}
+html:active-view-transition-type(cave)::view-transition-image-pair(bm-card){overflow:hidden;border-radius:22px}
+html:active-view-transition-type(cave)::view-transition-old(bm-card),html:active-view-transition-type(cave)::view-transition-new(bm-card){width:100%;height:100%;object-fit:cover;object-position:0 0}
+html:active-view-transition-type(cave)::view-transition-group(bm-dial){animation-delay:.03s}
+html:active-view-transition-type(cave)::view-transition-group(bm-stats){animation-delay:.05s}
+html:active-view-transition-type(cave)::view-transition-group(bm-topics){animation-delay:.06s}
+html:active-view-transition-type(cave)::view-transition-group(bm-bars){animation-delay:.08s}
+html:active-view-transition-type(cave)::view-transition-group(bm-rank){animation-delay:.09s}
+html:active-view-transition-type(cave)::view-transition-old(root){z-index:1;animation:vtShut .64s cubic-bezier(.65,0,.25,1) both;mix-blend-mode:normal}
+html:active-view-transition-type(cave)::view-transition-new(root){animation:none;mix-blend-mode:normal}
+html:active-view-transition-type(cave)::view-transition-new(*.l){animation:vtInL .56s cubic-bezier(.2,.75,.3,1) .14s both}
+html:active-view-transition-type(cave)::view-transition-new(*.r){animation:vtInR .56s cubic-bezier(.2,.75,.3,1) .14s both}
+html:active-view-transition-type(cave)::view-transition-new(*.u){animation:vtInU .56s cubic-bezier(.2,.75,.3,1) .14s both}
+html:active-view-transition-type(cave)::view-transition-new(*.d){animation:vtInD .56s cubic-bezier(.2,.75,.3,1) .14s both}
+@keyframes vtShut{from{clip-path:circle(var(--vr,150vmax) at var(--vx,50%) var(--vy,50%))}to{clip-path:circle(0 at var(--vx,50%) var(--vy,50%))}}
+@keyframes vtInL{from{transform:translateX(-46vw) rotate(-4deg) scale(.9);opacity:0}}
+@keyframes vtInR{from{transform:translateX(46vw) rotate(4deg) scale(.9);opacity:0}}
+@keyframes vtInU{from{transform:translateY(-46vh) scale(.9);opacity:0}}
+@keyframes vtInD{from{transform:translateY(46vh) scale(.9);opacity:0}}
+/* arriving back by it: the board is already in place, nothing rises in */
+.vt-back #home *{animation:none!important}
+</style>
+<link rel="expect" href="#vt-ready" blocking="render">
+</head><body>
 <script src="../math/assets/config.js"></script>
 <script src="../math/assets/supabase.js"></script>
 <script type="speculationrules">{"prerender":[{"where":{"selector_matches":".site a[href]"},"eagerness":"moderate"}]}</script>
@@ -414,7 +439,6 @@ async function signOutHere() { homeOn = false; try { await sb.auth.signOut({ sco
 /* the gear: language; inside: the name, the devices, the club (Patriarch), sign out */
 const GEAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
 function gear(redraw, inside) {
-  settleBack(); // every screen draws its gear: the overlay of the way back fades then
   document.querySelectorAll('.gear,.menu').forEach(e => e.remove());
   const g = document.createElement('button'); g.className = 'gear'; g.innerHTML = GEAR; g.title = L('Настройки', 'Settings');
   document.body.appendChild(g);
@@ -525,7 +549,6 @@ function door(note) {
     },
   });
   gear(() => door(), false);
-  settleBack();
   $('#other').onclick = () => swap(() => pairAsk());
 }
 
@@ -930,6 +953,8 @@ function home() {
   const cb = $('#clubBtn'); if (cb) cb.onclick = club;
   $('#outBtn').onclick = signOutHere;
   keepCard();
+  // the board is drawn from this at once next time (the way back from a site needs it in the first frame); checked after
+  try { localStorage.setItem('cave-home', JSON.stringify({ uid: user.id, user: { id: user.id, email: user.email, user_metadata: user.user_metadata }, me })); } catch (e) { /* full */ }
   const dm = $('#dropMath');
   if (dm) dm.onclick = () => { if (!confirm(L('Убрать с этого устройства прогресс math, оставленный другим аккаунтом? Ваш lang останется.', 'Remove the math progress another account left on this device? Your lang stays.'))) return; dropMath(); home(); };
   // while another account's math data is here, math itself is not opened from cave (it would take that data as this member's)
@@ -939,53 +964,63 @@ function home() {
   localStorage.setItem(seenK, c.level);
   if (seen && LV[seen] && RANK[c.level] > RANK[seen]) setTimeout(() => look(c, seen), 700);
   if (!homeOn) { homeOn = true; askLoop(); }
-  settleBack();
 }
 
-/* ---------- the way to the sites: the site's colour floods from the click with its name, then the site drains it into its
-   logo (its siteswitch.js reads the same note, bm_switch). Colours as the sites show them (the accent chosen in their settings). */
-const SW_ACC = { blue: [219, 63, 55, 55], indigo: [248, 80, 60, 74], violet: [268, 78, 58, 74], pink: [330, 82, 54, 70], red: [2, 52, 53, 53], orange: [22, 92, 50, 60], amber: [40, 96, 43, 56], lime: [84, 70, 38, 56], green: [144, 80, 32, 32], teal: [172, 74, 34, 50], cyan: [192, 84, 40, 58], mono: [0, 0, 11, 93] };
-const SW_SITE = { math: ['lcm_state_v1', 'blue'], applied: ['lam_state_v1', 'green'], biology: ['lbi_state_v1', 'red'] };
+/* ---------- the way to the sites and back (see the CSS above): here only the names are put on the pieces, on the clicked
+   tile before the page goes, on the site's tile when a site comes back */
 const swSite = h => /\/math\/app\//.test(h) ? 'math' : /\/math\/applied\//.test(h) ? 'applied' : /\/math\/biology\//.test(h) ? 'biology' : /\/l\//.test(h) ? 'lang' : null;
-function swLook(site) {
-  if (!SW_SITE[site]) return { c: '#f2f2f0', on: '#0b0c0e' }; // lang: the club's own ground
-  const st = (readJSON(SW_SITE[site][0]) || {}).settings || {};
-  const a = SW_ACC[st.accent] || SW_ACC[SW_SITE[site][1]];
-  const dk = st.theme && st.theme !== 'auto' ? st.theme === 'dark' : !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
-  return { c: `hsl(${a[0]} ${a[1]}% ${dk && a === SW_ACC.mono ? a[3] : a[2]}%)`, on: dk && a === SW_ACC.mono ? '#07070a' : '#fff' };
-}
 const swCalm = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+const vtClear = () => document.querySelectorAll('[style*="view-transition"]').forEach(x => { x.style.viewTransitionName = ''; x.style.viewTransitionClass = ''; });
+function vtPieces(site, link) { // → the centre of the tile the site comes out of, or null
+  const home = document.getElementById('home'), sec = home && !home.hidden && home.querySelector('.site.math');
+  if (!sec || !site || site === 'lang') return null;
+  const a = link || (site === 'math' ? sec.querySelector('a.sh') : sec.querySelector(`a.r[href*="/math/${site}/"]`));
+  if (!a || !sec.contains(a)) return null;
+  vtClear();
+  const head = a.classList.contains('sh'), card = head ? sec : a, row = head ? sec.querySelector('a.r[href*="/math/app/"]') : a;
+  const put = (el, n, cls) => { if (el) { el.style.viewTransitionName = n; el.style.viewTransitionClass = cls || 'piece'; } };
+  put(card, 'bm-card', 'card');
+  put(head ? a.querySelector('h2') : a.querySelector('.n'), 'bm-name');
+  put(row && row.querySelector('.mr'), 'bm-dial'); // the row's ring (the rosette is shown cut by the tile: never taken out of it)
+  put(row && row.querySelector('.v'), 'bm-topics');
+  put(row && row.querySelector('.n small'), 'bm-rank');
+  if (head) { put(sec.querySelector('.tm'), 'bm-stats'); put(sec.querySelector('.bars'), 'bm-bars'); }
+  const r = card.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  let i = 0;
+  home.querySelectorAll('.hello, .board > section').forEach(el => {
+    if (el === card) return;
+    const q = el.getBoundingClientRect(), dx = (q.left + q.width / 2 - cx) / innerWidth, dy = (q.top + q.height / 2 - cy) / innerHeight;
+    put(el, 'bm-a' + i++, 'away ' + (el.contains(card) ? 'd' : Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'l' : 'r') : (dy < 0 ? 'u' : 'd')));
+  });
+  return { x: cx, y: cy };
+}
+const vtFrom = () => { const a = window.navigation && navigation.activation; return (a && a.from && a.from.url) || document.referrer || ''; };
+const vtCircle = (x, y) => Math.ceil(Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))) + 2;
 document.addEventListener('click', e => {
   const a = e.target.closest && e.target.closest('#home a[href]');
-  if (!a || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey) return;
-  const site = swSite(a.getAttribute('href')); if (!site) return;
-  e.preventDefault();
-  try { sessionStorage.setItem('bm_switch', JSON.stringify({ from: 'cave', to: site, t: Date.now() })); } catch (err) { /* no arrival animation */ }
-  if (swCalm()) { location.href = a.href; return; }
-  const lk = swLook(site), x = e.clientX || innerWidth / 2, y = e.clientY || innerHeight / 2;
-  const r = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 4;
-  const f = document.createElement('div'); f.className = 'sw-flood';
-  f.style.cssText = `left:${x}px;top:${y}px;width:${2 * r}px;height:${2 * r}px;background:${lk.c}`;
-  const w = document.createElement('div'); w.className = 'sw-word'; w.style.color = lk.on;
-  w.innerHTML = `<span>bedarev <b>${site === 'lang' ? 'lang' : site}</b></span>`;
-  document.body.append(f, w);
-  void f.offsetWidth; f.classList.add('go'); f.style.transform = 'translate(-50%,-50%) scale(1)'; w.classList.add('go');
-  setTimeout(() => { location.href = a.href; }, 360);
+  if (!a || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+  const site = swSite(a.href); if (!site || site === 'lang' || swCalm()) return;
+  const c = vtPieces(site, a);
+  if (c) try { sessionStorage.setItem('bm_vt', JSON.stringify({ x: c.x, y: c.y, r: vtCircle(c.x, c.y), t: Date.now() })); } catch (err) { /* the circle opens from the middle */ }
 });
-// back from a site: the club's ground with its name, fading off once the page is drawn
-let backOv = null;
-try {
-  const b = JSON.parse(sessionStorage.getItem('bm_switch') || 'null');
-  if (b && b.to === 'cave' && Date.now() - b.t < 5000 && !swCalm()) {
-    sessionStorage.removeItem('bm_switch');
-    backOv = document.createElement('div'); backOv.className = 'sw-back';
-    backOv.innerHTML = '<div class="sw-word" style="color:#0b0c0e"><span><b>cave</b></span></div>';
-    document.body.appendChild(backOv);
-  }
-} catch (e) { /* none */ }
-function settleBack() { const o = backOv; if (!o) return; backOv = null; setTimeout(() => { o.classList.add('out'); setTimeout(() => o.remove(), 520); }, 30); }
-// the page shows when the flood comes back here (the browser keeps it as it was): nothing must stay over it
-addEventListener('pageshow', e => { if (e.persisted) document.querySelectorAll('.sw-flood,.sw-word:not(.sw-back .sw-word)').forEach(x => x.remove()); });
+// leaving: only the way to a site is animated (lang is not ours)
+addEventListener('pageswap', e => {
+  const vt = e.viewTransition; if (!vt) return;
+  const to = e.activation && e.activation.entry && e.activation.entry.url, site = to && swSite(to);
+  if (!site || site === 'lang' || swCalm() || !document.querySelector('[style*="bm-card"]')) vt.skipTransition();
+});
+// coming back from a site: its pieces return into its tile (the page is drawn before its first frame: see #vt-ready)
+addEventListener('pagereveal', e => {
+  const vt = e.viewTransition; if (!vt) return;
+  const c = swCalm() ? null : vtPieces(swSite(vtFrom()));
+  if (!c) { vt.skipTransition(); return; }
+  const de = document.documentElement.style;
+  de.setProperty('--vx', c.x + 'px'); de.setProperty('--vy', c.y + 'px'); de.setProperty('--vr', vtCircle(c.x, c.y) + 'px');
+  vt.types.add('cave');
+  vt.finished.finally(vtClear);
+});
+addEventListener('pageshow', e => { if (e.persisted) vtClear(); });
+if (swSite(vtFrom()) && swSite(vtFrom()) !== 'lang') document.documentElement.classList.add('vt-back');
 
 // start: a ticket in the address → the ticket; a member signed in already (here, in math or lang) → home; otherwise the door
 (async () => {
@@ -996,18 +1031,23 @@ addEventListener('pageshow', e => { if (e.persisted) document.querySelectorAll('
   // the session is kept in this browser and refreshed by itself: a member stays in until they sign out.
   // It is dropped only when the server says it is no longer good (401/403) or the account is no longer in the club;
   // no network keeps it, and the door says so.
+  // a member seen here before, whose session is still kept, gets the board at once from the last time; the server is asked after
+  const snap = readJSON('cave-home'), tok = readJSON('sb-' + new URL(C.url).hostname.split('.')[0] + '-auth-token');
+  const early = !t && !!(snap && snap.me && tok && tok.user && tok.user.id === snap.uid);
+  if (early) { user = snap.user; me = snap.me; home(); }
   const { data: { session } } = await sb.auth.getSession();
   if (session) {
     const { data, error } = await sb.auth.getUser();
     const dead = error && (error.status === 401 || error.status === 403 || error.name === 'AuthSessionMissingError');
     if (!error && data && data.user) {
       user = data.user;
-      try { me = await loadMember(); } catch (e) { return door(L('Нет связи с клубом. Обновите страницу.', 'Cannot reach the club. Reload the page.')); }
-      if (me) { sessionStorage.removeItem('cave-t'); return home(); }
-    } else if (!dead) return door(L('Нет связи с клубом. Обновите страницу.', 'Cannot reach the club. Reload the page.'));
+      try { me = await loadMember(); } catch (e) { return early ? null : door(L('Нет связи с клубом. Обновите страницу.', 'Cannot reach the club. Reload the page.')); }
+      if (me) { sessionStorage.removeItem('cave-t'); return early && JSON.stringify(me) === JSON.stringify(snap.me) ? null : home(); }
+    } else if (!dead) return early ? null : door(L('Нет связи с клубом. Обновите страницу.', 'Cannot reach the club. Reload the page.'));
+    localStorage.removeItem('cave-home');
     await sb.auth.signOut({ scope: 'local' }); user = null; me = null;
   }
   if (t) return ticket(t);
   door();
 })();
-</script></body></html>
+</script><i id="vt-ready" hidden></i></body></html>

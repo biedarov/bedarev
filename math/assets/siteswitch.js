@@ -122,25 +122,11 @@
     setTimeout(() => { location.href = url; }, 360);
   }, true);
 
-  // back to the club (bedarev.com/cave/, the hosted sites only): the club's light ground floods from the link, its name in it
-  document.addEventListener('click', e => {
-    const a = e.target.closest && e.target.closest('a[href="/cave/"]');
-    if (!a || e.button || e.ctrlKey || e.metaKey || e.shiftKey) return;
-    e.preventDefault();
-    try { sessionStorage.setItem('bm_switch', JSON.stringify({ from: here, to: 'cave', t: Date.now() })); } catch (err) { /* no arrival animation */ }
-    if (reduced()) { location.href = '/cave/'; return; }
-    const r = a.getBoundingClientRect(), f = flood(r.left + r.width / 2, r.top + r.height / 2, '#f2f2f0');
-    const w = document.createElement('div'); w.className = 'sw-word'; w.style.color = '#0b0c0e'; w.innerHTML = '<span><b>cave</b></span>'; document.body.appendChild(w);
-    void f.offsetWidth; f.classList.add('go'); f.style.transform = 'translate(-50%,-50%) scale(1)'; w.classList.add('go');
-    setTimeout(() => { location.href = '/cave/'; }, 360);
-  }, true);
-
-  // arriving from another site or from cave: the flood (now this site's colour) drains back into the logo.
-  // A page cave prerendered ran this file before the click: it looks for the flag when it is shown.
+  // arriving from another site: the flood (now this site's colour) drains back into the logo (cave comes by the view transition below).
   const arrive = () => {
   let s = null;
   try { s = JSON.parse(sessionStorage.getItem('bm_switch')); sessionStorage.removeItem('bm_switch'); } catch (err) { s = null; }
-  if (s && (SITES[s.from] || s.from === 'cave') && s.from !== here && (!s.to || s.to === here) && Date.now() - s.t < 5000 && !reduced()) {
+  if (s && SITES[s.from] && s.from !== here && (!s.to || s.to === here) && Date.now() - s.t < 5000 && !reduced()) {
     // until the page is built, show only the colour (this file loads in <head>)
     const hold = document.createElement('style');
     hold.textContent = `html{background:${tone(here)}!important}body{visibility:hidden}`;
@@ -191,7 +177,41 @@ html:active-view-transition-type(fl-back)::view-transition-new(flippass){animati
 .flip-pass .fp-w{position:absolute;inset:0;display:grid;place-items:center;font-weight:300;font-size:clamp(2rem,7vw,4.6rem);letter-spacing:-.04em}
 .flip-pass .fp-w b{font-weight:800;color:oklch(.74 .155 150)}
 .flip-pass .fp-cards{position:absolute;left:6%;right:6%;bottom:9%;display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
-.flip-pass .fp-cards i{height:110px;border-radius:16px;border:1px solid rgba(255,255,255,.08);background:linear-gradient(120deg,oklch(.4 .1 150 / .35),transparent)}`;
+.flip-pass .fp-cards i{height:110px;border-radius:16px;border:1px solid rgba(255,255,255,.08);background:linear-gradient(120deg,oklch(.4 .1 150 / .35),transparent)}
+/* the club (bedarev.com/cave/) and a site, «пересборка»: cave is taken apart and put together as this page (its tile → the
+   first card, its name → the logo, its ring → the dial, topics → the topics pill, rank → the rank chip, day stats → the
+   book stats, its bars → the topics bar), its other tiles pushed out, this page opening from the tile in a circle. Back, the
+   same pieces fly home and this page closes into the tile (cave styles that way: the new page draws a transition). */
+html.cave-vt #main{view-transition-name:none!important}
+html.cave-vt .brand{view-transition-name:bm-name;view-transition-class:piece}
+html.cave-vt #topDoom{view-transition-name:bm-dial;view-transition-class:piece}
+html.cave-vt #topTopics{view-transition-name:bm-topics;view-transition-class:piece}
+html.cave-vt #topRank{view-transition-name:bm-rank;view-transition-class:piece}
+html.cave-vt #main .card.hero{view-transition-name:bm-card;view-transition-class:card}
+html.cave-vt #main .hero-books{view-transition-name:bm-stats;view-transition-class:piece}
+html.cave-vt #main .hero-l>.tbar{view-transition-name:bm-bars;view-transition-class:piece}
+html:active-view-transition-type(cave)::view-transition-group(*){animation-duration:.72s;animation-timing-function:cubic-bezier(.65,0,.25,1)}
+html:active-view-transition-type(cave)::view-transition-group(root){z-index:0}
+html:active-view-transition-type(cave)::view-transition-group(*.away),html:active-view-transition-type(cave)::view-transition-group(*.card){z-index:1}
+html:active-view-transition-type(cave)::view-transition-group(*.piece){z-index:2}
+html:active-view-transition-type(cave)::view-transition-image-pair(bm-card){overflow:hidden;border-radius:22px}
+html:active-view-transition-type(cave)::view-transition-old(bm-card),html:active-view-transition-type(cave)::view-transition-new(bm-card){width:100%;height:100%;object-fit:cover;object-position:0 0}
+html:active-view-transition-type(cave)::view-transition-group(bm-dial){animation-delay:.03s}
+html:active-view-transition-type(cave)::view-transition-group(bm-stats){animation-delay:.05s}
+html:active-view-transition-type(cave)::view-transition-group(bm-topics){animation-delay:.06s}
+html:active-view-transition-type(cave)::view-transition-group(bm-bars){animation-delay:.08s}
+html:active-view-transition-type(cave)::view-transition-group(bm-rank){animation-delay:.09s}
+html:active-view-transition-type(cave)::view-transition-old(root){animation:none;mix-blend-mode:normal}
+html:active-view-transition-type(cave)::view-transition-new(root){animation:cvOpen .64s cubic-bezier(.65,0,.25,1) both;mix-blend-mode:normal}
+html:active-view-transition-type(cave)::view-transition-old(*.l){animation:cvOutL .5s cubic-bezier(.55,0,.75,.2) both}
+html:active-view-transition-type(cave)::view-transition-old(*.r){animation:cvOutR .5s cubic-bezier(.55,0,.75,.2) both}
+html:active-view-transition-type(cave)::view-transition-old(*.u){animation:cvOutU .5s cubic-bezier(.55,0,.75,.2) both}
+html:active-view-transition-type(cave)::view-transition-old(*.d){animation:cvOutD .5s cubic-bezier(.55,0,.75,.2) both}
+@keyframes cvOpen{from{clip-path:circle(0 at var(--vx,50%) var(--vy,50%))}to{clip-path:circle(var(--vr,150vmax) at var(--vx,50%) var(--vy,50%))}}
+@keyframes cvOutL{to{transform:translateX(-46vw) rotate(-4deg) scale(.9);opacity:0}}
+@keyframes cvOutR{to{transform:translateX(46vw) rotate(4deg) scale(.9);opacity:0}}
+@keyframes cvOutU{to{transform:translateY(-46vh) scale(.9);opacity:0}}
+@keyframes cvOutD{to{transform:translateY(46vh) scale(.9);opacity:0}}`;
   const fst = document.createElement('style');
   fst.textContent = FLIP_CSS;
   document.head.appendChild(fst);
@@ -208,8 +228,11 @@ html:active-view-transition-type(fl-back)::view-transition-new(flippass){animati
   };
   const flipTypes = f => ['flip', f.dir > 0 ? 'fl-fwd' : 'fl-back'].concat(f.pass ? ['fl-pass'] : []);
   // leaving: only a turn is animated, every other way out between the sites stays as it was
+  const isCave = u => { try { return /\/cave\/$/.test(new URL(u, location.href).pathname); } catch (err) { return false; } };
   window.addEventListener('pageswap', e => {
     const vt = e.viewTransition; if (!vt) return;
+    const to = e.activation && e.activation.entry && e.activation.entry.url;
+    if (to && isCave(to) && canFlip()) { document.documentElement.classList.add('cave-vt'); return; } // this page goes back into its tile
     if (!flipOut || !canFlip()) { vt.skipTransition(); return; }
     flipTypes(flipOut).forEach(t => vt.types.add(t));
     document.documentElement.classList.add('flipping');
@@ -219,6 +242,15 @@ html:active-view-transition-type(fl-back)::view-transition-new(flippass){animati
     const vt = e.viewTransition; let f = null;
     try { f = JSON.parse(sessionStorage.getItem('bm_flip')); sessionStorage.removeItem('bm_flip'); } catch (err) { f = null; }
     if (!vt) return;
+    // from the club: cave is put together as this page (the pieces are named by the CSS above, the circle's centre comes from cave)
+    const act = window.navigation && navigation.activation, from = (act && act.from && act.from.url) || document.referrer;
+    if (from && isCave(from) && canFlip()) {
+      const root = document.documentElement; root.classList.add('cave-vt'); vt.types.add('cave');
+      let c = null; try { c = JSON.parse(sessionStorage.getItem('bm_vt')); sessionStorage.removeItem('bm_vt'); } catch (err) { c = null; }
+      if (c && Date.now() - c.t < 8000) { root.style.setProperty('--vx', c.x + 'px'); root.style.setProperty('--vy', c.y + 'px'); root.style.setProperty('--vr', c.r + 'px'); }
+      vt.finished.finally(() => { root.classList.remove('cave-vt'); ['--vx', '--vy', '--vr'].forEach(k => root.style.removeProperty(k)); });
+      return;
+    }
     if (!f || f.to !== here || Date.now() - f.t > 6000 || !canFlip()) { vt.skipTransition(); return; }
     flipTypes(f).forEach(t => vt.types.add(t));
     const root = document.documentElement; root.classList.add('flipping');
@@ -230,7 +262,7 @@ html:active-view-transition-type(fl-back)::view-transition-new(flippass){animati
     }
     vt.finished.finally(() => { root.classList.remove('flipping'); if (pass) pass.remove(); });
   });
-  window.addEventListener('pageshow', e => { if (e.persisted) { flipOut = null; document.documentElement.classList.remove('flipping'); } });
+  window.addEventListener('pageshow', e => { if (e.persisted) { flipOut = null; document.documentElement.classList.remove('flipping', 'cave-vt'); } });
   // Back from another site restores this page from the cache with the flood still on it: clear it
   window.addEventListener('pageshow', e => { if (e.persisted) document.querySelectorAll('.sw-flood,.sw-word').forEach(el => el.remove()); });
 })();
