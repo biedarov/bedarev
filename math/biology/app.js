@@ -4092,9 +4092,14 @@
       if (ev === 'SIGNED_OUT') { location.replace(CAVE_URL); return; }
       // signed in but not (or no longer) in the club: back to the door
       if (ev === 'plan' && ACC.planKnown && ACC.plan === 'none') { location.replace(CAVE_URL); return; }
-      if (ev === 'plan' || ev === 'INITIAL_SESSION') { MEMO = {}; hdrRank = -1; loadPaid(); syncNow(); render(); }
+      if (ev === 'plan') { MEMO = {}; hdrRank = -1; loadPaid(); syncNow(); render(); }
     });
-    ACC.ready.then(sess => { if (!sess) location.replace(CAVE_URL); });
+    // the session is often restored before this script has loaded, so its first events are not heard: start from what is known
+    ACC.ready.then(sess => {
+      if (!sess) { location.replace(CAVE_URL); return; }
+      if (ACC.planKnown && ACC.plan === 'none') { location.replace(CAVE_URL); return; }
+      MEMO = {}; hdrRank = -1; loadPaid(); syncNow(); render();
+    });
     addEventListener('visibilitychange', () => { if (document.hidden && SYNC.t) { clearTimeout(SYNC.t); SYNC.t = null; syncNow(); } });
   }
   else diskLoad();
