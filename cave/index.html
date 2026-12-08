@@ -294,27 +294,9 @@ main{min-height:100vh;display:flex;flex-direction:column;align-items:center;just
 .r.off{cursor:default}.r.off:hover{background:none}
 .r.foreign{height:auto;padding:10px;grid-template-columns:30px 1fr 0 auto;background:#fdf6f5}.r.foreign:hover{background:#fdf6f5}
 .r.foreign .fx{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#c0362c;color:#fff;font:800 14px var(--display)}
-/* the way between cave and the sites (2026-12-08): a cube. cave and the site are two faces of one cube that turns, the face
-   going away darkening; transform and opacity only (the GPU does it). Going to a site the cube turns left, back it turns
-   right. The sites cave links to are prerendered at once (speculation rules above), so it starts with no wait. This file
-   styles the way back (the new page draws a transition); the same rules are in ../math/assets/siteswitch.js and /l/cave-vt.js.
-   Rejected by the owner: the tile stretched into the page with a crossfade; the page taken apart into a dozen pieces with a
-   widening circle (lagged); a plain scale and fade («дефолтная»). */
-@view-transition{navigation:auto}
-html:active-view-transition-type(cube-fwd)::view-transition,html:active-view-transition-type(cube-back)::view-transition{background:#040506}
-html:active-view-transition-type(cube-fwd)::view-transition-group(root),html:active-view-transition-type(cube-back)::view-transition-group(root){animation:none}
-html:active-view-transition-type(cube-fwd)::view-transition-image-pair(root),html:active-view-transition-type(cube-back)::view-transition-image-pair(root){isolation:auto}
-html:active-view-transition-type(cube-fwd)::view-transition-old(root),html:active-view-transition-type(cube-fwd)::view-transition-new(root),html:active-view-transition-type(cube-back)::view-transition-old(root),html:active-view-transition-type(cube-back)::view-transition-new(root){mix-blend-mode:normal;backface-visibility:hidden;will-change:transform,opacity;animation-duration:.78s;animation-timing-function:cubic-bezier(.66,0,.3,1);animation-fill-mode:both}
-html:active-view-transition-type(cube-fwd)::view-transition-old(root){animation-name:cubeOutL}
-html:active-view-transition-type(cube-fwd)::view-transition-new(root){animation-name:cubeInR}
-html:active-view-transition-type(cube-back)::view-transition-old(root){animation-name:cubeOutR}
-html:active-view-transition-type(cube-back)::view-transition-new(root){animation-name:cubeInL}
-@keyframes cubeOutL{0%{transform:perspective(1500px) translateZ(0) translateZ(-50vw) rotateY(0) translateZ(50vw);opacity:1}50%{transform:perspective(1500px) translateZ(-9vw) translateZ(-50vw) rotateY(-45deg) translateZ(50vw);opacity:.72}100%{transform:perspective(1500px) translateZ(0) translateZ(-50vw) rotateY(-90deg) translateZ(50vw);opacity:.2}}
-@keyframes cubeInR{0%{transform:perspective(1500px) translateZ(0) translateZ(-50vw) rotateY(90deg) translateZ(50vw);opacity:.2}50%{transform:perspective(1500px) translateZ(-9vw) translateZ(-50vw) rotateY(45deg) translateZ(50vw);opacity:.72}100%{transform:perspective(1500px) translateZ(0) translateZ(-50vw) rotateY(0) translateZ(50vw);opacity:1}}
-@keyframes cubeOutR{0%{transform:perspective(1500px) translateZ(0) translateZ(-50vw) rotateY(0) translateZ(50vw);opacity:1}50%{transform:perspective(1500px) translateZ(-9vw) translateZ(-50vw) rotateY(45deg) translateZ(50vw);opacity:.72}100%{transform:perspective(1500px) translateZ(0) translateZ(-50vw) rotateY(90deg) translateZ(50vw);opacity:.2}}
-@keyframes cubeInL{0%{transform:perspective(1500px) translateZ(0) translateZ(-50vw) rotateY(-90deg) translateZ(50vw);opacity:.2}50%{transform:perspective(1500px) translateZ(-9vw) translateZ(-50vw) rotateY(-45deg) translateZ(50vw);opacity:.72}100%{transform:perspective(1500px) translateZ(0) translateZ(-50vw) rotateY(0) translateZ(50vw);opacity:1}}
-/* arriving back by it: the board is already in place, nothing rises in */
-.vt-back #home *{animation:none!important}
+/* the way to the sites (2026-12-08): no animation for now, the sites are prerendered (speculation rules above), so they
+   open at once. Rejected by the owner, don't redo: the tile stretched into the page with a crossfade; the page taken apart
+   into a dozen pieces with a widening circle (lagged); a plain scale and fade; a 3D cube (does not fit the style). */
 </style>
 <link rel="expect" href="#vt-ready" blocking="render">
 </head><body>
@@ -953,23 +935,6 @@ function home() {
   if (seen && LV[seen] && RANK[c.level] > RANK[seen]) setTimeout(() => look(c, seen), 700);
   if (!homeOn) { homeOn = true; askLoop(); }
 }
-
-/* ---------- the way to the sites and back: a cube (see the CSS above). The sites (math, applied, biology: siteswitch.js;
-   lang: /l/cave-vt.js) turn it on when they come from here, this page when one of them comes back. */
-const swSite = h => /\/math\/app\//.test(h) ? 'math' : /\/math\/applied\//.test(h) ? 'applied' : /\/math\/biology\//.test(h) ? 'biology' : /\/l\/(mandarin|german|japanese)\//.test(h) ? 'lang' : null;
-const swCalm = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
-const vtFrom = () => { const a = window.navigation && navigation.activation; return (a && a.from && a.from.url) || document.referrer || ''; };
-addEventListener('pageswap', e => {
-  const vt = e.viewTransition; if (!vt) return;
-  const to = e.activation && e.activation.entry && e.activation.entry.url;
-  if (!to || !swSite(to) || swCalm()) vt.skipTransition();
-});
-addEventListener('pagereveal', e => {
-  const vt = e.viewTransition; if (!vt) return;
-  if (!swSite(vtFrom()) || swCalm()) { vt.skipTransition(); return; }
-  vt.types.add('cube-back');
-});
-if (swSite(vtFrom())) document.documentElement.classList.add('vt-back');
 
 // start: a ticket in the address → the ticket; a member signed in already (here, in math or lang) → home; otherwise the door
 (async () => {

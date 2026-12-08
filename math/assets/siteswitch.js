@@ -122,7 +122,7 @@
     setTimeout(() => { location.href = url; }, 360);
   }, true);
 
-  // arriving from another site: the flood (now this site's colour) drains back into the logo (cave comes by the view transition below).
+  // arriving from another site: the flood (now this site's colour) drains back into the logo (the way from cave has no animation for now).
   const arrive = () => {
   let s = null;
   try { s = JSON.parse(sessionStorage.getItem('bm_switch')); sessionStorage.removeItem('bm_switch'); } catch (err) { s = null; }
@@ -177,21 +177,7 @@ html:active-view-transition-type(fl-back)::view-transition-new(flippass){animati
 .flip-pass .fp-w{position:absolute;inset:0;display:grid;place-items:center;font-weight:300;font-size:clamp(2rem,7vw,4.6rem);letter-spacing:-.04em}
 .flip-pass .fp-w b{font-weight:800;color:oklch(.74 .155 150)}
 .flip-pass .fp-cards{position:absolute;left:6%;right:6%;bottom:9%;display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
-.flip-pass .fp-cards i{height:110px;border-radius:16px;border:1px solid rgba(255,255,255,.08);background:linear-gradient(120deg,oklch(.4 .1 150 / .35),transparent)}
-/* the club (bedarev.com/cave/) and a site: a cube (cave and this page are two faces of it; see cave/index.html) */
-html.cave-vt #main{view-transition-name:none!important}
-html:active-view-transition-type(cube-fwd)::view-transition,html:active-view-transition-type(cube-back)::view-transition{background:#040506}
-html:active-view-transition-type(cube-fwd)::view-transition-group(root),html:active-view-transition-type(cube-back)::view-transition-group(root){animation:none}
-html:active-view-transition-type(cube-fwd)::view-transition-image-pair(root),html:active-view-transition-type(cube-back)::view-transition-image-pair(root){isolation:auto}
-html:active-view-transition-type(cube-fwd)::view-transition-old(root),html:active-view-transition-type(cube-fwd)::view-transition-new(root),html:active-view-transition-type(cube-back)::view-transition-old(root),html:active-view-transition-type(cube-back)::view-transition-new(root){mix-blend-mode:normal;backface-visibility:hidden;will-change:transform,opacity;animation-duration:.78s;animation-timing-function:cubic-bezier(.66,0,.3,1);animation-fill-mode:both}
-html:active-view-transition-type(cube-fwd)::view-transition-old(root){animation-name:cubeOutL}
-html:active-view-transition-type(cube-fwd)::view-transition-new(root){animation-name:cubeInR}
-html:active-view-transition-type(cube-back)::view-transition-old(root){animation-name:cubeOutR}
-html:active-view-transition-type(cube-back)::view-transition-new(root){animation-name:cubeInL}
-@keyframes cubeOutL{0%{transform:perspective(1500px) translateZ(0) translateZ(-50vw) rotateY(0) translateZ(50vw);opacity:1}50%{transform:perspective(1500px) translateZ(-9vw) translateZ(-50vw) rotateY(-45deg) translateZ(50vw);opacity:.72}100%{transform:perspective(1500px) translateZ(0) translateZ(-50vw) rotateY(-90deg) translateZ(50vw);opacity:.2}}
-@keyframes cubeInR{0%{transform:perspective(1500px) translateZ(0) translateZ(-50vw) rotateY(90deg) translateZ(50vw);opacity:.2}50%{transform:perspective(1500px) translateZ(-9vw) translateZ(-50vw) rotateY(45deg) translateZ(50vw);opacity:.72}100%{transform:perspective(1500px) translateZ(0) translateZ(-50vw) rotateY(0) translateZ(50vw);opacity:1}}
-@keyframes cubeOutR{0%{transform:perspective(1500px) translateZ(0) translateZ(-50vw) rotateY(0) translateZ(50vw);opacity:1}50%{transform:perspective(1500px) translateZ(-9vw) translateZ(-50vw) rotateY(45deg) translateZ(50vw);opacity:.72}100%{transform:perspective(1500px) translateZ(0) translateZ(-50vw) rotateY(90deg) translateZ(50vw);opacity:.2}}
-@keyframes cubeInL{0%{transform:perspective(1500px) translateZ(0) translateZ(-50vw) rotateY(-90deg) translateZ(50vw);opacity:.2}50%{transform:perspective(1500px) translateZ(-9vw) translateZ(-50vw) rotateY(-45deg) translateZ(50vw);opacity:.72}100%{transform:perspective(1500px) translateZ(0) translateZ(-50vw) rotateY(0) translateZ(50vw);opacity:1}}`;
+.flip-pass .fp-cards i{height:110px;border-radius:16px;border:1px solid rgba(255,255,255,.08);background:linear-gradient(120deg,oklch(.4 .1 150 / .35),transparent)}`;
   const fst = document.createElement('style');
   fst.textContent = FLIP_CSS;
   document.head.appendChild(fst);
@@ -208,11 +194,8 @@ html:active-view-transition-type(cube-back)::view-transition-new(root){animation
   };
   const flipTypes = f => ['flip', f.dir > 0 ? 'fl-fwd' : 'fl-back'].concat(f.pass ? ['fl-pass'] : []);
   // leaving: only a turn is animated, every other way out between the sites stays as it was
-  const isCave = u => { try { return /\/cave\/$/.test(new URL(u, location.href).pathname); } catch (err) { return false; } };
   window.addEventListener('pageswap', e => {
     const vt = e.viewTransition; if (!vt) return;
-    const to = e.activation && e.activation.entry && e.activation.entry.url;
-    if (to && isCave(to) && canFlip()) { document.documentElement.classList.add('cave-vt'); return; } // this page goes back into its tile
     if (!flipOut || !canFlip()) { vt.skipTransition(); return; }
     flipTypes(flipOut).forEach(t => vt.types.add(t));
     document.documentElement.classList.add('flipping');
@@ -222,13 +205,6 @@ html:active-view-transition-type(cube-back)::view-transition-new(root){animation
     const vt = e.viewTransition; let f = null;
     try { f = JSON.parse(sessionStorage.getItem('bm_flip')); sessionStorage.removeItem('bm_flip'); } catch (err) { f = null; }
     if (!vt) return;
-    // from the club: the cube turns from cave to this page
-    const act = window.navigation && navigation.activation, from = (act && act.from && act.from.url) || document.referrer;
-    if (from && isCave(from) && canFlip()) {
-      const root = document.documentElement; root.classList.add('cave-vt'); vt.types.add('cube-fwd');
-      vt.finished.finally(() => root.classList.remove('cave-vt'));
-      return;
-    }
     if (!f || f.to !== here || Date.now() - f.t > 6000 || !canFlip()) { vt.skipTransition(); return; }
     flipTypes(f).forEach(t => vt.types.add(t));
     const root = document.documentElement; root.classList.add('flipping');
@@ -240,7 +216,7 @@ html:active-view-transition-type(cube-back)::view-transition-new(root){animation
     }
     vt.finished.finally(() => { root.classList.remove('flipping'); if (pass) pass.remove(); });
   });
-  window.addEventListener('pageshow', e => { if (e.persisted) { flipOut = null; document.documentElement.classList.remove('flipping', 'cave-vt'); } });
+  window.addEventListener('pageshow', e => { if (e.persisted) { flipOut = null; document.documentElement.classList.remove('flipping'); } });
   // Back from another site restores this page from the cache with the flood still on it: clear it
   window.addEventListener('pageshow', e => { if (e.persisted) document.querySelectorAll('.sw-flood,.sw-word').forEach(el => el.remove()); });
 })();
