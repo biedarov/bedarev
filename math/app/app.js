@@ -1737,6 +1737,11 @@
     if (!ACC || !ACC.user || ACC.demo || !hasPlan('max') || SYNC.busy) return;
     SYNC.busy = true;
     try {
+      // progress another account left in this browser is never merged into this member's: it is dropped here
+      // (stamped copies by S.owner; older ones by the account this browser last knew, ACC.prevUid)
+      const uid = ACC.user.id;
+      if (S.owner ? S.owner !== uid : !!(ACC.prevUid && ACC.prevUid !== uid && S.attempts.length)) { S = fresh(); rebuild(); }
+      S.owner = uid;
       const { data, error } = await ACC.sb.from('progress').select('state, updated_at').eq('user_id', ACC.user.id).eq('site', SITE.id).maybeSingle();
       if (error) throw error;
       if (data && data.state) { mergeState(data.state); rebuild(); }
