@@ -298,11 +298,12 @@ main{min-height:100vh;display:flex;flex-direction:column;align-items:center;just
    open at once. Rejected by the owner, don't redo: the tile stretched into the page with a crossfade; the page taken apart
    into a dozen pieces with a widening circle (lagged); a plain scale and fade; a 3D cube (does not fit the style). */
 </style>
+<script src="/cave/lang-vt.js?v=13"></script>
 <link rel="expect" href="#vt-ready" blocking="render">
 </head><body>
 <script src="../math/assets/config.js"></script>
 <script src="../math/assets/supabase.js"></script>
-<script type="speculationrules">{"prerender":[{"where":{"selector_matches":".site a.sh"},"eagerness":"immediate"},{"where":{"selector_matches":".site a[href]"},"eagerness":"moderate"}]}</script>
+<script type="speculationrules">{"prerender":[{"where":{"selector_matches":".site a.sh, .site.lang a.r"},"eagerness":"immediate"},{"where":{"selector_matches":".site a[href]"},"eagerness":"moderate"}]}</script>
 <script src="pattern.js"></script>
 <div id="door"></div>
 <div id="home" hidden></div>
