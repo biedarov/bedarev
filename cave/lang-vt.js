@@ -1,8 +1,8 @@
 /* The way between the club (bedarev.com/cave/) and its sites, lang (bedarev.com/l/<language>/) and the subject sites
    (bedarev.com/math/app|applied|biology/), one way for all (the owner), 2026-12-09: a card that lands.
    The owner's brief (2026-12-09): no fading at all; lang grows out of the middle of the screen as a card in a fine frame
-   (an ink line, a white mat, a second line, a soft shadow), a touch too far, then settles back and its corners and frame
-   go as it becomes the page; a glint of light runs over it in flight. cave under it leans a little toward its lower left
+   (an ink line, a white mat, a second line, a soft shadow), straight to its size, and its frame goes as it becomes
+   the page; a glint of light runs over it in flight. cave under it leans a little toward its lower left
    corner and steps back, covered, never faded. Back: lang shrinks into its framed card and goes into the middle while
    cave straightens up under it. The club's paper lies under it all.
    A cross-document view transition: two pictures of the pages and one glint, transform, opacity, corners and shadow only.
@@ -29,16 +29,14 @@
   var D = function (x) { return (x * slow) + 's'; };
   var T = 'html:active-view-transition-type(cl)', F = 'html:active-view-transition-type(cl-fwd)', B = 'html:active-view-transition-type(cl-back)';
   var P = 'perspective(1600px) ';
-  /* The card's frame: a fine ink line, a white mat, a second fine line, and its shadow; every width is set before the
-     card's scale, so it is drawn wider while the card is small and reads the same as it grows. */
-  var FR = function (k, sh) {
-    return '0 0 0 ' + k + 'px rgba(11,12,14,.55),0 0 0 ' + (k * 7) + 'px rgba(255,255,255,.96),0 0 0 ' + (k * 8) + 'px rgba(11,12,14,.14),0 ' + (k * 30) + 'px ' + (k * 80) + 'px -' + (k * 20) + 'px rgba(20,22,30,' + sh + ')';
-  };
-  var FR0 = '0 0 0 0 rgba(11,12,14,0),0 0 0 0 rgba(255,255,255,0),0 0 0 0 rgba(11,12,14,0),0 0 0 0 rgba(20,22,30,0)';
-  // lang grows out of the middle as a framed card, a touch too far, then settles back and becomes the page (no fading)
-  var CARD = '0%{transform:' + P + 'rotateX(6deg) scale(.16);border-radius:150px;box-shadow:' + FR(6, .35) + '}' +
-    '62%{transform:' + P + 'rotateX(0) scale(1.03);border-radius:26px;box-shadow:' + FR(1, .3) + '}' +
-    '100%{transform:' + P + 'rotateX(0) scale(1);border-radius:0;box-shadow:' + FR0 + '}';
+  /* Light by design (the owner saw it lag when corners and shadows were animated over the whole screen): every moving
+     thing is a picture taken once and then only moved and faded by the graphics card. The card's round corners are a
+     fixed clip of its picture; its frame (an ink line, a white mat, a second line, a soft shadow) is a picture of its own
+     moved with it; the glint is a picture of a band of light moved across. Nothing is repainted while it moves. */
+  // lang grows out of the middle straight to its size (the owner: no going past it and back)
+  var CARD = '0%{transform:' + P + 'rotateX(6deg) scale(.16)}100%{transform:' + P + 'rotateX(0) scale(1)}';
+  // back: it shrinks into the middle
+  var SHRINK = '0%{transform:' + P + 'rotateX(0) scale(1)}100%{transform:' + P + 'rotateX(6deg) scale(.04)}';
   // cave under it leans a little toward its lower left corner and steps back (it is covered, never faded)
   var AWAY = '0%{transform:' + P + 'translate(0,0) rotateX(0) rotateY(0) scale(1)}' +
     '100%{transform:' + P + 'translate(-2%,3%) rotateX(-6deg) rotateY(-8deg) scale(.92)}';
@@ -47,29 +45,35 @@
     (myLang ? 'html[data-theme="light"] body{background:radial-gradient(ellipse 52% 60% at 50% 48%,#fff 50%,rgba(255,255,255,0) 100%) fixed,linear-gradient(var(--grid) 1px,transparent 1px) 0 0/46px 46px fixed,linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/46px 46px fixed,var(--bg)}\n' : '') +
     '#cl-ghost{position:absolute;left:0;right:0;z-index:1;pointer-events:none}#cl-ghost,#cl-ghost *{animation:none!important;transition:none!important}\n' +
     'html.cl-ghosting #app{visibility:hidden}\n' +
-    // the glint: a band of light over the card, an element of the arriving page moving with it
-    '#cl-shine{position:fixed;left:0;top:0;width:100vw;height:100vh;overflow:hidden;pointer-events:none;z-index:2147483000;view-transition-name:cl-shine;contain:strict}\n' +
-    '#cl-shine i{position:absolute;top:-20%;bottom:-20%;left:0;width:34%;background:linear-gradient(100deg,rgba(255,255,255,0) 0%,rgba(255,255,255,.55) 46%,rgba(255,255,255,.9) 50%,rgba(255,255,255,.55) 54%,rgba(255,255,255,0) 100%);transform:translateX(-120%) skewX(-14deg);animation:cl-glint ' + D(.6) + ' cubic-bezier(.45,0,.25,1) ' + D(.16) + ' both}\n' +
-    '@keyframes cl-glint{to{transform:translateX(330%) skewX(-14deg)}}\n' +
-    T + ' *{view-transition-name:none!important}\n' + T + ' #cl-shine{view-transition-name:cl-shine!important}\n' +
+    // the frame and the glint: elements of the page drawn once, as pictures for the transition
+    '.cl-frame{position:fixed;left:0;top:0;width:100vw;height:100vh;border-radius:28px;pointer-events:none;z-index:2147483000;' +
+      'box-shadow:0 0 0 1.5px rgba(11,12,14,.6),0 0 0 9px rgba(255,255,255,.97),0 0 0 10.5px rgba(11,12,14,.16),0 34px 90px -20px rgba(20,22,30,.32)}\n' +
+    '#cl-frame{view-transition-name:cl-frame}\n' +
+    '#cl-shine{position:fixed;left:0;top:0;width:44vw;height:100vh;pointer-events:none;z-index:2147483001;view-transition-name:cl-shine;' +
+      'background:linear-gradient(100deg,rgba(255,255,255,0) 18%,rgba(255,255,255,.5) 44%,rgba(255,255,255,.92) 50%,rgba(255,255,255,.5) 56%,rgba(255,255,255,0) 82%)}\n' +
+    T + ' *{view-transition-name:none!important}\n' + T + ' #cl-shine{view-transition-name:cl-shine!important}' + T + ' #cl-frame{view-transition-name:cl-frame!important}\n' +
     'html.cl-filling #main *{animation:none!important;transition:none!important}\n' +
     T + '::view-transition{background:var(--cl-paper,transparent)}\n' +
     T + '::view-transition-group(root){animation:none}\n' +
     T + '::view-transition-image-pair(root){isolation:auto}\n' +
     T + '::view-transition-old(root),' + T + '::view-transition-new(root){mix-blend-mode:normal;animation-fill-mode:both;transform-origin:50% 50%;backface-visibility:hidden}\n' +
-    T + '::view-transition-group(cl-shine){animation:none;z-index:4}\n' +
-    // forward: cave leans away under lang, lang grows out of the middle; the glint rides on the card
+    T + '::view-transition-group(cl-shine),' + T + '::view-transition-group(cl-frame){animation:none}\n' +
+    T + '::view-transition-group(cl-frame){z-index:3}' + T + '::view-transition-group(cl-shine){z-index:4}\n' +
+    T + '::view-transition-image-pair(cl-frame),' + T + '::view-transition-image-pair(cl-shine){isolation:auto}\n' +
+    // forward: cave leans away under lang; lang (round cornered) and its frame grow out of the middle; the glint crosses it
     F + '::view-transition-old(root){animation-name:clAway;animation-duration:' + D(.9) + ';animation-timing-function:cubic-bezier(.3,0,.2,1)}\n' +
-    F + '::view-transition-new(root),' + F + '::view-transition-new(cl-shine){animation-name:clCard;animation-duration:' + D(.9) + ';animation-timing-function:cubic-bezier(.2,.85,.25,1)}\n' +
-    F + '::view-transition-new(cl-shine){box-shadow:none!important}\n' +
-    // back: lang shrinks into its framed card and goes into the middle; cave straightens up under it
-    B + '::view-transition-old(root){z-index:1;animation-name:clShrink;animation-duration:' + D(.7) + ';animation-timing-function:cubic-bezier(.55,0,.75,.2)}\n' +
+    F + '::view-transition-new(root){border-radius:28px;animation-name:clCard;animation-duration:' + D(.9) + ';animation-timing-function:cubic-bezier(.22,.8,.2,1)}\n' +
+    F + '::view-transition-new(cl-frame){animation:clCard ' + D(.9) + ' cubic-bezier(.22,.8,.2,1) both,clFrameOut ' + D(.9) + ' linear both}\n' +
+    F + '::view-transition-new(cl-shine){animation:clGlint ' + D(.55) + ' cubic-bezier(.45,0,.25,1) ' + D(.26) + ' both}\n' +
+    // back: lang (round cornered) shrinks into the middle in its frame; cave straightens up under it
+    B + '::view-transition-old(root){z-index:1;border-radius:28px;animation-name:clShrink;animation-duration:' + D(.7) + ';animation-timing-function:cubic-bezier(.55,0,.75,.2)}\n' +
+    B + '::view-transition-old(cl-frame){animation:clShrink ' + D(.7) + ' cubic-bezier(.55,0,.75,.2) both,clFrameIn ' + D(.7) + ' linear both}\n' +
     B + '::view-transition-new(root){animation-name:clBack;animation-duration:' + D(.75) + ';animation-timing-function:cubic-bezier(.3,0,.2,1)}\n' +
     '@keyframes clAway{' + AWAY + '}\n' +
     '@keyframes clCard{' + CARD + '}\n' +
-    '@keyframes clShrink{0%{transform:' + P + 'scale(1);border-radius:0;box-shadow:' + FR0 + '}' +
-      '30%{transform:' + P + 'scale(.97);border-radius:26px;box-shadow:' + FR(1, .3) + '}' +
-      '100%{transform:' + P + 'rotateX(6deg) scale(.04);border-radius:150px;box-shadow:' + FR(6, .35) + '}}\n' +
+    '@keyframes clShrink{' + SHRINK + '}\n' +
+    '@keyframes clFrameOut{0%,70%{opacity:1}100%{opacity:0}}@keyframes clFrameIn{0%{opacity:0}25%,100%{opacity:1}}\n' +
+    '@keyframes clGlint{0%{transform:translateX(-46vw)}100%{transform:translateX(104vw)}}\n' +
     '@keyframes clBack{from{transform:' + P + 'translate(-2%,3%) rotateX(-6deg) rotateY(-8deg) scale(.92)}}\n' +
     '@media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}';
   var st = document.createElement('style'); st.textContent = css;
@@ -175,6 +179,7 @@
     var vt = e.viewTransition; if (!vt) return;
     if (!ours(e.activation && e.activation.entry && e.activation.entry.url)) { vt.skipTransition(); return; }
     vt.types.add('cl'); vt.types.add(dir[0]);
+    if (dir[0] === 'cl-back' && document.body) { var f = document.createElement('i'); f.id = 'cl-frame'; f.className = 'cl-frame'; f.setAttribute('aria-hidden', 'true'); document.body.appendChild(f); vt.finished.finally(function () { f.remove(); }); }
   });
   // arriving: the page must be drawn already (cave draws its board before the first frame; lang has its copy)
   addEventListener('pagereveal', function (e) {
@@ -191,10 +196,11 @@
     vt.types.add('cl'); vt.types.add(dir[1]);
     var root = document.documentElement, shine = null;
     try { root.style.setProperty('--cl-paper', getComputedStyle(document.body).background); } catch (err) {}
+    var frame = null;
     if (dir[1] === 'cl-fwd') {
-      shine = document.createElement('div'); shine.id = 'cl-shine'; shine.setAttribute('aria-hidden', 'true');
-      shine.appendChild(document.createElement('i')); document.body.appendChild(shine);
+      shine = document.createElement('i'); shine.id = 'cl-shine'; shine.setAttribute('aria-hidden', 'true'); document.body.appendChild(shine);
+      frame = document.createElement('i'); frame.id = 'cl-frame'; frame.className = 'cl-frame'; frame.setAttribute('aria-hidden', 'true'); document.body.appendChild(frame);
     }
-    until.then(function () { if (shine) shine.remove(); root.style.removeProperty('--cl-paper'); });
+    until.then(function () { if (shine) shine.remove(); if (frame) frame.remove(); root.style.removeProperty('--cl-paper'); });
   });
 })();
