@@ -269,9 +269,6 @@ main{min-height:100vh;display:flex;flex-direction:column;align-items:center;just
 .soon .cvmark{font-size:22px;color:var(--mute)}
 .soon p{margin:0;font-size:12px;color:var(--mute);line-height:1.4}
 .soon .tag{font-size:11px;font-weight:800;color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:4px 11px;background:var(--c1)}
-a.soon.live{background:linear-gradient(180deg,var(--c1),var(--c2));transition:border-color .2s}a.soon.live:hover{border-color:var(--ink)}
-a.soon.live .cvmark{color:var(--ink)}a.soon.live p{color:var(--ink);font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}a.soon.live p b{font-weight:800}
-a.soon.live .tag{color:var(--ink);white-space:nowrap}
 .foot{display:flex;justify-content:center;padding-top:16px}
 .foot .cvmark{font-size:15px;color:var(--ink)}
 
@@ -864,16 +861,6 @@ function gather(skipMath) {
   const allDays = new Set([...M.days, ...G.days]);
   return { N, keys, M, G, allDays };
 }
-/* plan's tile: plan leaves a summary of today (plan_sum) in this browser; the tile only reads it */
-function planTile() {
-  const p = readJSON('plan_sum'), t = dkey(Date.now()), hmm = m => Math.floor(m / 60) + ':' + String(Math.round(m) % 60).padStart(2, '0'), tm = m => { const h = Math.floor(m / 60) % 24; return h + ':' + String(m % 60).padStart(2, '0'); };
-  let line = L('День и неделя.', 'Your day and week.'), tag = L('открыть', 'open');
-  if (p && p.day === t && p.n) {
-    line = `<b>${p.done}/${p.n}</b> ${L('сегодня', 'today')}` + (p.now ? ` · ${L('сейчас', 'now')} ${esc(p.now.title)}` : p.next ? ` · ${tm(p.next.start)} ${esc(p.next.title)}` : '') + (p.over ? ` · <span style="color:#c0362c">${L('перегруз', 'over')} ${hmm(p.over)}</span>` : '');
-    tag = p.left ? hmm(p.left) + ' ' + L('в плане', 'planned') : L('всё', 'done');
-  }
-  return `<a class="soon live tile in" href="../plan/" style="animation-delay:.18s">${CAVE.word('plan')}<p>${line}</p><span class="tag">${tag} →</span></a>`;
-}
 const hm = s => { const m = Math.round(s / 60); return Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0'); };
 function home() {
   const c = me;
@@ -924,7 +911,7 @@ function home() {
     ${site('math', 'math', [6, 'oklch(.58 .155 255)'], Mm, M.total, M.days.size, foreign ? `<div class="r off foreign"><span class="fx">!</span><span class="n">${L('Здесь данные math другого аккаунта', 'Math data of another account is here')}<small>${L('Они не ваши и не показаны. Уберите их, прежде чем открывать math.', 'They are not yours and are not shown. Remove them before opening math.')}</small></span><span></span><button class="btn sm" id="dropMath">${L('Убрать', 'Remove')}</button></div>` : mathRows, '../math/app/')}
     ${site('lang', 'lang', [7, '#0b0c0e'], Gm, G.total, G.days.size, langRows, (G.langs.slice().sort((a, b) => b.total - a.total)[0] || G.langs[0]).path)}
     <section class="soon tile in" style="animation-delay:.15s">${CAVE.word('bank')}<p>${L('Счета, траты и цели.', 'Accounts, spending, goals.')}</p><span class="tag">${L('скоро', 'soon')}</span></section>
-    ${planTile()}
+    <section class="soon tile in" style="animation-delay:.18s">${CAVE.word('plan')}<p>${L('День и неделя.', 'Your day and week.')}</p><span class="tag">${L('скоро', 'soon')}</span></section>
    </div>
    <div class="foot">${CAVE.mark()}</div>
   </div></main>`;
