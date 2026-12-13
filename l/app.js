@@ -35,13 +35,48 @@ theme();
 /* ---------- audio ---------- */
 const PACKS = {}; let audio = null;
 const SIL = 'data:audio/mpeg;base64,SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYzLjEuMTAyAAAAAAAAAAAAAAD/83DAAAAAAAAAAAAASW5mbwAAAA8AAAAEAAACWAB6enp6enp6enp6enp6enp6enp6enp6enqmpqampqampqampqampqampqampqampqam09PT09PT09PT09PT09PT09PT09PT09PT0/////////////////////////////////8AAAAATGF2YzYzLjEuAAAAAAAAAAAAAAAAJAJxAAAAAAAAAlj7+oWZAAAAAAAAAAAAAAAAAP/zQMQAAAADSAAAAABMQU1FMy4xMDBVVVVVVVVVVVVVTEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NCxFsAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NAxKQAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/80LEowAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVU=';
+/* sound through Web Audio, not an <audio> element: it is mixed with music from other apps instead of pausing it
+   (iPhone: the «ambient» audio session; Android and the computer: no media session, no audio focus).
+   One context, unlocked by the first tap or key; <audio> only where Web Audio cannot play. */
+let AC = null;
+const actx = () => {
+  try { if (navigator.audioSession && navigator.audioSession.type !== 'ambient') navigator.audioSession.type = 'ambient'; } catch (e) {}
+  if (!AC) { const K = window.AudioContext || window.webkitAudioContext; if (!K) return null; try { AC = new K(); } catch (e) { return null; } }
+  if (AC.state !== 'running') AC.resume?.().catch(() => {});
+  return AC; };
+['touchend', 'pointerdown', 'keydown'].forEach(ev => addEventListener(ev, () => { const c = actx(); if (!c) return;
+  try { const s = c.createBufferSource(); s.buffer = c.createBuffer(1, 1, 22050); s.connect(c.destination); s.start(0); } catch (e) {} }, {capture: true, passive: true}));
+/* a handle that reads like <audio> (src, currentTime, paused, ended, dataset, pause()): the tone wave and the quiz watch it */
+const sndH = () => {
+  let node = null, el = null, t0 = 0, dur = 0;
+  const a = {src: SIL, dataset: {}, ended: false, stopped: false,
+    get paused() { return el ? el.paused : !node || a.ended || a.stopped; },
+    get currentTime() { return el ? el.currentTime : node ? Math.min(dur, Math.max(0, AC.currentTime - t0)) : 0; },
+    pause() { a.stopped = true; try { node?.stop(); } catch (e) {} try { el?.pause(); } catch (e) {} },
+    async load(b64, onend) {
+      const url = 'data:audio/mpeg;base64,' + b64, done = () => { a.ended = true; onend?.(); };
+      try {
+        const c = actx(); if (!c) throw 0;
+        const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+        const buf = await new Promise((ok, bad) => c.decodeAudioData(u.buffer, ok, bad));
+        for (let n = 0; c.state !== 'running' && n < 8; n++) { actx(); await new Promise(r => setTimeout(r, 40)); }
+        if (c.state !== 'running') throw 0;
+        if (a.stopped) return;
+        node = c.createBufferSource(); node.buffer = buf; node.connect(c.destination); dur = buf.duration;
+        node.onended = () => { if (!a.stopped) done(); }; t0 = c.currentTime + .02; node.start(t0); a.src = url;
+      } catch (e) {
+        if (a.stopped) return; el = new Audio(url); el.onended = done; a.src = url; return el.play();
+      }
+    }};
+  return a;
+};
 function playRef(ref, btn){
   if (!ref) return; try { audio?.pause(); } catch (e) {}
   $$('.play.on').forEach(b => b.classList.remove('on')); btn?.classList.add('on');
-  const a = audio = new Audio(SIL); a.play().catch(() => {});
+  const a = audio = sndH(); actx();
   const [k, f] = ref.split('/');
   PACKS[k] ??= fetch(`/l/audio/pack_${k}.json`, {cache: 'no-cache'}).then(r => r.json()).catch(e => { delete PACKS[k]; throw e; });
-  PACKS[k].then(p => { if (audio !== a || !p[f]) { a.dataset.gone = 1; return; } a.src = 'data:audio/mpeg;base64,' + p[f]; a.onended = () => btn?.classList.remove('on'); return a.play(); }).catch(() => { a.dataset.gone = 1; btn?.classList.remove('on'); });
+  PACKS[k].then(p => { if (audio !== a || !p[f]) { a.dataset.gone = 1; return; } return a.load(p[f], () => btn?.classList.remove('on')); }).catch(() => { a.dataset.gone = 1; btn?.classList.remove('on'); });
   return a;
 }
 const sayT = (t, b) => playRef(AMAP?.l[t], b), sayW = (h, b) => playRef(AMAP?.w[h]?.[0], b);
@@ -608,7 +643,7 @@ const say = (text, lang = S.lang, btn) => { text = String(text || '').trim(); if
   if (lang === 'zh') { if (AMAP?.l[text]) return sayT(text, btn); if (AMAP?.w[text]) return sayW(text, btn); return speak(text, 'zh-CN'); }
   const go = () => AMX[lang]?.[text] ? playRef(AMX[lang][text], btn) : speak(text, lang === 'ja' ? 'ja-JP' : 'de-DE');
   if (AMX[lang]) return go();
-  try { audio?.pause(); audio = new Audio(SIL); audio.play().catch(() => {}); } catch (e) {}   // keeps the click's permission to play while the map loads
+  try { audio?.pause(); } catch (e) {} actx();   // unlocks the sound inside the click while the map loads
   loadAmx(lang).then(go); };
 const bindSay = V => V.addEventListener('click', e => { const s = e.target.closest('.ja,.say'); if (!s || e.target.closest('a,button')) return; const c = s.cloneNode(true); $$('rt', c).forEach(r => r.remove()); say(c.textContent); });
 const tTitle = t => rich(t.t);
