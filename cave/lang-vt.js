@@ -34,23 +34,23 @@
      fixed clip of its picture; its frame (an ink line, a white mat, a second line, a soft shadow) is a picture of its own
      moved with it; the glint is a picture of a band of light moved across. Nothing is repainted while it moves. */
   // lang grows out of the middle straight to its size (the owner: no going past it and back)
-  var CARD = '0%{transform:' + P + 'rotateX(6deg) scale(.16)}100%{transform:' + P + 'rotateX(0) scale(1)}';
+  var CARD = '0%{transform:' + P + 'translateY(14px) rotateX(4deg) scale(.3)}100%{transform:' + P + 'translateY(0) rotateX(0) scale(1)}';
   // back: it shrinks into the middle
-  var SHRINK = '0%{transform:' + P + 'rotateX(0) scale(1)}100%{transform:' + P + 'rotateX(6deg) scale(.04)}';
+  var SHRINK = '0%{transform:' + P + 'translateY(0) rotateX(0) scale(1)}100%{transform:' + P + 'translateY(14px) rotateX(4deg) scale(.05)}';
   // cave under it leans a little toward its lower left corner and steps back (it is covered, never faded)
   var AWAY = '0%{transform:' + P + 'translate(0,0) rotateX(0) rotateY(0) scale(1)}' +
-    '100%{transform:' + P + 'translate(-2%,3%) rotateX(-6deg) rotateY(-8deg) scale(.92)}';
+    '100%{transform:' + P + 'translate(-1%,1.5%) rotateX(-3deg) rotateY(-4deg) scale(.96)}';
   var css = '@view-transition{navigation:auto}\n' +
     // lang's light paper is cave's own: the same grid with the same white light in the middle (the owner's wish, 2026-12-08)
     (myLang ? 'html[data-theme="light"] body{background:radial-gradient(ellipse 52% 60% at 50% 48%,#fff 50%,rgba(255,255,255,0) 100%) fixed,linear-gradient(var(--grid) 1px,transparent 1px) 0 0/46px 46px fixed,linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/46px 46px fixed,var(--bg)}\n' : '') +
     '#cl-ghost{position:absolute;left:0;right:0;z-index:1;pointer-events:none}#cl-ghost,#cl-ghost *{animation:none!important;transition:none!important}\n' +
     'html.cl-ghosting #app{visibility:hidden}\n' +
     // the frame and the glint: elements of the page drawn once, as pictures for the transition
-    '.cl-frame{position:fixed;left:0;top:0;width:100vw;height:100vh;border-radius:28px;pointer-events:none;z-index:2147483000;' +
-      'box-shadow:0 0 0 1.5px rgba(11,12,14,.6),0 0 0 9px rgba(255,255,255,.97),0 0 0 10.5px rgba(11,12,14,.16),0 34px 90px -20px rgba(20,22,30,.32)}\n' +
+    '.cl-frame{position:fixed;left:0;top:0;width:100vw;height:100vh;border-radius:24px;pointer-events:none;z-index:2147483000;' +
+      'box-shadow:0 0 0 1px rgba(11,12,14,.13),0 0 0 6px rgba(255,255,255,.9),0 0 0 7px rgba(11,12,14,.07),0 30px 60px -34px rgba(0,0,0,.35)}\n' +
     '#cl-frame{view-transition-name:cl-frame}\n' +
     '#cl-shine{position:fixed;left:0;top:0;width:44vw;height:100vh;pointer-events:none;z-index:2147483001;view-transition-name:cl-shine;' +
-      'background:linear-gradient(100deg,rgba(255,255,255,0) 18%,rgba(255,255,255,.5) 44%,rgba(255,255,255,.92) 50%,rgba(255,255,255,.5) 56%,rgba(255,255,255,0) 82%)}\n' +
+      'background:linear-gradient(100deg,rgba(255,255,255,0) 18%,rgba(255,255,255,.28) 44%,rgba(255,255,255,.55) 50%,rgba(255,255,255,.28) 56%,rgba(255,255,255,0) 82%)}\n' +
     T + ' *{view-transition-name:none!important}\n' + T + ' #cl-shine{view-transition-name:cl-shine!important}' + T + ' #cl-frame{view-transition-name:cl-frame!important}\n' +
     'html.cl-filling #main *{animation:none!important;transition:none!important}\n' +
     T + '::view-transition{background:var(--cl-paper,transparent)}\n' +
@@ -61,20 +61,20 @@
     T + '::view-transition-group(cl-frame){z-index:3}' + T + '::view-transition-group(cl-shine){z-index:4}\n' +
     T + '::view-transition-image-pair(cl-frame),' + T + '::view-transition-image-pair(cl-shine){isolation:auto}\n' +
     // forward: cave leans away under lang; lang (round cornered) and its frame grow out of the middle; the glint crosses it
-    F + '::view-transition-old(root){animation-name:clAway;animation-duration:' + D(.9) + ';animation-timing-function:cubic-bezier(.3,0,.2,1)}\n' +
-    F + '::view-transition-new(root){border-radius:28px;animation-name:clCard;animation-duration:' + D(.9) + ';animation-timing-function:cubic-bezier(.22,.8,.2,1)}\n' +
-    F + '::view-transition-new(cl-frame){animation:clCard ' + D(.9) + ' cubic-bezier(.22,.8,.2,1) both,clFrameOut ' + D(.9) + ' linear both}\n' +
-    F + '::view-transition-new(cl-shine){animation:clGlint ' + D(.55) + ' cubic-bezier(.45,0,.25,1) ' + D(.26) + ' both}\n' +
+    F + '::view-transition-old(root){animation-name:clAway;animation-duration:' + D(.6) + ';animation-timing-function:cubic-bezier(.2,.8,.2,1)}\n' +
+    F + '::view-transition-new(root){border-radius:24px;animation-name:clCard;animation-duration:' + D(.6) + ';animation-timing-function:cubic-bezier(.2,.8,.2,1)}\n' +
+    F + '::view-transition-new(cl-frame){animation:clCard ' + D(.6) + ' cubic-bezier(.2,.8,.2,1) both,clFrameOut ' + D(.6) + ' linear both}\n' +
+    F + '::view-transition-new(cl-shine){animation:clGlint ' + D(.5) + ' cubic-bezier(.2,.8,.2,1) ' + D(.12) + ' both}\n' +
     // back: lang (round cornered) shrinks into the middle in its frame; cave straightens up under it
-    B + '::view-transition-old(root){z-index:1;border-radius:28px;animation-name:clShrink;animation-duration:' + D(.7) + ';animation-timing-function:cubic-bezier(.55,0,.75,.2)}\n' +
-    B + '::view-transition-old(cl-frame){animation:clShrink ' + D(.7) + ' cubic-bezier(.55,0,.75,.2) both,clFrameIn ' + D(.7) + ' linear both}\n' +
-    B + '::view-transition-new(root){animation-name:clBack;animation-duration:' + D(.75) + ';animation-timing-function:cubic-bezier(.3,0,.2,1)}\n' +
+    B + '::view-transition-old(root){z-index:1;border-radius:24px;animation-name:clShrink;animation-duration:' + D(.45) + ';animation-timing-function:cubic-bezier(.5,0,.75,0)}\n' +
+    B + '::view-transition-old(cl-frame){animation:clShrink ' + D(.45) + ' cubic-bezier(.5,0,.75,0) both,clFrameIn ' + D(.45) + ' linear both}\n' +
+    B + '::view-transition-new(root){animation-name:clBack;animation-duration:' + D(.55) + ';animation-timing-function:cubic-bezier(.2,.8,.2,1)}\n' +
     '@keyframes clAway{' + AWAY + '}\n' +
     '@keyframes clCard{' + CARD + '}\n' +
     '@keyframes clShrink{' + SHRINK + '}\n' +
     '@keyframes clFrameOut{0%,70%{opacity:1}100%{opacity:0}}@keyframes clFrameIn{0%{opacity:0}25%,100%{opacity:1}}\n' +
     '@keyframes clGlint{0%{transform:translateX(-46vw)}100%{transform:translateX(104vw)}}\n' +
-    '@keyframes clBack{from{transform:' + P + 'translate(-2%,3%) rotateX(-6deg) rotateY(-8deg) scale(.92)}}\n' +
+    '@keyframes clBack{from{transform:' + P + 'translate(-1%,1.5%) rotateX(-3deg) rotateY(-4deg) scale(.96)}}\n' +
     '@media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}';
   var st = document.createElement('style'); st.textContent = css;
   (document.head || document.documentElement).appendChild(st);
