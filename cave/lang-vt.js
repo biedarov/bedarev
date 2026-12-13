@@ -1,11 +1,12 @@
 /* The way between the club (bedarev.com/cave/) and its sites, lang (bedarev.com/l/<language>/) and the subject sites
    (bedarev.com/math/app|applied|biology/), one way for all (the owner), 2026-12-09: a card that lands.
-   The owner's brief (2026-12-09): no fading at all; lang grows out of the middle of the screen as a card in a fine frame
-   (an ink line, a white mat, a second line, a soft shadow), straight to its size, and its frame goes as it becomes
-   the page; a glint of light runs over it in flight. cave under it leans a little toward its lower left
-   corner and steps back, covered, never faded. Back: lang shrinks into its framed card and goes into the middle while
-   cave straightens up under it. The club's paper lies under it all.
-   A cross-document view transition: two pictures of the pages and one glint, transform, opacity, corners and shadow only.
+   The owner's brief (2026-12-09…13): no fading of the pages; lang grows out of the middle of the screen as a card, rising
+   a little as cave's own cards do, straight to its size (no going past it and back), with the edge of cave's cards (a fine
+   line, a thin white mat, a second line, cave's soft shadow, corners of 24px); a quiet glint crosses the card; when it
+   lands its edge goes and its corners square. cave under it leans a little toward its lower left corner and steps back,
+   covered, never faded. Back: lang takes its edge and corners, shrinks into the middle; cave straightens up under it.
+   Everything moves as the site moves (its ease, its .5-.6 s, its small 3D); cave's paper lies under it all.
+   A cross-document view transition: two pictures of the pages, the edge and the glint, moved and faded only.
    Rejected (don't redo): a word flood, a stretched tile with a crossfade, the page taken apart, a plain scale and fade,
    a 3D cube, the two pages crossfading («каша»), small pieces flying to their places («мусор»), the whole page sliding as
    one sheet («паверпоинт»), cave's cards reshaping into lang's, a hairline opening the page, the sites' page turn over
@@ -31,8 +32,9 @@
   var P = 'perspective(1600px) ';
   /* Light by design (the owner saw it lag when corners and shadows were animated over the whole screen): every moving
      thing is a picture taken once and then only moved and faded by the graphics card. The card's round corners are a
-     fixed clip of its picture; its frame (an ink line, a white mat, a second line, a soft shadow) is a picture of its own
-     moved with it; the glint is a picture of a band of light moved across. Nothing is repainted while it moves. */
+     clip of its picture (they change only while it stands still: squared as it lands, rounded before it leaves); its edge
+     is a picture of its own moved with it; the glint is a picture of a band of light slid inside a window that moves with
+     the card. Nothing big is repainted while it moves. */
   // lang grows out of the middle straight to its size (the owner: no going past it and back)
   var CARD = '0%{transform:' + P + 'translateY(14px) rotateX(4deg) scale(.3)}100%{transform:' + P + 'translateY(0) rotateX(0) scale(1)}';
   // back: it shrinks into the middle
@@ -49,31 +51,35 @@
     '.cl-frame{position:fixed;left:0;top:0;width:100vw;height:100vh;border-radius:24px;pointer-events:none;z-index:2147483000;' +
       'box-shadow:0 0 0 1px rgba(11,12,14,.13),0 0 0 6px rgba(255,255,255,.9),0 0 0 7px rgba(11,12,14,.07),0 30px 60px -34px rgba(0,0,0,.35)}\n' +
     '#cl-frame{view-transition-name:cl-frame}\n' +
-    '#cl-shine{position:fixed;left:0;top:0;width:44vw;height:100vh;pointer-events:none;z-index:2147483001;view-transition-name:cl-shine;' +
-      'background:linear-gradient(100deg,rgba(255,255,255,0) 18%,rgba(255,255,255,.28) 44%,rgba(255,255,255,.55) 50%,rgba(255,255,255,.28) 56%,rgba(255,255,255,0) 82%)}\n' +
+    '#cl-shine{position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:2147483001;view-transition-name:cl-shine;' +
+      'background:linear-gradient(100deg,rgba(255,255,255,0) 38%,rgba(255,255,255,.3) 47%,rgba(255,255,255,.58) 50%,rgba(255,255,255,.3) 53%,rgba(255,255,255,0) 62%)}\n' +
+    // on a dark page the same light reads as a white stripe: there it is a third as bright
+    '#cl-shine.dk{background:linear-gradient(100deg,rgba(255,255,255,0) 38%,rgba(255,255,255,.08) 47%,rgba(255,255,255,.16) 50%,rgba(255,255,255,.08) 53%,rgba(255,255,255,0) 62%)}\n' +
     T + ' *{view-transition-name:none!important}\n' + T + ' #cl-shine{view-transition-name:cl-shine!important}' + T + ' #cl-frame{view-transition-name:cl-frame!important}\n' +
     'html.cl-filling #main *{animation:none!important;transition:none!important}\n' +
     T + '::view-transition{background:var(--cl-paper,transparent)}\n' +
     T + '::view-transition-group(root){animation:none}\n' +
     T + '::view-transition-image-pair(root){isolation:auto}\n' +
     T + '::view-transition-old(root),' + T + '::view-transition-new(root){mix-blend-mode:normal;animation-fill-mode:both;transform-origin:50% 50%;backface-visibility:hidden}\n' +
-    T + '::view-transition-group(cl-shine),' + T + '::view-transition-group(cl-frame){animation:none}\n' +
+    T + '::view-transition-group(cl-shine),' + T + '::view-transition-group(cl-frame){animation:none;transform-origin:50% 50%}\n' +
     T + '::view-transition-group(cl-frame){z-index:3}' + T + '::view-transition-group(cl-shine){z-index:4}\n' +
     T + '::view-transition-image-pair(cl-frame),' + T + '::view-transition-image-pair(cl-shine){isolation:auto}\n' +
     // forward: cave leans away under lang; lang (round cornered) and its frame grow out of the middle; the glint crosses it
     F + '::view-transition-old(root){animation-name:clAway;animation-duration:' + D(.6) + ';animation-timing-function:cubic-bezier(.2,.8,.2,1)}\n' +
-    F + '::view-transition-new(root){border-radius:24px;animation-name:clCard;animation-duration:' + D(.6) + ';animation-timing-function:cubic-bezier(.2,.8,.2,1)}\n' +
+    F + '::view-transition-new(root){animation:clCard ' + D(.6) + ' cubic-bezier(.2,.8,.2,1) both,clSquare ' + D(.6) + ' linear both}\n' +
     F + '::view-transition-new(cl-frame){animation:clCard ' + D(.6) + ' cubic-bezier(.2,.8,.2,1) both,clFrameOut ' + D(.6) + ' linear both}\n' +
-    F + '::view-transition-new(cl-shine){animation:clGlint ' + D(.5) + ' cubic-bezier(.2,.8,.2,1) ' + D(.12) + ' both}\n' +
+    F + '::view-transition-group(cl-shine){overflow:hidden;border-radius:24px;animation:clCard ' + D(.6) + ' cubic-bezier(.2,.8,.2,1) both}\n' +
+    F + '::view-transition-new(cl-shine){animation:clGlint ' + D(.42) + ' cubic-bezier(.45,0,.3,1) ' + D(.08) + ' both}\n' +
     // back: lang (round cornered) shrinks into the middle in its frame; cave straightens up under it
-    B + '::view-transition-old(root){z-index:1;border-radius:24px;animation-name:clShrink;animation-duration:' + D(.45) + ';animation-timing-function:cubic-bezier(.5,0,.75,0)}\n' +
-    B + '::view-transition-old(cl-frame){animation:clShrink ' + D(.45) + ' cubic-bezier(.5,0,.75,0) both,clFrameIn ' + D(.45) + ' linear both}\n' +
+    B + '::view-transition-old(root){z-index:1;animation:clShrink ' + D(.5) + ' cubic-bezier(.4,0,.6,1) both,clRound ' + D(.5) + ' linear both}\n' +
+    B + '::view-transition-old(cl-frame){animation:clShrink ' + D(.5) + ' cubic-bezier(.4,0,.6,1) both,clFrameIn ' + D(.5) + ' linear both}\n' +
     B + '::view-transition-new(root){animation-name:clBack;animation-duration:' + D(.55) + ';animation-timing-function:cubic-bezier(.2,.8,.2,1)}\n' +
     '@keyframes clAway{' + AWAY + '}\n' +
     '@keyframes clCard{' + CARD + '}\n' +
     '@keyframes clShrink{' + SHRINK + '}\n' +
-    '@keyframes clFrameOut{0%,70%{opacity:1}100%{opacity:0}}@keyframes clFrameIn{0%{opacity:0}25%,100%{opacity:1}}\n' +
-    '@keyframes clGlint{0%{transform:translateX(-46vw)}100%{transform:translateX(104vw)}}\n' +
+    '@keyframes clFrameOut{0%,55%{opacity:1}80%,100%{opacity:0}}@keyframes clFrameIn{0%,8%{opacity:0}30%,100%{opacity:1}}\n' +
+    '@keyframes clSquare{0%,80%{border-radius:24px}100%{border-radius:0}}@keyframes clRound{0%{border-radius:0}10%,100%{border-radius:24px}}\n' +
+    '@keyframes clGlint{0%{transform:translateX(-64vw)}100%{transform:translateX(64vw)}}\n' +
     '@keyframes clBack{from{transform:' + P + 'translate(-1%,1.5%) rotateX(-3deg) rotateY(-4deg) scale(.96)}}\n' +
     '@media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}';
   var st = document.createElement('style'); st.textContent = css;
@@ -105,9 +111,9 @@
   function ghost(until) {
     var g = null, app = document.getElementById('app');
     try { g = JSON.parse(localStorage.getItem(GK)); } catch (e) { g = null; }
-    if (!app || !g || !g.html || g.w !== innerWidth || Math.abs(g.h - innerHeight) > 40 || g.theme !== (document.documentElement.dataset.theme || '')) return false;
+    if (!app || !g || !g.html || g.theme !== (document.documentElement.dataset.theme || '')) return false;
     var m = document.createElement('main');
-    m.id = 'cl-ghost'; m.className = 'home'; m.setAttribute('aria-hidden', 'true'); m.style.top = g.top + 'px';
+    m.id = 'cl-ghost'; m.className = 'home'; m.setAttribute('aria-hidden', 'true'); m.style.top = (app.getBoundingClientRect().top + scrollY) + 'px';
     m.innerHTML = g.html;
     app.parentNode.insertBefore(m, app.nextSibling);
     document.documentElement.classList.add('cl-ghosting');
@@ -179,6 +185,7 @@
     var vt = e.viewTransition; if (!vt) return;
     if (!ours(e.activation && e.activation.entry && e.activation.entry.url)) { vt.skipTransition(); return; }
     vt.types.add('cl'); vt.types.add(dir[0]);
+    if (onCave) try { sessionStorage.setItem('cl-paper', getComputedStyle(document.body).background); } catch (err) {}
     if (dir[0] === 'cl-back' && document.body) { var f = document.createElement('i'); f.id = 'cl-frame'; f.className = 'cl-frame'; f.setAttribute('aria-hidden', 'true'); document.body.appendChild(f); vt.finished.finally(function () { f.remove(); }); }
   });
   // arriving: the page must be drawn already (cave draws its board before the first frame; lang has its copy)
@@ -195,10 +202,10 @@
     if (home) home.getAnimations({ subtree: true }).forEach(function (a) { try { a.finish(); } catch (err) {} });
     vt.types.add('cl'); vt.types.add(dir[1]);
     var root = document.documentElement, shine = null;
-    try { root.style.setProperty('--cl-paper', getComputedStyle(document.body).background); } catch (err) {}
+    try { root.style.setProperty('--cl-paper', (!onCave && sessionStorage.getItem('cl-paper')) || getComputedStyle(document.body).background); } catch (err) {}
     var frame = null;
     if (dir[1] === 'cl-fwd') {
-      shine = document.createElement('i'); shine.id = 'cl-shine'; shine.setAttribute('aria-hidden', 'true'); document.body.appendChild(shine);
+      shine = document.createElement('i'); shine.id = 'cl-shine'; if (root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches) shine.className = 'dk'; shine.setAttribute('aria-hidden', 'true'); document.body.appendChild(shine);
       frame = document.createElement('i'); frame.id = 'cl-frame'; frame.className = 'cl-frame'; frame.setAttribute('aria-hidden', 'true'); document.body.appendChild(frame);
     }
     until.then(function () { if (shine) shine.remove(); if (frame) frame.remove(); root.style.removeProperty('--cl-paper'); });

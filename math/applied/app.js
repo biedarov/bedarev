@@ -4356,7 +4356,7 @@
   // the chapter's topics with a question type failed by the daily check
   const failedN = x => x.codes.filter(c => TOPIC[c] && TOPIC[c].groups.flatMap(gIds).some(typeFailed)).length;
   function chapterHref(ch) { return `book/c/${ch.key}`; }
-  function navTab(v) { return v === 'method' ? 'book' : v; }
+  function navTab(v) { return v === 'method' ? 'book' : v === 'test' ? 'home' : v; }
   function onRoute() { }
   function subjectAct() { }
   function homeChapterCard(cur, cs) {
@@ -4411,7 +4411,7 @@
   function afterSession(s) { finalCheck(s); save(); loreCheck(s); } // the Examiner's seal, a note from P. (LORE_SET below)
   function finalOpened() { showOverlay(() => finalOverlay('open'), 'final'); }
   function homeNotices() {
-    return finalState() === 'awake' ? `<a class="notice row fnotice" href="#book/final"><span class="grow"><b data-notr>${L('Экзаменатор', 'The Examiner')}</b> ${L('сегодня ещё не запечатан.', 'has not been sealed today.')}</span><button class="btn sm boss-btn" data-a="finalFight">⛓ ${L('Запечатать', 'Seal him')}</button></a>` : '';
+    return testNotice() + (finalState() === 'awake' ? `<a class="notice row fnotice" href="#book/final"><span class="grow"><b data-notr>${L('Экзаменатор', 'The Examiner')}</b> ${L('сегодня ещё не запечатан.', 'has not been sealed today.')}</span><button class="btn sm boss-btn" data-a="finalFight">⛓ ${L('Запечатать', 'Seal him')}</button></a>` : '');
   }
   async function loadPaidSubject() { }
   function mergeExtra(data) {
@@ -5267,6 +5267,279 @@
       simPaper = null; simSkip = null;
     },
     examGo: () => { const qs = PAPER_QS[$('#ex-paper').value]; startSession(qs.map(q => q.id), `Экзамен ${paperName(qs[0])}`, { exam: true }); },
+  });
+
+  /* ===== MONDAY TEST (2026-12-12, the owner's: a class test on Monday 2026-12-14, 4 questions of a full paper; the pool
+     2026, Mock 2026, 2025, Mock 2025). The page #test and a notice on Home, both gone after Monday (TEST_END).
+     The owner's strong topics: chapters 1–5, 7, 11 and 12.A–D. A part is theirs when all its codes are, except the hand
+     calls in TEST_FIX ([theirs, why]). A question: «твой» (every part theirs), «почти» (one part not), «половина» (≥ 40%
+     of its parts), «мимо». Its state counts only the owner's own parts (their latest ratings). ===== */
+  const TEST_END = new Date(2026, 11, 14, 23, 59, 59).getTime(); // the end of Monday, local time
+  const TEST_DAY = new Date(2026, 11, 14);
+  const testOn = () => Date.now() <= TEST_END;
+  const TEST_PAPERS = ['2026', '2026m', '2025', '2025m'];
+  const TEST_MIN = 75; // 4 questions at 18¾ minutes, the exam's pace
+  const testStrong = c => { const [ch, l] = c.split('.'), n = +ch.split('-')[1]; return [1, 2, 3, 4, 5, 7, 11].includes(n) || (n === 12 && l <= 'D'); };
+  const TEST_FIX = (() => {
+    const vec = L('по сути глава 3: скорость и перемещение снаряда через i и j', 'really chapter 3: a projectile’s velocity and displacement in i and j');
+    const rec = L('просто подставить числа в рекуррентную формулу', 'just put the numbers into the recurrence');
+    const dep = L('нужна скорость B после удара из (ii), а удары не твоя тема', 'needs B’s speed after the collision in (ii), and collisions are not your topic');
+    return {
+      '2025m-Q6': { i: [1, vec], ii: [1, vec] }, '2026-Q9': { 'b.i': [1, vec], 'b.ii': [1, vec] },
+      '2026-Q1': { 'b.i': [1, rec] }, '2025-Q10': { 'a.i': [1, rec] },
+      '2026-Q2': { iii: [1, L('это второй закон Ньютона, где a = v dv/dx', 'Newton’s second law with a = v dv/dx')] },
+      '2025-Q4': { v: [0, dep], vi: [0, dep] },
+      '2026-Q10': { ii: [1, L('критический путь — где ранний срок равен позднему, прямо из (i)', 'the critical path: where the early time equals the late time, straight from (i)')] },
+    };
+  })();
+  const TIER_RANK = { mine: 0, almost: 1, half: 2, skip: 3 };
+  const tierName = t => ({ mine: L('твой', 'yours'), almost: L('почти', 'nearly'), half: L('половина', 'half'), skip: L('мимо', 'skip') }[t]);
+  function testQ(q) {
+    const fx = TEST_FIX[q.id] || {};
+    const parts = q.parts.map(p => { const f = fx[p.p]; return { p: p.p, codes: p.codes, mine: f ? !!f[0] : p.codes.every(testStrong), note: f ? f[1] : '', r: unitConf(q, p.p) }; });
+    const mine = parts.filter(x => x.mine), lost = parts.length - mine.length, share = mine.length / parts.length;
+    const tier = !lost ? 'mine' : lost === 1 && mine.length >= 2 ? 'almost' : share >= 0.4 ? 'half' : 'skip';
+    const rated = mine.filter(x => x.r);
+    const st = !mine.length ? 'off' : !rated.length ? 'new' : rated.some(x => x.r <= 3) ? 'weak' : rated.length === mine.length ? 'good' : 'part';
+    return { q, parts, mine, rated, lost, share, tier, st };
+  }
+  const testAll = () => TEST_PAPERS.flatMap(k => (PAPER_QS[k] || []).map(testQ));
+  const testPick = list => list.filter(x => x.tier !== 'skip').sort((a, b) => TIER_RANK[a.tier] - TIER_RANK[b.tier] || a.lost - b.lost || b.share - a.share || a.q.q - b.q.q).slice(0, 4).sort((a, b) => a.q.q - b.q.q);
+  const testDays = () => Math.max(0, Math.round((TEST_DAY - new Date(new Date().setHours(0, 0, 0, 0))) / DAY));
+  const testDaysWord = n => n === 0 ? L('сегодня', 'today') : n === 1 ? L('завтра', 'tomorrow') : `${n} ${plural(n, 'день', 'дня', 'дней')}`;
+  const mainCodes = x => [...new Set(x.parts.map(p => p.codes[0]))];
+  function testSteps(all) {
+    const ok = x => x.tier !== 'skip';
+    return [
+      { k: 'mock', t: L('Твои из пробников', 'Yours from the mocks'), d: L('целиком из твоих тем', 'wholly on your topics'), list: all.filter(x => x.tier === 'mine' && x.q.kind === 'mock') },
+      { k: 'sec', t: L('Твои из SEC', 'Yours from SEC'), d: L('настоящие экзамены 2025–2026', 'the real 2025–2026 papers'), list: all.filter(x => x.tier === 'mine' && x.q.kind !== 'mock') },
+      { k: 'almost', t: L('Почти твои', 'Nearly yours'), d: L('один пункт не твой: его пропускаешь', 'one part is not yours: skip it'), list: all.filter(x => x.tier === 'almost') },
+      { k: 'half', t: L('Половинки', 'Halves'), d: L('только свои пункты', 'only your own parts'), list: all.filter(x => x.tier === 'half') },
+      { k: 'fix', t: L('Ошибки', 'Mistakes'), d: L('твои пункты с оценкой 1–3', 'your parts rated 1–3'), list: all.filter(x => ok(x) && x.st === 'weak'), fix: true },
+    ];
+  }
+  /* ----- the owner's four for each 2026 paper (2026-12-12): the questions easiest to learn, given the topics they don't
+     know. Picked from the marking schemes: marks theirs at once (mine) and marks a small trick away (learn); ease 1–5;
+     the steps are the scheme's method, the answers its final values, to check a solution against. ----- */
+  const PICKS = {
+    '2026': {
+      why: 'Q5 и Q3 целиком из твоих тем. Q1 и Q2 почти твои: в каждом один короткий приём, который учится за вечер. Q10 — запасной.',
+      picks: [
+        { id: '2026-Q1', t: 'Сети: МОД, Дейкстра + рекуррентная', ease: 5, mine: 40, learn: 10,
+          steps: [['(a)(i)', 'Минимальное остовное дерево от S алгоритмом Прима или Краскала, обязательно назвать алгоритм (15 баллов).'],
+            ['(a)(ii)', 'Дейкстра от L до S: постоянные метки по очереди (15 баллов).'],
+            ['(a)(iii)', 'Время = рёбра пути до L один раз + тупиковые ветки дважды (туда и обратно) + 12 классов × 20 с + обратный путь L → S.'],
+            ['(b)(i)', 'Подставить числа: U₁ = 3·5 + 2·0 + 2, U₂ = 3·U₁ + 2·1 + 2.']],
+          learnT: '(b)(ii) «Show that … is a solution» (10 баллов): подставь формулу Uₙ в правую часть 3Uₙ + 2n + 2 и упрости. Должно выйти то же, что формула с n + 1 вместо n: (39/2)·3ⁿ − n − 5/2. Чистая алгебра, разностные уравнения знать не нужно.',
+          ans: 'Дейкстра: L → K → I → F → B → S (49.4 с) · обход по МОД 126.8 с · всего 126.8 + 240 + 49.4 = 416.2 с · U₁ = 17, U₂ = 55' },
+        { id: '2026-Q2', t: 'Сеть работ + брусок под вентилятором', ease: 4, mine: 20, learn: 30,
+          steps: [['(i)', 'Сеть по таблице зависимостей: работы — стрелки A–G, фиктивные работы — пунктир (10 баллов).'],
+            ['(ii)', 'Силы на брусок: вес 4g, реакция R = 4g, трение μR = 4g/5 против движения, тяга вентилятора 75 − 12x.'],
+            ['(iii)', 'F = ma: 75 − 12x − 4g/5 = 4a → 67.16 − 12x = 4a → a = v·dv/dx = 16.79 − 3x.'],
+            ['(iv)', '∫v dv = ∫(16.79 − 3x) dx → v²/2 = 16.79x − 3x²/2 + c; v = 0 при x = 0, значит c = 0 → v = √(33.58x − 3x²).'],
+            ['(v)', 'Скорость наибольшая, когда a = 0: 16.79 − 3x = 0 → x = 5.6 м, подставить в v.']],
+          learnT: 'Один приём на 30 баллов: если ускорение записано как v·dv/dx = f(x), разделяй переменные: ∫v dv = ∫f(x) dx. Слева всегда v²/2, справа обычный многочлен. Максимум скорости — там, где f(x) = 0.',
+          ans: 'v = √(33.58x − 3x²) · максимум при x = 5.6 м · v_max = 9.7 м/с' },
+        { id: '2026-Q5', t: 'Круговое: частица на столе + дуга', ease: 4, mine: 50, learn: 0,
+          steps: [['(i)–(ii)', 'r = √(2.5² − 2²) = 1.5 м. Вертикаль: T·sinθ + R = 5g; к центру: T·cosθ = 5v²/1.5 (sinθ = 2/2.5, cosθ = 1.5/2.5) → T = 50v²/9.'],
+            ['(iii)', 'Не отрывается, пока R ≥ 0: 9g − 8v² ≥ 0 → v ≤ 3√(2g)/4.'],
+            ['(iv)', 'Энергия: опустилась на 2.5cosβ − 2.5sinα → 5g·h = ½·5v² → v = 7√(cosβ − sinα).'],
+            ['(v)', 'В точке Y к центру: T − 5g·cosβ = 5v²/2.5, подставить v² из (iv).']],
+          learnT: '',
+          ans: 'R = 5(9g − 8v²)/9 Н · v ≤ 3√(2g)/4 · T = 147cosβ − 98sinα' },
+        { id: '2026-Q3', t: 'Связанные частицы + рывок нити', ease: 3, mine: 50, learn: 0,
+          steps: [['(i)–(ii)', 'A: 4mg − T = 4ma; B поднимается: T − mg = ma → a = 3g/5.'],
+            ['(iii)', 'v² = u² + 2as = 2·(3g/5)·1.25 → v = √(3g/2).'],
+            ['(iv)', 'B прилипает к кольцу — рывок нити: импульс всей системы сохраняется: (4m + m)·3.83 = (4m + m + 8m)·v₁.'],
+            ['(v)', 'Теперь A (4m) против B + C (9m): 4mg − T = 4mb, T − 9mg = 9mb → b = −3.77 (торможение). A вернётся на старт при s = −1.25: −1.25 = 1.47t − 1.885t² → квадратное уравнение.']],
+          learnT: '',
+          ans: 'a = 5.88 м/с² · v = 3.83 м/с · v₁ = 1.47 м/с · b = −3.77 м/с² · t = 1.29 с' },
+      ],
+      spare: { id: '2026-Q10', t: 'Сетевое планирование целиком', why: '25 баллов сразу твои: ранние и поздние сроки (20) + критический путь (5). Каскадная диаграмма и число рабочих — процедура на 25 баллов.' },
+    },
+    '2026m': {
+      why: 'Все четыре целиком из твоих тем — учить ничего нового не нужно, только набить руку. Запасной — Q3: Прим + шаблон остывания.',
+      picks: [
+        { id: '2026m-Q1', t: 'Матрицы и орграф', ease: 5, mine: 50, learn: 0,
+          steps: [['(a)(i)', 'AB: строка × столбец; A — 3×3, B — 3×2, значит AB — 3×2.'],
+            ['(a)(ii)', 'BA нельзя: столбцов у B (2) не столько же, сколько строк у A (3).'],
+            ['(b)(i)', 'Орграф: число в строке X, столбце Y = сколько стрелок X → Y (у D → A две стрелки).'],
+            ['(b)(ii)', 'x и y — посчитать нужные элементы M² (строка M × столбец M).'],
+            ['(b)(iii)–(iv)', 'Элемент M² = число маршрутов длины 2 из вершины строки в вершину столбца.']],
+          learnT: '',
+          ans: 'x = 2, y = 0 · 3 маршрута длины 2 из C в A · 1 маршрут длины 2 из A в C' },
+        { id: '2026m-Q2', t: 'Два поезда + мощность', ease: 5, mine: 50, learn: 0,
+          steps: [['(a)(i)', 'Скорости равны: 8 + 0.6t = 12 + 0.3t.'],
+            ['(a)(ii)', 's = ut + ½at² для каждого поезда в этот момент, вычесть.'],
+            ['(a)(iii)', 'Обгон: s_X = s_Y → 8t + 0.3t² = 12t + 0.15t² → t(0.15t − 4) = 0.'],
+            ['(a)(iv)', 'Подставить t в s = 8t + 0.3t².'],
+            ['(b)(i)', 'Скорость постоянна → тяга = сопротивлению 275 000 Н; P = F·v.'],
+            ['(b)(ii)', 'В гору: тяга = 275 000 + 500 000·g·sin2°; новая скорость v = P / тяга.']],
+          learnT: '',
+          ans: 't = 13.3 с · разница 80/3 ≈ 26.7 м · обгон через 26.7 с · s ≈ 427 м · P = 5500 кВт · v = 12.3 м/с' },
+        { id: '2026m-Q7', t: 'Дейкстра, Краскал + дальность = 3 высоты', ease: 4, mine: 50, learn: 0,
+          steps: [['(a)(i)', 'Дейкстра от A до E, показать метки на схеме.'],
+            ['(a)(ii)', 'Краскал: рёбра по возрастанию, ребро, замыкающее цикл, пропускать: CD 8, BG 10, GF 10, CG 12, DE 14, AB 20.'],
+            ['(a)(iii)', 'Длина кабеля = сумма рёбер дерева.'],
+            ['(b)', 't полёта = 2u·sinβ/g; R = u·cosβ·t = 2u²·sinβ·cosβ/g; H = u²·sin²β/(2g). R = 3H → 2cosβ = 1.5sinβ → tanβ = 4/3.']],
+          learnT: '',
+          ans: 'A → B → C → D → E, 57 км · кабель 74 км · tanβ = 4/3' },
+        { id: '2026m-Q8', t: 'Круговое: внутри сферы + вертикальная трасса', ease: 4, mine: 50, learn: 0,
+          steps: [['(a)', 'Нормаль к центру сферы: sinθ = r/R → θ = 45°. N·cosθ = mg, N·sinθ = m·r·ω² → tanθ = rω²/g → ω.'],
+            ['(b)(i)–(ii)', 'Внизу: N − mg = mv²/r → N = 800·9.8 + 800·12²/6.'],
+            ['(b)(iii)–(iv)', 'Вверху: N + mg = mv²/r → N = 800·8²/6 − 800·9.8.'],
+            ['(b)(v)', 'Минимальная скорость вверху: N = 0 → mg = mv²/r → v = √(gr).']],
+          learnT: '',
+          ans: 'ω = √g ≈ 3.13 рад/с · N внизу = 27 040 Н · N вверху ≈ 693 Н · v_min = 7.67 м/с' },
+      ],
+      spare: { id: '2026m-Q3', t: 'Прим + закон остывания', why: '(b) Прим — твоё. (a) один шаблон: dT/dt = −k(T − 15) → ln|T − 15| = −kt + c → T = 15 + 80e^(−kt).' },
+    },
+  };
+  const PICK_IDS = new Set(Object.values(PICKS).flatMap(P => P.picks.map(p => p.id)));
+  const REP_GOAL = 3; // a pick is learnt after three solutions with every part at 4–5
+  // a pick's solutions: each attempt that rated every part of the question, and its weakest part
+  function testReps(q) {
+    const ks = q.parts.map(p => p.p);
+    const rs = LIVE.filter(a => a.q === q.id).map(a => { const cov = attUnits(q, a).filter(u => ks.includes(u)), v = cov.map(u => aPart(q, a, u) || a.conf); return { full: cov.length === ks.length, min: v.length ? Math.min(...v) : 0 }; });
+    const reps = rs.filter(r => r.full && r.min >= 4).length, last = rs[rs.length - 1];
+    return { reps, n: rs.length, last, st: reps >= REP_GOAL ? 'done' : last && last.min && last.min <= 3 ? 'weak' : reps ? 'go' : 'new' };
+  }
+  // a question's place in a four: { k, i, p } for a pick, { k, spare } for a spare
+  function pickOf(id) { for (const k in PICKS) { const P = PICKS[k], i = P.picks.findIndex(p => p.id === id); if (i >= 0) return { k, i, p: P.picks[i] }; if (P.spare.id === id) return { k, spare: P.spare }; } return null; }
+  const picksOf = k => PICKS[k] ? PICKS[k].picks.map(p => QBY[p.id]).filter(Boolean) : null;
+  const easeDots = n => `<span class="mt-ease" title="${esc(L('насколько легко заучить', 'how easy to learn'))}">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span>`;
+  function pickCard(p, i) {
+    const q = QBY[p.id]; if (!q) return '';
+    const r = testReps(q);
+    const stw = { done: L('выучено', 'learnt'), go: L('в процессе', 'in progress'), weak: L('повторить', 'redo'), new: L('не начат', 'not started') }[r.st];
+    return `<article class="mt-pick s-${r.st}">
+      <header class="mt-ph"><span class="mt-pno">${i + 1}</span><div class="mt-ptl"><b>Q${q.q}</b><span>${esc(p.t)}</span></div>${easeDots(p.ease)}</header>
+      <div class="mt-pm"><div class="mt-pmbar"><i class="m" style="width:${p.mine * 2}%"></i><i class="l" style="width:${p.learn * 2}%"></i></div>
+        <span><b>${p.mine}</b> ${L('твоих', 'yours')}${p.learn ? ` · <b class="l">+${p.learn}</b> ${L('выучить', 'to learn')}` : ` · ${L('из 50', 'of 50')}`}</span></div>
+      <ol class="mt-pss" data-notr>${p.steps.map(([k, t]) => `<li><b>${esc(k)}</b><span>${esc(t)}</span></li>`).join('')}</ol>
+      ${p.learnT ? `<div class="mt-pl" data-notr><b>${L('Выучить', 'Learn')}</b>${esc(p.learnT)}</div>` : ''}
+      <details class="mt-pa" data-notr><summary>${L('Ответы для проверки', 'Answers to check')}</summary><div>${esc(p.ans)}</div></details>
+      <footer class="mt-pf"><span class="mt-reps" title="${esc(L(`решён целиком на 4–5: ${r.reps} раз · всего попыток ${r.n}`, `solved whole at 4–5: ${r.reps} times · attempts ${r.n}`))}">${Array.from({ length: REP_GOAL }, (_, k) => `<i class="${k < r.reps ? 'on' : ''}"></i>`).join('')}<em>${stw}</em></span><span class="grow"></span>
+        <button class="btn sm ${r.st === 'done' ? '' : 'pri'}" data-a="testOne" data-id="${q.id}">▶ ${L('Решать', 'Solve')}</button><button class="btn sm" data-a="preview" data-id="${q.id}">${L('Вопрос', 'Question')}</button><a class="btn sm ghost" href="${pdfLink(q, true)}" target="_blank" rel="noopener">${L('Схема', 'Scheme')}</a></footer>
+    </article>`;
+  }
+  function fourSection(k) {
+    const P = PICKS[k], qs = picksOf(k); if (!P || !qs || !qs.length) return '';
+    const rs = qs.map(testReps), learnt = rs.filter(r => r.st === 'done').length, mine = P.picks.reduce((s, p) => s + p.mine, 0), learn = P.picks.reduce((s, p) => s + p.learn, 0);
+    const sq = QBY[P.spare.id];
+    return `<section class="mt-four">
+      <div class="mt-fh"><div class="mt-fhl"><div class="eyebrow">${esc(paperName(qs[0]))} · ${esc(qs[0].kind === 'mock' ? L('пробник', 'mock') : 'SEC')}</div>
+        <h3>${L('Твоя четвёрка', 'Your four')}: ${qs.map(q => 'Q' + q.q).join(' · ')}</h3><p data-notr>${esc(P.why)}</p></div>
+        <div class="mt-fhr"><div class="mt-fsc"><b>${mine}</b><span>/ 200 ${L('твоих', 'yours')}${learn ? ` · +${learn} ${L('выучить', 'to learn')}` : ''}</span></div>
+          <div class="mt-fsc"><b>${learnt}</b><span>/ 4 ${L('выучено', 'learnt')}</span></div>
+          <button class="btn pri" data-a="testFour" data-k="${k}">◷ ${L(`Прогнать четвёрку · ${TEST_MIN} мин`, `Run the four · ${TEST_MIN} min`)}</button></div></div>
+      <div class="mt-picks">${P.picks.map(pickCard).join('')}</div>
+      ${sq ? `<div class="mt-spare"><span class="mt-spk">${L('Запасной', 'Spare')}</span><b>Q${sq.q}</b><span class="mt-spt">${esc(P.spare.t)}</span><span class="mt-spw" data-notr>${esc(P.spare.why)}</span><button class="btn sm" data-a="testQ" data-id="${sq.id}">${L('Разбор', 'Breakdown')}</button></div>` : ''}
+    </section>`;
+  }
+  // the notice on Home (with the Examiner's, homeNotices)
+  function testNotice() {
+    if (!testOn()) return '';
+    const n = testDays(), rs = [...PICK_IDS].map(id => QBY[id]).filter(Boolean).map(testReps), good = rs.filter(r => r.st === 'done').length, reps = rs.reduce((x, r) => x + Math.min(REP_GOAL, r.reps), 0);
+    return `<a class="notice row mt-note" href="#test"><span class="mt-note-d"><b>${n || '!'}</b><small>${n ? plural(n, 'день', 'дня', 'дней') : L('сегодня', 'today')}</small></span>
+      <span class="grow" style="min-width:0"><b>${n ? L('Тест в понедельник', 'The test on Monday') : L('Тест сегодня', 'The test is today')}</b> · ${L('4 вопроса из полного экзамена', '4 questions of a full paper')}<span class="mt-note-s">${L(`Четвёрки 2026: выучено ${good} из ${rs.length} · повторов ${reps} из ${rs.length * REP_GOAL}`, `The 2026 fours: ${good} of ${rs.length} learnt · ${reps} of ${rs.length * REP_GOAL} solutions`)}<span class="mt-note-bar"><i style="width:${pct(reps, rs.length * REP_GOAL)}%"></i></span></span></span>
+      <span class="btn sm pri">${L('Панель теста', 'Test panel')} →</span></a>`;
+  }
+  function testTile(x) {
+    const cs = mainCodes(x);
+    const codes = cs.map(c => `<span class="mt-c ${testStrong(c) || x.parts.some(p => p.mine && p.codes[0] === c) ? '' : 'w'}">${esc(secShort(c))}</span>`).join('');
+    const names = cs.filter(c => x.parts.some(p => p.mine && p.codes[0] === c)).map(c => (SEC[c] || {}).name || c).join(' · ') || cs.map(c => (SEC[c] || {}).name || c).join(' · ');
+    const strip = x.parts.map(p => `<i class="${p.mine ? 'm' + (p.r ? ' r' + Math.round(p.r) : '') : 'x'}" title="${esc(partLabel(p.p))}"></i>`).join('');
+    const sic = x.tier === 'skip' ? '' : { good: '✓', weak: '!', part: '◐', new: '', off: '' }[x.st];
+    const pk = PICK_IDS.has(x.q.id);
+    return `<button class="mt-q t-${x.tier} s-${x.st} ${pk ? 'pk' : ''}" data-a="testQ" data-id="${x.q.id}"${pk ? ` title="${esc(L('в твоей четвёрке', 'in your four'))}"` : ''}><span class="mt-qn">${pk ? '<i class="mt-star">★</i>' : ''}Q${x.q.q}</span>
+      <span class="mt-qb"><span class="mt-qh"><span class="mt-cs">${codes}</span><span class="mt-tw">${tierName(x.tier)}</span></span>
+        <span class="mt-qt">${esc(names)}</span><span class="mt-strip">${strip}</span></span>
+      <span class="mt-qs" title="${esc({ good: L('твои пункты на 4–5', 'your parts at 4–5'), weak: L('есть пункт на 1–3', 'a part at 1–3'), part: L('решён не весь', 'partly done'), new: L('ещё не решался', 'not tried yet'), off: '' }[x.st])}">${sic}</span></button>`;
+  }
+  VIEWS.test = () => {
+    if (!testOn()) return `<div class="card empty" style="margin-top:20px">${L('Тест прошёл: панель закрыта.', 'The test is over: the panel is closed.')} <a href="#home">${L('На главную', 'Home')}</a></div>`;
+    const all = testAll(), by = {}; all.forEach(x => (by[x.q.paper] || (by[x.q.paper] = [])).push(x));
+    const cnt = t => all.filter(x => x.tier === t).length;
+    const work = all.filter(x => x.tier === 'mine' || x.tier === 'almost'), good = work.filter(x => x.st === 'good').length;
+    const pAll = all.reduce((s, x) => s + x.parts.length, 0), pMine = all.reduce((s, x) => s + x.mine.length, 0);
+    const pRated = all.reduce((s, x) => s + (x.tier === 'skip' ? 0 : x.rated.length), 0), pOpen = all.reduce((s, x) => s + (x.tier === 'skip' ? 0 : x.mine.length), 0);
+    const pWeak = all.reduce((s, x) => s + (x.tier === 'skip' ? 0 : x.mine.filter(p => p.r && p.r <= 3).length), 0);
+    const n = testDays(), d0 = new Date(new Date().setHours(0, 0, 0, 0));
+    const days = []; for (let i = 0; i <= Math.min(n, 3); i++) days.push(new Date(TEST_DAY.getTime() - (Math.min(n, 3) - i) * DAY));
+    const dayStrip = days.map(d => { const today = +d === +d0, test = +d === +TEST_DAY;
+      return `<span class="mt-day ${today ? 'on' : ''} ${test ? 'test' : ''}"><small>${esc(d.toLocaleDateString(LOC(), { weekday: 'short' }))}</small><b>${d.getDate()}</b><em>${test ? L('тест', 'test') : today ? L('сегодня', 'today') : ''}</em></span>`; }).join('');
+    const ringK = (v, c) => ring(v, 46, c, 4);
+    let h = `<section class="card mt-hero">
+      <div class="mt-hl"><div class="eyebrow">${L('тест · понедельник, 14 декабря', 'test · Monday 14 December')}</div>
+        <h1 class="mt-h1">${L('4 вопроса из полного экзамена', '4 questions of a full paper')}</h1>
+        <p class="mt-sub">${L('Пул: <b>2026</b>, <b>Mock 2026</b>, <b>2025</b>, <b>Mock 2025</b> — 40 вопросов. Твои темы: главы 1–5, 7, 11 и 12.A–D. Для обоих экзаменов 2026 выбраны четвёрки, которые легче всего заучить; ниже — все 40 вопросов по пунктам.', 'The pool: <b>2026</b>, <b>Mock 2026</b>, <b>2025</b>, <b>Mock 2025</b>, 40 questions. Your topics: chapters 1–5, 7, 11 and 12.A–D. For both 2026 papers the four easiest to learn are picked; below, all 40 questions part by part.')}</p>
+        <div class="mt-legend"><span class="t-mine"><i></i>${L('твой — все пункты твои', 'yours: every part')}</span><span class="t-almost"><i></i>${L('почти — один пункт не твой', 'nearly: one part is not')}</span><span class="t-half"><i></i>${L('половина — твоих ≥ 40%', 'half: ≥ 40% yours')}</span><span class="t-skip"><i></i>${L('мимо', 'skip')}</span></div></div>
+      <div class="mt-hr"><div class="mt-count"><b>${n ? n : '!'}</b><span>${n ? plural(n, 'день', 'дня', 'дней') + L(' до теста', ' to the test') : L('тест сегодня', 'test today')}</span></div>
+        <div class="mt-days">${dayStrip}</div>
+        <div class="tiny muted">${L(`4 вопроса ≈ ${TEST_MIN} минут, по 18¾ на вопрос, как на экзамене. Панель исчезнет после понедельника.`, `4 questions ≈ ${TEST_MIN} minutes, 18¾ a question as in the exam. The panel goes away after Monday.`)}</div></div>
+    </section>
+    <div class="mt-kpis">${['2026', '2026m'].map(k => { const rs = (picksOf(k) || []).map(testReps), d = rs.filter(r => r.st === 'done').length, rp = rs.reduce((x, r) => x + Math.min(REP_GOAL, r.reps), 0);
+        return `<div class="mt-k">${ringK(rp / (rs.length * REP_GOAL || 1), 'var(--mt-mine)')}<b>${d}<small> / ${rs.length}</small></b><span>${L(`четвёрка ${k === '2026' ? '2026' : 'Mock 2026'} выучена · повторов ${rp} из ${rs.length * REP_GOAL}`, `the ${k === '2026' ? '2026' : 'Mock 2026'} four learnt · ${rp} of ${rs.length * REP_GOAL} solutions`)}</span></div>`; }).join('')}
+      <div class="mt-k">${ringK(360 / 400, 'var(--c4)')}<b>360<small> / 400</small></b><span>${L('баллов в обеих четвёрках из твоих тем · ещё 40 — два коротких приёма', 'marks in both fours on your topics · 40 more: two short tricks')}</span></div>
+      <div class="mt-k">${ringK(cnt('mine') / all.length)}<b>${cnt('mine')}<small> + ${cnt('almost')}</small></b><span>${L('твоих и почти твоих вопросов во всём пуле из 40', 'yours and nearly yours in the whole pool of 40')}</span></div>
+    </div>`;
+    h += `<div class="section-title"><h2>${L('Твои четвёрки на 2026', 'Your fours for 2026')}</h2><span class="muted small">${L('по порядку решения: от самого лёгкого. Выучено = решил целиком на 4–5 три раза', 'in solving order, easiest first. Learnt = solved whole at 4–5 three times')}</span></div>${fourSection('2026')}${fourSection('2026m')}`;
+    // the board: the four papers, ten questions each
+    h += `<div class="section-title"><h2>${L('Все 40 вопросов', 'All 40 questions')}</h2><span class="muted small">${L('нажми на вопрос — пункты, темы по книге, твои оценки', 'click a question: its parts, book topics, your ratings')}</span></div><div class="mt-board">${TEST_PAPERS.filter(k => by[k]).map(k => {
+      const xs = by[k], c = t => xs.filter(x => x.tier === t).length, enough = c('mine') + c('almost') >= 4, pk = PICKS[k] ? PICKS[k].picks.map(p => xs.find(x => x.q.id === p.id)).filter(Boolean) : testPick(xs);
+      return `<div class="mt-col"><div class="mt-ch"><div class="row" style="gap:8px;flex-wrap:nowrap"><b class="mt-pn">${esc(paperName(xs[0].q))}</b><span class="chip">${esc(xs[0].q.kind === 'mock' ? L('пробник', 'mock') : 'SEC')}</span><span class="grow"></span><span class="mt-ok ${enough ? 'y' : 'n'}">${enough ? L('✓ хватает на 4', '✓ enough for 4') : L('впритык', 'tight')}</span></div>
+        <div class="mt-tstrip">${xs.map(x => `<i class="t-${x.tier}" title="Q${x.q.q} · ${esc(tierName(x.tier))}"></i>`).join('')}</div>
+        <div class="tiny muted">${L(`твоих ${c('mine')} · почти ${c('almost')} · половина ${c('half')} · мимо ${c('skip')}`, `yours ${c('mine')} · nearly ${c('almost')} · half ${c('half')} · skip ${c('skip')}`)}</div>
+        <button class="btn sm mt-try" data-a="testTry" data-k="${k}" title="${esc(pk.map(x => 'Q' + x.q.q).join(', '))}">◷ ${L(`Пробный тест: Q${pk.map(x => x.q.q).join(', Q')} · ${TEST_MIN} мин`, `Trial: Q${pk.map(x => x.q.q).join(', Q')} · ${TEST_MIN} min`)}</button></div>
+        <div class="mt-qs-list">${xs.map(testTile).join('')}</div></div>`; }).join('')}</div>`;
+    // the plan: what to solve, in order (the first step with something left leads)
+    const steps = testSteps(all), first = steps.findIndex(s => (s.fix ? s.list : s.list.filter(x => x.st !== 'good')).length);
+    h += `<div class="section-title"><h2>${L('Если дадут другой экзамен: план по всем 40', 'If another paper comes: a plan for all 40')}</h2><span class="muted small">${L('по порядку: сначала то, что точно возьмёшь', 'in order: first what you will surely take')}</span></div><div class="mt-steps">${steps.map((s, i) => {
+      const left = s.fix ? s.list : s.list.filter(x => x.st !== 'good'), done = s.list.length - left.length, fin = s.fix ? !s.list.length : !left.length;
+      const lead = i === first;
+      return `<div class="mt-step ${fin ? 'fin' : ''} ${lead ? 'lead' : ''}"><div class="mt-sn">${fin ? '✓' : i + 1}</div><div class="mt-sb"><b>${s.t}</b><span>${s.d}</span>
+        ${s.fix ? `<div class="mt-sc">${s.list.length ? L(`${s.list.length} ${plural(s.list.length, 'вопрос', 'вопроса', 'вопросов')} повторить`, `${s.list.length} to redo`) : pRated ? L('ошибок нет', 'no mistakes') : L('появятся после первых оценок', 'appear after the first ratings')}</div>`
+          : `<div class="mt-sc">${done} / ${s.list.length}</div><div class="mt-sbar"><i style="width:${pct(done, s.list.length)}%"></i></div>`}
+        <div class="mt-sq">${s.list.slice(0, 12).map(x => `<a href="#" data-a="testQ" data-id="${x.q.id}" class="s-${x.st}">${esc(qShort(x.q))}</a>`).join('')}</div></div>
+        ${left.length ? `<button class="btn sm ${lead ? 'pri' : ''}" data-a="testRun" data-k="${s.k}">▶ ${L('Решать', 'Solve')} ${left.length}</button>` : ''}</div>`; }).join('')}</div>`;
+    // the book's topics in the pool, and what to patch if the teacher picks the questions
+    const T = {}; all.forEach(x => x.parts.forEach(p => p.codes.forEach(c => { const t = T[c] || (T[c] = { c, papers: new Set(), qs: new Set() }); t.papers.add(x.q.paper); t.qs.add(x.q.id); })));
+    const tl = Object.values(T).sort((a, b) => b.papers.size - a.papers.size || b.qs.size - a.qs.size || a.c.localeCompare(b.c, 'en', { numeric: true }));
+    const trow = t => `<a class="mt-tr" href="#book/t/${t.c}"><b>${esc(secShort(t.c))}</b><span class="mt-tn">${esc((SEC[t.c] || {}).name || t.c)}</span><span class="mt-dots">${TEST_PAPERS.map(k => `<i class="${t.papers.has(k) ? 'on' : ''}" title="${esc(paperName((PAPER_QS[k] || [{}])[0]))}"></i>`).join('')}</span><span class="mt-tq">${t.qs.size}</span></a>`;
+    const tcol = (list, title, sub) => { const many = list.filter(t => t.papers.size >= 2), once = list.filter(t => t.papers.size < 2);
+      return `<div class="card mt-topics"><div class="row"><h3 class="grow">${title}</h3><span class="tiny muted">${L('экзамены · вопросов', 'papers · questions')}</span></div><div class="tiny muted" style="margin:-4px 0 8px">${sub}</div>
+        <div class="mt-trs">${many.map(trow).join('')}</div>${once.length ? `<div class="mt-once"><span class="tiny muted">${L('по одному разу', 'once each')}:</span> ${once.map(t => `<a class="chip" href="#book/t/${t.c}" title="${esc((SEC[t.c] || {}).name || '')}">${esc(secShort(t.c))}</a>`).join('')}</div>` : ''}</div>`; };
+    const weak4 = tl.filter(t => !testStrong(t.c) && t.papers.size === TEST_PAPERS.length);
+    h += `<div class="section-title"><h2>${L('Темы книги в этих экзаменах', 'The book’s topics in these papers')}</h2><span class="muted small">${L('точки — 2026 · Mock 2026 · 2025 · Mock 2025', 'dots: 2026 · Mock 2026 · 2025 · Mock 2025')}</span></div>
+      ${weak4.length ? `<div class="card mt-teach"><div class="mt-teach-h"><b>${L('Если вопросы выберет учитель', 'If the teacher picks the questions')}</b><span class="small muted">${L('эти НЕ твои темы есть во всех четырёх экзаменах — подтянуть хотя бы их', 'these topics, NOT yours, are in all four papers: patch at least these')}</span></div>
+        <div class="mt-teach-l">${weak4.map(t => `<div class="mt-tc"><b>${esc(secShort(t.c))}</b><span>${esc((SEC[t.c] || {}).name || '')}</span><span class="tiny muted">${t.qs.size} ${plural(t.qs.size, 'вопрос', 'вопроса', 'вопросов')} · 4/4</span><div class="row" style="gap:6px;margin-top:8px"><a class="btn sm" href="#book/t/${t.c}">${L('Учебник', 'Textbook')}</a><button class="btn sm" data-a="startCode" data-code="${t.c}">${L('Вопросы по теме', 'Topic questions')}</button></div></div>`).join('')}</div></div>` : ''}
+      <div class="grid g2 mt-tgrid">${tcol(tl.filter(t => testStrong(t.c)), L('Твои темы', 'Your topics'), L('их вопросы решаешь сразу', 'solve their questions straight away'))}${tcol(tl.filter(t => !testStrong(t.c)), L('Не твои темы', 'Not your topics'), L('их пункты пропускаешь', 'skip their parts'))}</div>`;
+    return h;
+  };
+  // a question's card: every part with its book topics, theirs or not, the latest rating
+  function testModal(id) {
+    const q = QBY[id]; if (!q) return;
+    const x = testQ(q), off = x.parts.filter(p => !p.mine), pk = pickOf(id);
+    const verdict = x.tier === 'mine' ? L(`Все ${x.parts.length} ${plural(x.parts.length, 'пункт', 'пункта', 'пунктов')} из твоих тем — бери.`, `All ${x.parts.length} parts are on your topics: take it.`)
+      : x.tier === 'skip' ? L(`Твоих пунктов ${x.mine.length} из ${x.parts.length} — на тесте лучше не брать.`, `${x.mine.length} of ${x.parts.length} parts are yours: better skip it in the test.`)
+      : pk && pk.p ? L(`Твоих пунктов ${x.mine.length} из ${x.parts.length}, а ${off.map(p => partLabel(p.p)).join(' ')} — выучить: приём ниже.`, `${x.mine.length} of ${x.parts.length} parts are yours, and ${off.map(p => partLabel(p.p)).join(' ')} you learn: the trick is below.`)
+      : L(`Твоих пунктов ${x.mine.length} из ${x.parts.length}. Пропускаешь: ${off.map(p => partLabel(p.p)).join(' ')}.`, `${x.mine.length} of ${x.parts.length} parts are yours. Skip: ${off.map(p => partLabel(p.p)).join(' ')}.`);
+    const rows = x.parts.map(p => `<div class="mt-pr ${p.mine ? 'm' : pk && pk.p ? 'l' : 'x'}"><b class="mt-pk">${esc(partLabel(p.p))}</b>
+        <span class="mt-pc">${p.codes.map(c => `<a class="mt-pt ${testStrong(c) ? '' : 'w'}" href="#book/t/${c}" data-a="closeModal"><b>${esc(secShort(c))}</b> ${esc((SEC[c] || {}).name || c)}</a>`).join('')}${p.note ? `<span class="mt-pnote">${esc(p.note)}</span>` : ''}</span>
+        <span class="mt-ps">${p.mine || (pk && pk.p) ? (p.r ? `${confDot(p.r)} ${L('оценка', 'rated')} ${Math.round(p.r)}` : `<span class="muted">${L('не решался', 'not tried')}</span>`) : `<span class="mt-no">${L('не твой', 'not yours')}</span>`}${!p.mine && pk && pk.p ? ` <span class="mt-lrn">${L('выучить', 'learn')}</span>` : ''}</span></div>`).join('');
+    const fourNote = pk ? `<div class="mt-fnote">${pk.p ? `★ ${L(`В твоей четвёрке ${pk.k === '2026' ? '2026' : 'Mock 2026'}, решать ${pk.i + 1}-м.`, `In your ${pk.k === '2026' ? '2026' : 'Mock 2026'} four, solve it ${pk.i + 1}${['st', 'nd', 'rd', 'th'][Math.min(pk.i, 3)]}.`)}${pk.p.learnT ? ` <span data-notr>${esc(pk.p.learnT)}</span>` : ''}` : `${L('Запасной вопрос четвёрки', 'The four’s spare')}: <span data-notr>${esc(pk.spare.why)}</span>`}</div>` : '';
+    openModal(`<div class="box narrow mt-box"><div class="row" style="align-items:flex-start"><div class="grow"><div class="eyebrow">${esc(paperName(q))} · ${esc(kindName(q.kind))} · ${q.marks} ${L('баллов', 'marks')} · ~${qMinutes(q)} ${L('мин', 'min')}</div><h2 class="mt-mh">Q${q.q}</h2></div><span class="mt-badge t-${x.tier}">${tierName(x.tier)}</span></div>
+      <p class="mt-verdict">${verdict}</p>${fourNote}<div class="mt-ptable">${rows}</div>
+      <div class="row" style="margin-top:16px;gap:8px"><button class="btn pri" data-a="testOne" data-id="${q.id}">▶ ${L('Решать', 'Solve')}</button><button class="btn" data-a="preview" data-id="${q.id}">${L('Посмотреть вопрос', 'View the question')}</button>
+        <a class="btn ghost" href="${pdfLink(q)}" target="_blank" rel="noopener">${L('Экзамен PDF', 'Paper PDF')}</a><a class="btn ghost" href="${pdfLink(q, true)}" target="_blank" rel="noopener">${L('Схема PDF', 'Scheme PDF')}</a><span class="grow"></span><button class="btn ghost" data-a="closeModal">${L('Закрыть', 'Close')}</button></div></div>`);
+  }
+  if (testOn()) Object.assign(ACT, {
+    testQ: (el, e) => { if (e) e.preventDefault(); testModal(el.dataset.id); },
+    testOne: el => { const q = QBY[el.dataset.id]; if (q) startSession([q.id], `${L('Тест', 'Test')} · ${qTitle(q)}`); },
+    testRun: el => { const s = testSteps(testAll()).find(s => s.k === el.dataset.k); if (!s) return; const ids = (s.fix ? s.list : s.list.filter(x => x.st !== 'good')).map(x => x.q.id); startSession(ids, `${L('Тест', 'Test')} · ${s.t}`); },
+    testTry: el => { const k = el.dataset.k, qs = picksOf(k) || testPick((PAPER_QS[k] || []).map(testQ)).map(x => x.q); if (qs.length) startSession(qs.map(q => q.id), `◷ ${L('Пробный тест', 'Trial test')} · ${paperName(qs[0])} · ${TEST_MIN} ${L('мин', 'min')}`, { exam: true, limit: TEST_MIN }); },
+    testFour: el => { const qs = picksOf(el.dataset.k) || []; if (qs.length) startSession(qs.map(q => q.id), `◷ ${L('Четвёрка', 'The four')} · ${paperName(qs[0])} · ${TEST_MIN} ${L('мин', 'min')}`, { exam: true, limit: TEST_MIN }); },
   });
 
 
