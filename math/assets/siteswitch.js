@@ -193,10 +193,12 @@ html:active-view-transition-type(fl-back)::view-transition-new(flippass){animati
     location.href = SITES[to].path + h;
   };
   const flipTypes = f => ['flip', f.dir > 0 ? 'fl-fwd' : 'fl-back'].concat(f.pass ? ['fl-pass'] : []);
+  // the ways to and from the club (bedarev.com/cave/) are animated by the club's own script (/cave/lang-vt.js, loaded by the hosted build)
+  const caveUrl = u => { try { return /^\/cave\//.test(new URL(u, location.href).pathname); } catch (err) { return false; } };
   // leaving: only a turn is animated, every other way out between the sites stays as it was
   window.addEventListener('pageswap', e => {
     const vt = e.viewTransition; if (!vt) return;
-    if (!flipOut || !canFlip()) { vt.skipTransition(); return; }
+    if (!flipOut || !canFlip()) { if (!caveUrl(e.activation && e.activation.entry && e.activation.entry.url)) vt.skipTransition(); return; }
     flipTypes(flipOut).forEach(t => vt.types.add(t));
     document.documentElement.classList.add('flipping');
   });
@@ -205,7 +207,7 @@ html:active-view-transition-type(fl-back)::view-transition-new(flippass){animati
     const vt = e.viewTransition; let f = null;
     try { f = JSON.parse(sessionStorage.getItem('bm_flip')); sessionStorage.removeItem('bm_flip'); } catch (err) { f = null; }
     if (!vt) return;
-    if (!f || f.to !== here || Date.now() - f.t > 6000 || !canFlip()) { vt.skipTransition(); return; }
+    if (!f || f.to !== here || Date.now() - f.t > 6000 || !canFlip()) { const act = window.navigation && navigation.activation; if (!caveUrl(act && act.from && act.from.url)) vt.skipTransition(); return; }
     flipTypes(f).forEach(t => vt.types.add(t));
     const root = document.documentElement; root.classList.add('flipping');
     let pass = null;

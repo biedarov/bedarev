@@ -24,6 +24,15 @@
   var SUBJ = { app: 1, applied: 1, biology: 1 };
   var subjOf = function (u) { var m = path(u).match(/^\/math\/([a-z]+)\//); return m && SUBJ[m[1]] ? m[1] : null; };
   var onCave = isCave(location.href), myLang = langOf(location.href), mySubj = subjOf(location.href);
+  // lang is the club's too, and closed unless the Patriarch opened it to this member: cave writes whom and what (cave-sites)
+  if (myLang) {
+    var ok = false;
+    try {
+      var tok = JSON.parse(localStorage.getItem('sb-esaapwjyheyfmxcsndjf-auth-token') || 'null'), cs = JSON.parse(localStorage.getItem('cave-sites') || 'null');
+      ok = !!(tok && tok.user && cs && cs.uid === tok.user.id && cs.sites && cs.sites.indexOf('lang') >= 0);
+    } catch (e) { /* no */ }
+    if (!ok) { document.documentElement.style.visibility = 'hidden'; location.replace('/cave/'); return; }
+  }
   if (!onCave && !myLang && !mySubj) return;
   var slow = (location.hostname === '127.0.0.1' && +sessionStorage.getItem('cl-slow')) || 1;
 
@@ -147,7 +156,7 @@
   function keepSubj() {
     var main = document.getElementById('main'), t = 0;
     if (!main || !window.MutationObserver) return;
-    new MutationObserver(function () {
+    var watch = function () {
       clearTimeout(t);
       var tries = 0, look = function () {
         var h = location.hash.replace('#', '');
@@ -161,7 +170,10 @@
         }, 900);
       };
       t = setTimeout(look, 1500);
-    }).observe(main, { childList: true });
+    };
+    // drawn before this ran (the site draws at once) or redrawn later: either way the settled home is kept
+    new MutationObserver(watch).observe(main, { childList: true });
+    if (main.firstElementChild) watch();
   }
   function fillSubj() {
     var main = document.getElementById('main'), g = null, root = document.documentElement;

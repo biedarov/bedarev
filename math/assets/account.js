@@ -26,8 +26,13 @@
 
   async function refreshPlan() {
     if (!session) { plan = 'none'; return plan; }
-    const { data, error } = await sb.from('cave_members').select('level').eq('user_id', session.user.id).maybeSingle();
+    let r = await sb.from('cave_members').select('level, sites').eq('user_id', session.user.id).maybeSingle();
+    if (r.error) r = await sb.from('cave_members').select('level').eq('user_id', session.user.id).maybeSingle(); // before the sites column
+    const { data, error } = r;
     if (error) return plan; // no answer: keep what is known
+    // the Patriarch opens each site to each member: a site not opened to this one sends them back to the club
+    const here = ({ app: 'math', applied: 'applied', biology: 'biology' })[(location.pathname.match(/\/math\/([a-z]+)\//) || [])[1]];
+    if (data && here && data.level !== 'P' && Array.isArray(data.sites) && !data.sites.includes(here)) { location.replace('/cave/'); return plan; }
     const p = data ? 'max' : 'none', lv = data ? data.level : null, b = lv === 'S' || lv === 'P';
     store.set('bm_plan', JSON.stringify({ uid: session.user.id, plan: p, level: lv, beta: b }));
     if (p !== plan || lv !== level || b !== beta || !planKnown) { plan = p; level = lv; beta = b; planKnown = true; emit('plan'); }

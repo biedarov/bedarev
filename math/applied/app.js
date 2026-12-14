@@ -5474,6 +5474,7 @@
       <div class="mt-hl"><div class="eyebrow">${L('тест · понедельник, 14 декабря', 'test · Monday 14 December')}</div>
         <h1 class="mt-h1">${L('4 вопроса из полного экзамена', '4 questions of a full paper')}</h1>
         <p class="mt-sub">${L('Пул: <b>2026</b>, <b>Mock 2026</b>, <b>2025</b>, <b>Mock 2025</b> — 40 вопросов. Твои темы: главы 1–5, 7, 11 и 12.A–D. Для обоих экзаменов 2026 выбраны четвёрки, которые легче всего заучить; ниже — все 40 вопросов по пунктам.', 'The pool: <b>2026</b>, <b>Mock 2026</b>, <b>2025</b>, <b>Mock 2025</b>, 40 questions. Your topics: chapters 1–5, 7, 11 and 12.A–D. For both 2026 papers the four easiest to learn are picked; below, all 40 questions part by part.')}</p>
+        <a class="btn mt-prep" href="prep/" style="display:inline-flex;margin:4px 0 14px;font-weight:700">${L('▶ Тренажёр: твои 12 вопросов', '▶ Trainer: your 12 questions')}</a>
         <div class="mt-legend"><span class="t-mine"><i></i>${L('твой — все пункты твои', 'yours: every part')}</span><span class="t-almost"><i></i>${L('почти — один пункт не твой', 'nearly: one part is not')}</span><span class="t-half"><i></i>${L('половина — твоих ≥ 40%', 'half: ≥ 40% yours')}</span><span class="t-skip"><i></i>${L('мимо', 'skip')}</span></div></div>
       <div class="mt-hr"><div class="mt-count"><b>${n ? n : '!'}</b><span>${n ? plural(n, 'день', 'дня', 'дней') + L(' до теста', ' to the test') : L('тест сегодня', 'test today')}</span></div>
         <div class="mt-days">${dayStrip}</div>
