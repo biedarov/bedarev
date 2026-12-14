@@ -89,7 +89,12 @@
   const meName = () => (me && me.name) || holder();
   const from = () => meName() + ', Patriarch';
 
-  async function load() { D = await call({ action: 'club' }, true); D.members = D.members || []; D.invites = D.invites || []; return D; }
+  async function load() {
+    D = await call({ action: 'club' }, true); D.members = D.members || []; D.invites = D.invites || [];
+    // the cards' look only (name, number, pattern, level), never a key: the Patriarch's door is his deck (one insertion)
+    try { localStorage.setItem('cave-deck', JSON.stringify({ me: selfId() || user.id, list: D.members.map(m => ({ user_id: m.user_id, no: m.no, seed: m.seed, level: m.level, name: m.name })) })); } catch (e) { /* full */ }
+    return D;
+  }
 
   function open() {
     v = sheet(L('Клуб', 'The club'), `c${'<span style="display:inline-block;width:.8em">' + CAVE.star() + '</span>'}ve`, `<div class="ck"><div class="ck-body" id="ckb"><div class="ck-wait">${L('Открываю клуб…', 'Opening the club…')}</div></div></div>`);
@@ -478,14 +483,21 @@
      Every member's card hangs in one cascade over the slot, in a fixed order (his own first, then by level); each shows its band
      with the name. A click (↑ ↓, the wheel) takes a card out of its place and holds it over the slot; its place stays empty,
      nothing else moves. Only he puts the card in: pulled down into the slot (or Enter), as at the door. ---------- */
-  async function choose() {
+  /* At the door (o.sign: the passkey) the deck is drawn from this device's copy and the card goes in once: the passkey is
+     asked as it goes in, then o.done enters with it. While he is someone else the server knows only that member, so the deck
+     is drawn from the copy too; otherwise it is fetched (and the copy renewed). */
+  async function choose(o = {}) {
     homeOn = false; closeAll();
     $('#home').hidden = true; $('#door').hidden = false;
-    const self = selfId() || user.id;
-    $('#door').innerHTML = `<div class="door dk"><div class="ck-wait">${L('Достаю колоду…', 'Getting the deck…')}</div></div>`;
-    let d;
-    try { d = await load(); } catch (e) { return swap(home); }
-    const ms = d.members.slice().sort((a, b) => (a.user_id === self ? -1 : b.user_id === self ? 1 : 0) || SORT.lv(a, b));
+    const kept = readJSON('cave-deck'), atDoor = !!o.sign;
+    const self = atDoor ? kept && kept.me : selfId() || user.id;
+    let list = null;
+    if (atDoor || selfId()) list = kept && kept.list;
+    if (!list) {
+      $('#door').innerHTML = `<div class="door dk"><div class="ck-wait">${L('Достаю колоду…', 'Getting the deck…')}</div></div>`;
+      try { list = (await load()).members; } catch (e) { return atDoor ? o.fallback() : swap(home); }
+    } else if (!atDoor && !selfId()) load().catch(() => {});
+    const ms = list.slice().sort((a, b) => (a.user_id === self ? -1 : b.user_id === self ? 1 : 0) || SORT.lv(a, b));
     const n = ms.length;
     const CW = Math.min(380, innerWidth * .84), CH = CW * 540 / 856;
     const B = Math.max(30, Math.min(50, Math.min(innerHeight - CH - 330, 460) / n));
@@ -497,8 +509,10 @@
       <div class="dk-base"><div class="slot gold"></div>
        <div class="dk-cap"><div class="dk-name" id="dkn"></div><div class="dk-meta" id="dkm"></div></div>
        <div class="st" id="st">${CHK}<span id="stt"></span></div>
+       ${o.links ? `<div class="links">${o.links}</div>` : ''}
       </div><div class="foot">${CAVE.mark()}</div></div>`;
-    gear(() => choose(), false);
+    gear(o.again || (() => choose()), false);
+    if (o.wire) o.wire();
     const st = $('.dk-stage'), cs = [...st.querySelectorAll('.dk-c')], slot = $('.dk .slot'), stt = $('#stt'), sw = $('#st');
     const status = (t, cls) => { sw.className = 'st' + (cls ? ' ' + cls : ''); stt.textContent = t; };
     const T = (y, rx = 0, s = 1) => `translateY(${y.toFixed(1)}px) rotateX(${rx.toFixed(2)}deg) scale(${s})`;
@@ -512,7 +526,7 @@
       c.style.zIndex = held ? 200 : 10 + i;
       c.classList.toggle('on', held); c.classList.toggle('hv', hov === i && !held);
     });
-    const hint = () => status(ms[f].user_id === self ? (selfId() ? L('ваша карта: потяните её в прорезь, чтобы вернуться к себе', 'your card: pull it into the slot to be yourself again') : L('ваша карта', 'your card'))
+    const hint = () => status(atDoor ? L('выберите карту и потяните её в прорезь', 'pick a card and pull it into the slot') : ms[f].user_id === self ? (selfId() ? L('ваша карта: потяните её в прорезь, чтобы вернуться к себе', 'your card: pull it into the slot to be yourself again') : L('ваша карта', 'your card'))
       : L('потяните карту вниз, в прорезь', 'pull the card down into the slot'));
     const caption = () => {
       const m = ms[f], cap = $('.dk-cap');
@@ -529,14 +543,21 @@
       p.style.transform = ''; lightAt(p, 0, 0);
       c.style.transition = 'transform .5s cubic-bezier(.4,0,.2,1)'; c.style.transform = T(deep, -10);
       status(L('проверка…', 'checking…'), 'run'); slot.classList.add('run');
+      let r = null;
       try {
-        await wait(620);
+        if (atDoor) { let q; try { q = o.sign(); } catch (e) { q = Promise.reject(e); } [r] = await Promise.all([q, wait(620)]); }
+        else await wait(620);
         slot.classList.remove('run'); slot.classList.add('ok'); status(m.user_id === self ? L('с возвращением', 'welcome back') : L('карта принята', 'card accepted'), 'ok');
         c.style.transition = 'transform .42s cubic-bezier(.5,0,.75,0)'; c.style.transform = T(CH + 90, -4);
         await wait(440);
+        if (atDoor) return await o.done(r, m.user_id);
         if (m.user_id === self) { if (selfId()) await backToSelf(); else swap(home); return; }
         await enterAs(m.user_id);
-      } catch (e) { slot.classList.remove('ok', 'run'); c.style.transition = ''; busy = false; st.classList.remove('pick'); lay(); status(why(e), 'bad'); }
+      } catch (e) {
+        slot.classList.remove('ok', 'run'); c.style.transition = ''; busy = false; st.classList.remove('pick'); lay();
+        if (atDoor && o.fail && o.fail(e)) return;
+        status(why(e), 'bad');
+      }
     };
     // dealt: the cards come down into their places one after another
     cs.forEach((c, i) => { c.style.transition = 'none'; c.style.opacity = 0; c.style.transform = T((i === f ? 0 : placeY(i)) - 90); c.style.zIndex = i === f ? 200 : 10 + i; });
@@ -632,5 +653,9 @@
     pv.querySelectorAll('#mkhf button').forEach(x => x.onclick = () => { pv.querySelectorAll('#mkhf button').forEach(y => y.setAttribute('aria-pressed', y === x)); pv.querySelector('#mktl').innerHTML = timeline(d.history || [], x.dataset.v); });
   }
 
-  window.CLUB = { open, choose, profile };
+  // the deck's copy on this device, renewed now and then from his board
+  let keptAt = 0, keptP = null;
+  const renew = () => keptP && Date.now() - keptAt < 600e3 ? keptP : (keptAt = Date.now(), keptP = load().catch(e => { keptP = null; throw e; }));
+
+  window.CLUB = { open, choose, profile, keep: renew };
 })();

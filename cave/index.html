@@ -335,7 +335,7 @@ main{min-height:100vh;display:flex;flex-direction:column;align-items:center;just
    open at once. Rejected by the owner, don't redo: the tile stretched into the page with a crossfade; the page taken apart
    into a dozen pieces with a widening circle (lagged); a plain scale and fade; a 3D cube (does not fit the style). */
 </style>
-<script src="/cave/lang-vt.js?v=31"></script>
+<script src="/cave/lang-vt.js?v=32"></script>
 <link rel="expect" href="#vt-ready" blocking="render">
 </head><body>
 <script src="../math/assets/config.js"></script>
@@ -356,7 +356,8 @@ const C = window.BM_CONFIG, FN = C.url + '/functions/v1/cave';
 const sb = supabase.createClient(C.url, C.key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
 const $ = s => document.querySelector(s);
 const wait = ms => new Promise(r => setTimeout(r, ms));
-const swap = f => document.startViewTransition ? document.startViewTransition(f) : f();
+// a step of the page in the site's own transition; one cut short by the next is no error
+const swap = f => { if (!document.startViewTransition) return f(); const vt = document.startViewTransition(f); vt.ready.catch(() => {}); vt.finished.catch(() => {}); return vt; };
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
 const b64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
@@ -437,7 +438,7 @@ function ahead(fetcher) {
 async function enter(token_hash) {
   const { data, error } = await sb.auth.verifyOtp({ token_hash, type: 'magiclink' });
   if (error) throw error;
-  user = data.user;
+  user = data.user; cloudReset();
   me = await loadMember();
   if (!me) throw new Error('not a member');
 }
@@ -455,7 +456,7 @@ const passHTML = (c, lv = lvOf(c), name = holder()) => `<div class="pass" data-l
 function lightAt(p, rx, ry) { p.style.setProperty('--gx', (-ry * 1.4) + '%'); p.style.setProperty('--gy', (rx * 1.4) + '%'); p.style.setProperty('--gla', Math.min(.9, .25 + (Math.abs(rx) + Math.abs(ry % 180)) / 60).toFixed(2)); }
 
 // sign out on this device only: the session goes, the card's look stays, so the door shows it again
-async function signOutHere() { homeOn = false; try { await sb.auth.signOut({ scope: 'local' }); } catch (e) { /* gone anyway */ } user = null; me = null; swap(() => door()); }
+async function signOutHere() { homeOn = false; try { await sb.auth.signOut({ scope: 'local' }); } catch (e) { /* gone anyway */ } localStorage.removeItem('cave-self'); user = null; me = null; cloudReset(); swap(() => door()); }
 
 /* the gear: language; inside: the name, the devices, the club (Patriarch), sign out */
 const GEAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
@@ -474,7 +475,7 @@ function gear(redraw, inside) {
     // a click anywhere else puts the menu away
     const away = e => { if (!m.isConnected || m.classList.contains('leaving')) return document.removeEventListener('pointerdown', away, true); if (!m.contains(e.target) && !g.contains(e.target)) { shut(m); document.removeEventListener('pointerdown', away, true); } };
     document.addEventListener('pointerdown', away, true);
-    m.querySelectorAll('.seg button').forEach(b => b.onclick = () => { LANG = b.dataset.l; localStorage.setItem('cave-lang', LANG); if (user && me) cloudSave({ ui: LANG }); m.remove(); redraw(); });
+    m.querySelectorAll('.seg button').forEach(b => b.onclick = () => { LANG = b.dataset.l; localStorage.setItem('cave-lang', LANG); if (user && me && !selfId()) cloudSave({ ui: LANG }); m.remove(); redraw(); });
     if (!inside) return;
     const i = m.querySelector('#nmIn');
     i.onchange = async () => { const v = i.value.trim().slice(0, 40); if (!v) return; try { const { data } = await sb.auth.updateUser({ data: { full_name: v } }); if (data && data.user) user = data.user; } catch (e) { /* kept as it was */ } m.remove(); redraw(); };
@@ -542,7 +543,7 @@ function slotDoor(o) {
 }
 
 /* what this device remembers of the card: only its look (number, pattern, level, name), never a key */
-const keepCard = () => { if (me) try { localStorage.setItem('cave-card', JSON.stringify({ no: me.no, seed: me.seed, level: me.level, name: holder() })); } catch (e) { /* full */ } };
+const keepCard = () => { if (me && !selfId()) try { localStorage.setItem('cave-card', JSON.stringify({ no: me.no, seed: me.seed, level: me.level, name: holder() })); } catch (e) { /* full */ } };
 const keptCard = () => { try { const c = JSON.parse(localStorage.getItem('cave-card') || 'null'); return c && c.no ? c : null; } catch (e) { return null; } };
 const blankHTML = () => `<div class="pass blank" data-lv="C">${[-2, -1, 0, 1, 2].map(k => `<i class="sl" style="transform:translateZ(calc(var(--th) * ${k / 5}))"></i>`).join('')}<div class="f a">${CAVE.star('star')}<i class="gl"></i></div></div>`;
 
@@ -553,6 +554,33 @@ function door(note) {
   const c = keptCard();
   const opt = PK ? ahead(() => call({ action: 'door-options' })) : null;
   let cred = null;
+  const sign = () => opt.run(o => navigator.credentials.get(gOpts(o.options)).then(cr => { cred = cr; return call({ action: 'door', cid: o.cid, response: credJSON(cr), device: devName() }); }));
+  const fail = e => {
+    // a key the club no longer knows: the device is told, so it stops offering it, and the card is no longer shown
+    if (e.message === 'unknown key') {
+      if (cred && PublicKeyCredential.signalUnknownCredential) { try { PublicKeyCredential.signalUnknownCredential({ rpId: location.hostname, credentialId: cred.id }); } catch (_) {} }
+      localStorage.removeItem('cave-card'); localStorage.removeItem('cave-deck');
+    }
+    return false;
+  };
+  const other = `<a id="other">${L('Войти с другого устройства', 'Sign in from another device')}</a>`;
+  const wire = () => { $('#other').onclick = () => swap(() => pairAsk()); };
+  /* the Patriarch's door is his deck (the owner: the card goes in once): every card over the slot, the passkey asked as
+     the picked one goes in; his own card enters as him, another's enters with it. Drawn from this device's copy of the deck. */
+  const dk = PK && !note && c && c.level === 'P' && readJSON('cave-deck');
+  if (dk && dk.list && dk.list.length > 1) {
+    const plain = () => door(L('Вставьте свою карту.', 'Insert your own card.'));
+    clubLoad().then(() => CLUB.choose({
+      sign, links: other, wire, again: () => door(), fallback: plain,
+      done: async (r, uid) => {
+        await enter(r.token_hash); localStorage.removeItem('cave-self'); keepCard();
+        if (me.level === 'P' && uid && uid !== user.id) return enterAs(uid);
+        swap(home);
+      },
+      fail: e => { fail(e); if (e.message === 'unknown key') { plain(); return true; } return false; },
+    }), plain);
+    return;
+  }
   slotDoor({
     eye: L('Клуб по приглашению', 'By invitation only'),
     obj: c ? passHTML(c, lvOf(c), c.name) : blankHTML(),
@@ -561,24 +589,17 @@ function door(note) {
     p: c ? L('Опустите её в щель. Устройство спросит отпечаток или лицо.', 'Slide it into the slot. Your device will ask for a fingerprint or your face.')
          : L('Опустите карту в щель. Если вы уже входили здесь, устройство вас узнает.', 'Slide the card into the slot. If you have signed in here before, your device will know you.'),
     note,
-    links: `<a id="other">${L('Войти с другого устройства', 'Sign in from another device')}</a>`,
-    start: () => opt.run(o => navigator.credentials.get(gOpts(o.options)).then(cr => { cred = cr; return call({ action: 'door', cid: o.cid, response: credJSON(cr), device: devName() }); })),
+    links: other,
+    start: sign,
+    // in once: the board (his deck is on it, and from the next time the door itself is the deck)
     done: async (r, ui) => {
       await enter(r.token_hash); localStorage.removeItem('cave-self'); keepCard(); ui.st(L('добро пожаловать', 'welcome'), 'ok'); await wait(520);
-      if (me.level === 'P') { try { await clubLoad(); return swap(() => CLUB.choose()); } catch (e) { /* the board then */ } }
       swap(home);
     },
-    fail: e => {
-      // a key the club no longer knows: the device is told, so it stops offering it, and the card is no longer shown
-      if (e.message === 'unknown key') {
-        if (cred && PublicKeyCredential.signalUnknownCredential) { try { PublicKeyCredential.signalUnknownCredential({ rpId: location.hostname, credentialId: cred.id }); } catch (_) {} }
-        localStorage.removeItem('cave-card');
-      }
-      return false;
-    },
+    fail,
   });
   gear(() => door(), false);
-  $('#other').onclick = () => swap(() => pairAsk());
+  wire();
 }
 
 /* ---------- the golden ticket: opened from the letter, accepted once: it goes into the slot and the member card comes out ---------- */
@@ -808,8 +829,8 @@ const MAILERR = e => e === 'no mail key' ? L('письмо не ушло: нет
 // the club's panel lives in club.js + club.css, fetched only by the Patriarch (on his board, while idle, or on the click)
 let clubReady = null;
 const clubLoad = () => clubReady || (clubReady = Promise.all([
-  new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'club.js?v=1'; s.onload = ok; s.onerror = no; document.body.appendChild(s); }),
-  new Promise(ok => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'club.css?v=1'; l.onload = l.onerror = ok; document.head.appendChild(l); }),
+  new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'club.js?v=2'; s.onload = ok; s.onerror = no; document.body.appendChild(s); }),
+  new Promise(ok => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'club.css?v=2'; l.onload = l.onerror = ok; document.head.appendChild(l); }),
 ]).catch(e => { clubReady = null; throw e; }));
 function club() { clubLoad().then(() => window.CLUB.open(), () => alert(L('Клуб не открылся: нет связи.', 'The club did not open: no connection.'))); }
 function profile() { clubLoad().then(() => window.CLUB.profile(), () => alert(L('Профиль не открылся: нет связи.', 'The profile did not open: no connection.'))); }
@@ -821,7 +842,7 @@ async function enterAs(uid) {
   const r = await call({ action: 'as', member: uid, device: devName() }, true);
   localStorage.setItem('cave-self', JSON.stringify(mine));
   try { await enter(r.token_hash); } catch (e) { await backToSelf(true); throw e; }
-  localStorage.removeItem('cave-home'); CLOUD = null; cloudOnce = null;
+  localStorage.removeItem('cave-home'); cloudReset();
   swap(home);
 }
 async function backToSelf(quiet) {
@@ -829,20 +850,26 @@ async function backToSelf(quiet) {
   localStorage.removeItem('cave-self');
   const { data, error } = await sb.auth.setSession({ access_token: s.access_token, refresh_token: s.refresh_token });
   if (error || !data || !data.user) { await sb.auth.signOut({ scope: 'local' }); user = null; me = null; if (!quiet) swap(() => door(L('Войдите своей картой.', 'Sign in with your own card.'))); throw new Error('auth'); }
-  user = data.user; me = await loadMember(); localStorage.removeItem('cave-home'); CLOUD = null; cloudOnce = null;
+  user = data.user; me = await loadMember(); localStorage.removeItem('cave-home'); cloudReset();
   if (!quiet) swap(home);
 }
 
 /* ---------- cave's own state in the cloud (table cave_state): the language, the level last seen, lang's seconds a day.
    lang keeps its time only in its browser; cave carries it up, so every device of the member shows the same board.
    math's three sites keep their progress in the cloud already (table progress): the board reads it from there too. ---------- */
-let CLOUD = null, cloudT = 0, cloudOnce = null, lvShown = false;
+let CLOUD = null, cloudT = 0, cloudOnce = null, cloudRead = null, lvShown = false;
+// another account in this tab: nothing of the last one's cloud state may be written into it
+function cloudReset() { clearTimeout(cloudT); CLOUD = null; cloudOnce = null; cloudRead = null; }
+// written only once the cloud's copy has been read and merged: a write before that would replace the whole row
 const cloudSave = patch => {
   if (!user || !me) return;
   CLOUD = Object.assign(CLOUD || {}, patch);
   clearTimeout(cloudT);
-  const uid = user.id, data = CLOUD;
-  cloudT = setTimeout(() => sb.from('cave_state').upsert({ user_id: uid, data, updated_at: new Date().toISOString() }).then(() => {}, () => {}), 700);
+  const uid = user.id;
+  cloudT = setTimeout(() => Promise.resolve(cloudSync()).then(() => {
+    if (!user || user.id !== uid || cloudRead !== uid) return;
+    return sb.from('cave_state').upsert({ user_id: uid, data: CLOUD, updated_at: new Date().toISOString() });
+  }).then(() => {}, () => {}), 700);
 };
 // math's sites from the cloud, summed as the board sums them: seconds a day, rank, answers
 const mathSum = st => {
@@ -859,9 +886,9 @@ function cloudSync() {
       sb.from('cave_state').select('data').eq('user_id', uid).maybeSingle(),
       sb.from('progress').select('site, state').eq('user_id', uid),
     ]);
-    if (!user || user.id !== uid) return;
+    if (!user || user.id !== uid || st.error) return;
     const was = JSON.stringify([CLOUD, readJSON('cave-cloud-' + uid)]);
-    CLOUD = Object.assign({}, (st.data && st.data.data) || {}, CLOUD || {});
+    CLOUD = Object.assign({}, (st.data && st.data.data) || {}, CLOUD || {}); cloudRead = uid;
     const math = {}; for (const r of pg.data || []) if (r.state) math[r.site] = mathSum(r.state);
     // lang's seconds of this browser go up (never another account's: not while the Patriarch holds someone's card)
     if (!acting) {
@@ -1000,12 +1027,12 @@ function home() {
   pw.onpointermove = e => { const r = pw.getBoundingClientRect(), ax = ((e.clientY - r.top) / r.height - .5) * -10, ay = ((e.clientX - r.left) / r.width - .5) * 14; sp.style.transform = `rotateX(${ax}deg) rotateY(${ay}deg)`; lightAt(sp, ax, ay); };
   pw.onpointerleave = () => { sp.style.transform = ''; lightAt(sp, 0, 0); };
   $('.ptile').onclick = () => look(c);
-  const cb = $('#clubBtn'); if (cb) { cb.onclick = club; cb.onpointerenter = () => clubLoad().catch(() => {}); (window.requestIdleCallback || setTimeout)(() => clubLoad().catch(() => {}), { timeout: 4000 }); }
+  const cb = $('#clubBtn'); if (cb) { cb.onclick = club; cb.onpointerenter = () => clubLoad().catch(() => {}); (window.requestIdleCallback || setTimeout)(() => clubLoad().then(() => CLUB.keep()).catch(() => {}), { timeout: 4000 }); }
   $('#outBtn').onclick = signOutHere;
   const dkb = $('#deckBtn'); if (dkb) { dkb.onclick = () => clubLoad().then(() => swap(() => CLUB.choose()), () => {}); dkb.onpointerenter = () => clubLoad().catch(() => {}); }
   $('#profBtn').onclick = profile; $('#profBtn').onpointerenter = () => clubLoad().catch(() => {});
   const sbb = $('#selfBtn'); if (sbb) sbb.onclick = () => { sbb.disabled = true; backToSelf().catch(() => {}); };
-  keepCard();
+  if (!selfId()) keepCard(); // the device keeps its own holder's card, never the one the Patriarch holds for a while
   // the board is drawn from this at once next time (the way back from a site needs it in the first frame); checked after
   try { localStorage.setItem('cave-home', JSON.stringify({ uid: user.id, user: { id: user.id, email: user.email, user_metadata: user.user_metadata }, me })); } catch (e) { /* full */ }
   const dm = $('#dropMath');

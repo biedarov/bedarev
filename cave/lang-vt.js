@@ -34,6 +34,15 @@
     if (!ok) { document.documentElement.style.visibility = 'hidden'; location.replace('/cave/'); return; }
   }
   if (!onCave && !myLang && !mySubj) return;
+  /* A subject site coming from cave shows its first frame only when all its scripts have run and it has drawn itself
+     (the owner saw the way into math lag: its 2.5 MB of scripts and its first drawing ran while the card was flying, and
+     the moving picture of the page was redrawn every frame). Render waits for an element that never comes, so until the
+     page is parsed: the card then flies over a page that is finished and still. */
+  var fromCave = false;
+  try { var ac = window.navigation && navigation.activation; fromCave = !!(ac && ac.from && isCave(ac.from.url) && ac.navigationType !== 'reload'); } catch (e) { /* no */ }
+  if (mySubj && fromCave && document.head && !document.body) {
+    var ex = document.createElement('link'); ex.rel = 'expect'; ex.href = '#cl-parsed'; ex.setAttribute('blocking', 'render'); document.head.appendChild(ex);
+  }
   var slow = (location.hostname === '127.0.0.1' && +sessionStorage.getItem('cl-slow')) || 1;
 
   var D = function (x) { return (x * slow) + 's'; };
@@ -54,6 +63,8 @@
   var css = '@view-transition{navigation:auto}\n' +
     // lang's light paper is cave's own: the same grid with the same white light in the middle (the owner's wish, 2026-12-08)
     (myLang ? 'html[data-theme="light"] body{background:radial-gradient(ellipse 52% 60% at 50% 48%,#fff 50%,rgba(255,255,255,0) 100%) fixed,linear-gradient(var(--grid) 1px,transparent 1px) 0 0/46px 46px fixed,linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/46px 46px fixed,var(--bg)}\n' : '') +
+    // while the card flies over a subject site nothing on that page moves (its endless motions wait, its entrances are done)
+    'html.cl-still *,html.cl-still *::before,html.cl-still *::after{animation-play-state:paused!important}\n' +
     '#cl-ghost{position:absolute;left:0;right:0;z-index:1;pointer-events:none}#cl-ghost,#cl-ghost *{animation:none!important;transition:none!important}\n' +
     'html.cl-ghosting #app{visibility:hidden}\n' +
     // the frame and the glint: elements of the page drawn once, as pictures for the transition
@@ -205,15 +216,23 @@
     var vt = e.viewTransition; if (!vt) return;
     var act = window.navigation && navigation.activation;
     if (!document.body || !ours(act && act.from && act.from.url)) { vt.skipTransition(); return; }
-    var home = onCave && document.getElementById('home');
+    var home = onCave && document.getElementById('home'), root = document.documentElement;
     var until = vt.finished.catch(function () {});
     var drawn = onCave ? !!(home && !home.hidden) : mySubj ? fillSubj() : (ghost(until) || !!document.querySelector('#app .card.top'));
     if (mySubj) note('reveal main=' + !!(document.getElementById('main') || {}).firstElementChild + ' drawn=' + drawn);
     if (!drawn) { vt.skipTransition(); return; }
     // cave's own entrance (cards rising, bars growing) is not played: the page turns in finished
     if (home) home.getAnimations({ subtree: true }).forEach(function (a) { try { a.finish(); } catch (err) {} });
+    // a subject site: its entrances are done at once, its endless motions wait, and whatever it draws while the card
+    // flies (its cloud progress coming in) comes finished too, so the flying picture of it is never redrawn
+    if (mySubj && document.getAnimations) {
+      var done = function () { document.getAnimations().forEach(function (a) { var t = a.effect && a.effect.getComputedTiming && a.effect.getComputedTiming(); if (t && t.iterations !== Infinity) try { a.finish(); } catch (err) {} }); };
+      root.classList.add('cl-still'); done();
+      var mm = new MutationObserver(done); mm.observe(document.body, { childList: true, subtree: true });
+      until.then(function () { mm.disconnect(); root.classList.remove('cl-still'); });
+    }
     vt.types.add('cl'); vt.types.add(dir[1]);
-    var root = document.documentElement, shine = null;
+    var shine = null;
     try { root.style.setProperty('--cl-paper', (!onCave && sessionStorage.getItem('cl-paper')) || getComputedStyle(document.body).background); } catch (err) {}
     var frame = null;
     if (dir[1] === 'cl-fwd') {

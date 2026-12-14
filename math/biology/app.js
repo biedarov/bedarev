@@ -1736,8 +1736,19 @@
     try {
       // progress another account left in this browser is never merged into this member's: it is dropped here
       // (stamped copies by S.owner; older ones by the account this browser last knew, ACC.prevUid)
-      const uid = ACC.user.id;
-      if (S.owner ? S.owner !== uid : !!(ACC.prevUid && ACC.prevUid !== uid && S.attempts.length)) { S = fresh(); rebuild(); }
+      const uid = ACC.user.id, AK = KEY + ':aside';
+      // ...but it is not lost: the last other account's copy waits aside in one slot, and comes back when that account does
+      // (the Patriarch enters with a member's card and back: his changes not yet in the cloud stay his)
+      let back = null; try { back = JSON.parse(localStorage.getItem(AK) || 'null'); } catch (e) { back = null; }
+      const mine = !!(back && back.owner === uid);
+      if (S.owner ? S.owner !== uid : !!(ACC.prevUid && ACC.prevUid !== uid && S.attempts.length)) {
+        const old = S;
+        S = mine ? Object.assign(fresh(), back) : fresh(); // this account's own copy, whole (its settings too)
+        let kept = false;
+        if (old.owner && old.attempts && old.attempts.length) try { localStorage.setItem(AK, JSON.stringify(Object.assign({}, old, { session: null }))); kept = true; } catch (e) { /* no room: as before */ }
+        if (mine && !kept) localStorage.removeItem(AK);
+        rebuild();
+      } else if (mine) { mergeState(back); localStorage.removeItem(AK); rebuild(); }
       S.owner = uid;
       const { data, error } = await ACC.sb.from('progress').select('state, updated_at').eq('user_id', ACC.user.id).eq('site', SITE.id).maybeSingle();
       if (error) throw error;
