@@ -335,7 +335,7 @@ main{min-height:100vh;display:flex;flex-direction:column;align-items:center;just
    open at once. Rejected by the owner, don't redo: the tile stretched into the page with a crossfade; the page taken apart
    into a dozen pieces with a widening circle (lagged); a plain scale and fade; a 3D cube (does not fit the style). */
 </style>
-<script src="/cave/lang-vt.js?v=32"></script>
+<script src="/cave/lang-vt.js?v=33"></script>
 <link rel="expect" href="#vt-ready" blocking="render">
 </head><body>
 <script src="../math/assets/config.js"></script>
@@ -887,7 +887,7 @@ function cloudSync() {
       sb.from('progress').select('site, state').eq('user_id', uid),
     ]);
     if (!user || user.id !== uid || st.error) return;
-    const was = JSON.stringify([CLOUD, readJSON('cave-cloud-' + uid)]);
+    const was = JSON.stringify([LANG, readJSON('cave-cloud-' + uid)]);
     CLOUD = Object.assign({}, (st.data && st.data.data) || {}, CLOUD || {}); cloudRead = uid;
     const math = {}; for (const r of pg.data || []) if (r.state) math[r.site] = mathSum(r.state);
     // lang's seconds of this browser go up (never another account's: not while the Patriarch holds someone's card)
@@ -902,7 +902,7 @@ function cloudSync() {
     }
     if (CLOUD.ui && CLOUD.ui !== LANG) { LANG = CLOUD.ui; localStorage.setItem('cave-lang', LANG); }
     localStorage.setItem('cave-cloud-' + uid, JSON.stringify({ math, lang: CLOUD.lang || {} }));
-    if (JSON.stringify([CLOUD, readJSON('cave-cloud-' + uid)]) !== was && homeOn) home();
+    if (JSON.stringify([LANG, readJSON('cave-cloud-' + uid)]) !== was && homeOn && !$('#home').hidden) home();
   })().catch(() => { cloudOnce = null; });
 }
 
@@ -962,8 +962,11 @@ const HI = {
   back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>',
 };
 const hm = s => { const m = Math.round(s / 60); return Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0'); };
+// the board drawn last (whose, as whom): drawn again for the same one it changes in place, with no entrance
+let drawnFor = null;
 function home() {
   const c = me;
+  const who = user.id + '|' + (selfId() || ''), again = homeOn && !$('#home').hidden && drawnFor === who;
   closeAll(); pairRun++;
   $('#door').hidden = true; $('#home').hidden = false;
   // the Patriarch holding someone's card sees that member's board from the cloud, never this browser's own data
@@ -1022,7 +1025,13 @@ function home() {
    <div class="foot">${CAVE.mark()}</div>
   </div></main>`;
   gear(home, true);
-  requestAnimationFrame(() => requestAnimationFrame(() => document.querySelectorAll('#home .pr').forEach(p => { if (p.dataset.off) p.style.strokeDashoffset = p.dataset.off; })));
+  drawnFor = who;
+  if (again) {
+    // the same board with newer numbers: nothing comes in again (the owner saw the page «reload twice» on every load)
+    $('#home').getAnimations({ subtree: true }).forEach(a => { const tm = a.effect && a.effect.getComputedTiming(); if (tm && tm.iterations !== Infinity) try { a.finish(); } catch (e) { /* ignore */ } });
+    document.querySelectorAll('#home .pr').forEach(p => { if (p.dataset.off) { p.style.transition = 'none'; p.style.strokeDashoffset = p.dataset.off; } });
+    requestAnimationFrame(() => document.querySelectorAll('#home .pr').forEach(p => { p.style.transition = ''; }));
+  } else requestAnimationFrame(() => requestAnimationFrame(() => document.querySelectorAll('#home .pr').forEach(p => { if (p.dataset.off) p.style.strokeDashoffset = p.dataset.off; })));
   const pw = $('#pw'), sp = pw.querySelector('.pass');
   pw.onpointermove = e => { const r = pw.getBoundingClientRect(), ax = ((e.clientY - r.top) / r.height - .5) * -10, ay = ((e.clientX - r.left) / r.width - .5) * 14; sp.style.transform = `rotateX(${ax}deg) rotateY(${ay}deg)`; lightAt(sp, ax, ay); };
   pw.onpointerleave = () => { sp.style.transform = ''; lightAt(sp, 0, 0); };

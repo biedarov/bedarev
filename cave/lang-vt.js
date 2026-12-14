@@ -226,7 +226,9 @@
     // a subject site: its entrances are done at once, its endless motions wait, and whatever it draws while the card
     // flies (its cloud progress coming in) comes finished too, so the flying picture of it is never redrawn
     if (mySubj && document.getAnimations) {
-      var done = function () { document.getAnimations().forEach(function (a) { var t = a.effect && a.effect.getComputedTiming && a.effect.getComputedTiming(); if (t && t.iterations !== Infinity) try { a.finish(); } catch (err) {} }); };
+      // only the page's own animations: the transition's own (on its ::view-transition pictures) must run (finishing them
+      // too ended the card's flight at once, 2026-12-15)
+      var done = function () { document.body.getAnimations({ subtree: true }).forEach(function (a) { var e = a.effect, t = e && e.getComputedTiming && e.getComputedTiming(); if (!t || t.iterations === Infinity || (e.pseudoElement && /view-transition/.test(e.pseudoElement))) return; try { a.finish(); } catch (err) {} }); };
       root.classList.add('cl-still'); done();
       var mm = new MutationObserver(done); mm.observe(document.body, { childList: true, subtree: true });
       until.then(function () { mm.disconnect(); root.classList.remove('cl-still'); });
