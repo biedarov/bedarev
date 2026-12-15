@@ -141,6 +141,7 @@ main{max-width:1400px;margin:0 auto;padding:20px}
 .kpi{position:relative;isolation:isolate;background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;box-shadow:var(--shadow);overflow:hidden}
 .kpi b{display:block;font-family:var(--fd);font-weight:600;font-size:1.4rem;letter-spacing:-.03em;line-height:1.2}
 .kpi span{color:var(--muted);font-size:.77rem}
+.kpi b>[data-count]{color:inherit;font-size:inherit} /* the counted number is the tile's big figure, not a label (it came out small beside its big «/ 3009») */
 .kpi .ring{position:absolute;right:12px;top:12px;width:34px;height:34px}
 .section-title{display:flex;align-items:baseline;gap:12px;margin:28px 0 12px}
 .section-title h2{margin:0;font-size:1.08rem}
