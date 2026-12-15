@@ -959,7 +959,7 @@
   const bookPdf = (bid, page) => `${SITE.bookDir}${encodeURIComponent(TBOOK[bid].pdf)}#page=${page || 1}`;
   function examHead(q) {
     const parts = partsOf(q);
-    return `<div class="row"><h2 class="grow" style="margin:0">${starBtn(q.id)} ${esc(qTitle(q))}</h2>
+    return `<div class="row pv-head"><h2 class="grow" style="margin:0">${starBtn(q.id)} ${esc(qTitle(q))}</h2>
         <span class="chip">${qKind(q)}</span><span class="chip">${q.marks} баллов</span><span class="chip">~${qMinutes(q)} мин на экзамене</span>
         ${stBadge(q.id)}</div>
       <div class="tagline">${tagChips(q, 99, true)}</div>
@@ -967,7 +967,7 @@
   }
   function bookHead(it) {
     const g = it.g, ch = TCH[`${g.book}-${g.chapter}`], sec = g.sec ? SEC[g.sec] : null;
-    return `<div class="row"><h2 class="grow" style="margin:0">${starBtn(it.id)} ${esc(it.title)}</h2>
+    return `<div class="row pv-head"><h2 class="grow" style="margin:0">${starBtn(it.id)} ${esc(it.title)}</h2>
         ${g.kind === 'rev' ? `<span class="chip">Σ ${esc(TIER[g.tier].ru)}</span>` : ''}${stBadge(it.id)}</div>
       <div class="tagline"><a class="chip" href="#book/${ch.key}">Глава ${ch.n}. ${esc(ch.name)}</a>${sec ? `<span class="chip">${esc(sec.n)} ${esc(sec.name)}</span>${topicChip(g.sec)}` : ''}
         ${it.t.row ? '<span class="chip" title="В книге несколько вопросов стоят в одной строке">вопрос из строки</span>' : ''}</div>`;
@@ -1923,7 +1923,7 @@
     const tab = pvTab === 'ms' && t.ans ? 'ms' : pvTab === 'all' && g.ansAll ? 'all' : pvTab === 'cs' && SOLIDS.has(id) ? 'cs' : 'q';
     const img = bookPaper(itemOf(id), tab === 'ms') || (tab === 'ms' ? imgTag(t.ans, t.ansSize, 'Ответ', BOOK_SCALE) : tab === 'all' ? imgTag(g.ansAll.img, g.ansAll.size, 'Все ответы', BOOK_SCALE) : imgTag(t.img, t.size, bookTitle(t), BOOK_SCALE));
     openModal(`<div class="box">
-      <div class="row"><h2 class="grow" style="margin:0">${starBtn(id)} ${esc(bookTitle(t))}</h2>${stBadge(id)}<button class="btn sm ghost" data-a="closeModal">✕</button></div>
+      <div class="row pv-head"><h2 class="grow" style="margin:0">${starBtn(id)} ${esc(bookTitle(t))}</h2>${stBadge(id)}<button class="btn sm ghost" data-a="closeModal">✕</button></div>
       <div class="grid" style="grid-template-columns:minmax(0,1fr) 300px;gap:16px;margin-top:12px" id="pvgrid">
         <div>
           <div class="seg" style="margin-bottom:8px"><button class="${tab === 'q' ? 'on' : ''}" data-a="pvTab" data-v="q" data-id="${id}">Вопрос</button>${t.ans ? `<button class="${tab === 'ms' ? 'on' : ''}" data-a="pvTab" data-v="ms" data-id="${id}">Ответ</button>` : ''}${g.ansAll ? `<button class="${tab === 'all' ? 'on' : ''}" data-a="pvTab" data-v="all" data-id="${id}">Все ответы упражнения</button>` : ''}${SOLIDS.has(id) ? `<button class="${tab === 'cs' ? 'on' : ''}" data-a="pvTab" data-v="cs" data-id="${id}">✍ Решение Claude</button>` : ''}</div>
@@ -3462,7 +3462,7 @@
     const overridden = !!S.tags[id];
     const opts = CHAPS.map(ch => `<optgroup label="${esc(chLabel(ch))}">${ch.sections.map(s => `<option value="${s.code}">${esc(s.n)} ${esc(s.name)}</option>`).join('')}</optgroup>`).join('');
     openModal(`<div class="box">
-      <div class="row"><h2 class="grow" style="margin:0">${starBtn(id)} ${esc(qTitle(q))}</h2>
+      <div class="row pv-head"><h2 class="grow" style="margin:0">${starBtn(id)} ${esc(qTitle(q))}</h2>
         <span class="chip">${qKind(q)}</span><span class="chip">${q.marks} баллов</span>${stBadge(id)}
         <button class="btn sm ghost" data-a="closeModal">✕</button></div>
       <div class="grid" style="grid-template-columns:minmax(0,1fr) 300px;gap:16px;margin-top:12px" id="pvgrid">
@@ -4471,7 +4471,7 @@
     const rows = CHS.map(ch => {
       const st = chState(ch), B = BOSS[ch.key], best = chBest(ch.key), s = bossStateOf(st), known = bossKnown(ch);
       return `<a class="chrow s-${st.state}" href="#book/${ch.key}" style="--bh:${known ? B.h : 240}"><div class="chrow-art">${known ? bossArt(ch, 64, s) : bossSilhouette(64)}</div>
-        <div class="chrow-main"><div class="row" style="gap:8px"><b>${esc(TBOOK[ch.book].short)} · ${ch.n}. ${esc(ch.name)}</b>${chBadge(st)}</div><div class="tiny muted">босс: ${esc(bossName(ch))} · HP ${known ? `${st.hp}/${st.ex.length}` : '?'}${best ? ` · испытание ${best.score}% ${starStr(best.stars)}` : ''}</div></div>
+        <div class="chrow-main"><div class="row" style="gap:8px"><b>${esc(TBOOK[ch.book].short)} · ${ch.n}. ${esc(ch.name)}</b>${chBadge(st)}</div><div class="tiny muted">босс: ${esc(bossName(ch))} · HP ${known ? `${st.hp}/${st.hpMax}` : '?'}${best ? ` · испытание ${best.score}% ${starStr(best.stars)}` : ''}</div></div>
         <div class="chrow-bars"><div><span>темы</span><div class="tbar-t">${topicTrack(st.ts)}</div><b>${st.ts.done}/${st.ts.total}${st.ts.full ? ` ★${st.ts.full}` : ''}</b></div>
           <div><span>повторение</span>${bar(st.revN ? st.revOk / st.revN : 0, 'var(--c2)')}<b>${st.revOk}/${st.revN}</b></div>
           <div><span>части экзаменов</span>${bar(st.hpMax ? st.uOk / st.hpMax : 0, '#e0a100')}<b>${st.uOk}/${st.hpMax}</b></div>
@@ -4659,7 +4659,7 @@
     const ch = TCH[s.boss]; if (!ch) return '';
     const st = chState(ch), B = BOSS[ch.key];
     const segs = st.units.map(x => `<i class="${st.uState(x)}"></i>`).join('');
-    return `<div class="bossbar ${bossStateOf(st)}" style="--bh:${B.h}">${bossArt(ch, 70, bossStateOf(st))}<div class="grow" style="min-width:0"><div class="boss-cap">бой с боссом · глава ${ch.n}</div><b class="bb-name">${esc(B.n)}</b><div class="hp-bar sm">${segs}</div></div><div class="hpnum"><span>HP</span> ${st.hp}<small>/${st.ex.length}</small></div></div>`;
+    return `<div class="bossbar ${bossStateOf(st)}" style="--bh:${B.h}">${bossArt(ch, 70, bossStateOf(st))}<div class="grow" style="min-width:0"><div class="boss-cap">бой с боссом · глава ${ch.n}</div><b class="bb-name">${esc(B.n)}</b><div class="hp-bar sm">${segs}</div></div><div class="hpnum"><span>HP</span> ${st.hp}<small>/${st.hpMax}</small></div></div>`;
   }
   function chUp(ch) { showOverlay(() => chUpNow(ch), chState(ch).state); }
   // k: the tier to celebrate (tierCelebrate plays each tier climbed); none = the chapter's current one

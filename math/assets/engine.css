@@ -112,12 +112,14 @@ main{max-width:1400px;margin:0 auto;padding:20px}
   #top .in{padding:8px 14px 0;gap:6px 8px}
   .brand{margin-right:0}
   .topright{order:1;gap:6px}
-  #nav{order:2;width:calc(100% + 28px);margin:0 -14px;padding:0 8px 4px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,transparent,#000 12px,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(90deg,transparent,#000 12px,#000 calc(100% - 24px),transparent)}
+  #nav{order:2;width:calc(100% + 28px);margin:0 -14px;padding:0 8px 4px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,transparent,#000 6px,#000 calc(100% - 14px),transparent);mask-image:linear-gradient(90deg,transparent,#000 6px,#000 calc(100% - 14px),transparent)}
   #nav::-webkit-scrollbar{display:none}
-  .tab{flex:none;white-space:nowrap;padding:8px 11px}
+  .tab{flex:1 0 auto;white-space:nowrap;padding:8px 5px;font-size:.8rem;text-align:center}
   main{padding:14px}
   .foot{padding:0 14px}
 }
+/* a phone: a question's window keeps its title on one line of its own and the ✕ in the corner (it fell under the title) */
+@media (max-width:620px){.pv-head{position:relative}.pv-head:has(>[data-a="closeModal"]){padding-right:40px}.pv-head>h2{flex:1 1 100%;font-size:1.25rem}.pv-head>[data-a="closeModal"]{position:absolute;top:-4px;right:-6px}}
 @media (max-width:760px){.rchip{padding:2px}.rchip>span:not(.embw):not(.rlive):not(.rc-e){display:none}}
 @media (max-width:560px){.rankhero .rcard{flex-direction:column;text-align:center}.rankhero .rcard .eyebrow{justify-content:center}.rankhero .rcard .grow{width:100%}}
 @media (max-width:560px){.rcard{gap:12px;padding:14px}.rcard .rname,.rankhero .rname{font-size:1.2rem;overflow-wrap:break-word}}

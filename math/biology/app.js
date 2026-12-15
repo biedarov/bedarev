@@ -956,7 +956,7 @@
   const bookPdf = (bid, page) => `${SITE.bookDir}${encodeURIComponent(TBOOK[bid].pdf)}#page=${page || 1}`;
   function examHead(q) {
     const parts = partsOf(q);
-    return `<div class="row"><h2 class="grow" style="margin:0">${starBtn(q.id)} ${esc(qTitle(q))}</h2>
+    return `<div class="row pv-head"><h2 class="grow" style="margin:0">${starBtn(q.id)} ${esc(qTitle(q))}</h2>
         <span class="chip">${qKind(q)}</span><span class="chip">${q.marks} баллов</span><span class="chip">~${qMinutes(q)} мин на экзамене</span>
         ${stBadge(q.id)}</div>
       <div class="tagline">${tagChips(q, 99, true)}</div>
@@ -964,7 +964,7 @@
   }
   function bookHead(it) {
     const g = it.g, ch = TCH[`${g.book}-${g.chapter}`], sec = g.sec ? SEC[g.sec] : null;
-    return `<div class="row"><h2 class="grow" style="margin:0">${starBtn(it.id)} ${esc(it.title)}</h2>
+    return `<div class="row pv-head"><h2 class="grow" style="margin:0">${starBtn(it.id)} ${esc(it.title)}</h2>
         ${g.kind === 'rev' ? `<span class="chip">Σ ${esc(TIER[g.tier].ru)}</span>` : ''}${stBadge(it.id)}</div>
       <div class="tagline"><a class="chip" href="#book/${ch.key}">Глава ${ch.n}. ${esc(ch.name)}</a>${sec ? `<span class="chip">${esc(sec.n)} ${esc(sec.name)}</span>${topicChip(g.sec)}` : ''}
         ${it.t.row ? '<span class="chip" title="В книге несколько вопросов стоят в одной строке">вопрос из строки</span>' : ''}</div>`;
@@ -1920,7 +1920,7 @@
     const tab = pvTab === 'ms' && t.ans ? 'ms' : pvTab === 'all' && g.ansAll ? 'all' : pvTab === 'cs' && SOLIDS.has(id) ? 'cs' : 'q';
     const img = bookPaper(itemOf(id), tab === 'ms') || (tab === 'ms' ? imgTag(t.ans, t.ansSize, 'Ответ', BOOK_SCALE) : tab === 'all' ? imgTag(g.ansAll.img, g.ansAll.size, 'Все ответы', BOOK_SCALE) : imgTag(t.img, t.size, bookTitle(t), BOOK_SCALE));
     openModal(`<div class="box">
-      <div class="row"><h2 class="grow" style="margin:0">${starBtn(id)} ${esc(bookTitle(t))}</h2>${stBadge(id)}<button class="btn sm ghost" data-a="closeModal">✕</button></div>
+      <div class="row pv-head"><h2 class="grow" style="margin:0">${starBtn(id)} ${esc(bookTitle(t))}</h2>${stBadge(id)}<button class="btn sm ghost" data-a="closeModal">✕</button></div>
       <div class="grid" style="grid-template-columns:minmax(0,1fr) 300px;gap:16px;margin-top:12px" id="pvgrid">
         <div>
           <div class="seg" style="margin-bottom:8px"><button class="${tab === 'q' ? 'on' : ''}" data-a="pvTab" data-v="q" data-id="${id}">Вопрос</button>${t.ans ? `<button class="${tab === 'ms' ? 'on' : ''}" data-a="pvTab" data-v="ms" data-id="${id}">Ответ</button>` : ''}${g.ansAll ? `<button class="${tab === 'all' ? 'on' : ''}" data-a="pvTab" data-v="all" data-id="${id}">Все ответы упражнения</button>` : ''}${SOLIDS.has(id) ? `<button class="${tab === 'cs' ? 'on' : ''}" data-a="pvTab" data-v="cs" data-id="${id}">✍ Решение Claude</button>` : ''}</div>
@@ -3459,7 +3459,7 @@
     const overridden = !!S.tags[id];
     const opts = CHAPS.map(ch => `<optgroup label="${esc(chLabel(ch))}">${ch.sections.map(s => `<option value="${s.code}">${esc(s.n)} ${esc(s.name)}</option>`).join('')}</optgroup>`).join('');
     openModal(`<div class="box">
-      <div class="row"><h2 class="grow" style="margin:0">${starBtn(id)} ${esc(qTitle(q))}</h2>
+      <div class="row pv-head"><h2 class="grow" style="margin:0">${starBtn(id)} ${esc(qTitle(q))}</h2>
         <span class="chip">${qKind(q)}</span><span class="chip">${q.marks} баллов</span>${stBadge(id)}
         <button class="btn sm ghost" data-a="closeModal">✕</button></div>
       <div class="grid" style="grid-template-columns:minmax(0,1fr) 300px;gap:16px;margin-top:12px" id="pvgrid">
