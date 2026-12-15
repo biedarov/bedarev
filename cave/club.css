@@ -127,7 +127,7 @@ html[lang="en"] .ck-lvs button.is::after{content:"now"}
 .ck-tl{display:flex;flex-direction:column;max-height:560px;overflow:auto;margin:0 -6px;padding:0 6px;overscroll-behavior:contain}
 .ck-jr .ck-tl{max-height:none}
 .ck-day{position:sticky;top:0;z-index:1;font:600 9.5px var(--display);letter-spacing:.16em;text-transform:uppercase;color:var(--mute);padding:14px 0 6px;background:linear-gradient(var(--c1) 70%,transparent)}
-.ck-day.soon{color:#8c6b1f}
+.ck-day.ahead{color:#8c6b1f}
 .ck-ev{display:grid;grid-template-columns:28px 1fr auto;gap:10px;align-items:start;padding:7px 0;border-top:1px solid var(--line);animation:rise .45s var(--ease) both}
 .ck-day+.ck-ev{border-top:0}
 .ck-evi{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--line);background:var(--c1);color:var(--mute)}
@@ -230,7 +230,7 @@ html[lang="en"] .ck-lvs button.is::after{content:"now"}
 .dk-c.on .dk-band{opacity:0}
 .dk-c.hv .pass{box-shadow:0 -1px 0 rgba(255,255,255,.7),0 -16px 28px -16px rgba(0,0,0,.4)}
 .dk-base{position:relative;z-index:0;display:flex;flex-direction:column;align-items:center;text-align:center}
-.dk .slot{width:calc(var(--cw) + 68px)}
+.dk .slot{width:min(calc(var(--cw) + 68px),calc(100vw - 20px))}
 .dk-cap{min-height:78px}
 .dk-cap.in{animation:dkcap .4s cubic-bezier(.2,.8,.2,1)}
 @keyframes dkcap{from{opacity:0;transform:translateY(6px)}}

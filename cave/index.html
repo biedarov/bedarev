@@ -93,7 +93,7 @@ a{color:inherit;text-decoration:none} button{font:inherit;color:inherit;cursor:p
 .below{position:relative;z-index:2;width:100%;display:flex;flex-direction:column;align-items:center;padding-top:2px}
 /* the reader: a raised plate on the page with a narrow slit across it and a lamp at its end; the card goes down into the
    slit (the clip line of what holds the card runs through the slit's middle), passing in front of the plate's far half */
-.slot{--bez:linear-gradient(180deg,#fefefd 0%,#ececea 42%,#d6d6d2 100%);--ring:rgba(0,0,0,.1);position:relative;z-index:0;width:calc(var(--cw) + 68px);height:22px;margin-top:-11px;border-radius:11px;background:var(--bez);
+.slot{--bez:linear-gradient(180deg,#fefefd 0%,#ececea 42%,#d6d6d2 100%);--ring:rgba(0,0,0,.1);position:relative;z-index:0;width:min(calc(var(--cw) + 68px),calc(100vw - 20px));height:22px;margin-top:-11px;border-radius:11px;background:var(--bez);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(0,0,0,.07),0 0 0 1px var(--ring),0 1px 2px rgba(0,0,0,.08),0 10px 16px -10px rgba(0,0,0,.3)}
 /* the opening: dark and deep, its far lip in shadow, its near lip catching the light */
 .slot::after{content:"";position:absolute;left:16px;right:32px;top:50%;height:6px;margin-top:-3px;border-radius:3px;background:linear-gradient(180deg,#000 0%,#0b0b0d 55%,#2c2c30 100%);
@@ -223,6 +223,18 @@ main{min-height:100vh;display:flex;flex-direction:column;align-items:center;just
 .hello .today{text-align:right;font-size:12px;font-weight:700;color:var(--mute);line-height:1.5;padding-bottom:3px}
 .hello .today b{color:var(--ink);font-weight:800}
 @media (max-width:1250px){.hello{padding-right:48px}}
+/* a phone: the greeting over the date, the buttons in one full row under them (they stood beside the name and pushed the
+   page 170 px wider than the screen, so it slid sideways and the sheets opened off to the right) */
+@media (max-width:620px){
+  main{padding:18px 14px 14px;justify-content:flex-start}
+  .hello{flex-direction:column;align-items:stretch;gap:10px;padding:2px 46px 14px 2px}
+  .hello h1{font-size:28px}
+  .hello .today{text-align:left;padding:0}
+  .hnav{width:auto;margin:10px -46px 0 0;overflow-x:auto;scrollbar-width:none}
+  .hnav::-webkit-scrollbar{display:none}
+  .hnav button{flex:1 0 auto;justify-content:center;padding:0 10px}
+  .gear{top:14px;right:14px}
+}
 
 /* ---------- the board: the pass and all stats left, the two sites, then what is coming ---------- */
 .board{display:grid;grid-template-columns:300px 1fr 1fr;grid-template-rows:1fr auto;gap:16px}
@@ -829,8 +841,8 @@ const MAILERR = e => e === 'no mail key' ? L('письмо не ушло: нет
 // the club's panel lives in club.js + club.css, fetched only by the Patriarch (on his board, while idle, or on the click)
 let clubReady = null;
 const clubLoad = () => clubReady || (clubReady = Promise.all([
-  new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'club.js?v=2'; s.onload = ok; s.onerror = no; document.body.appendChild(s); }),
-  new Promise(ok => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'club.css?v=2'; l.onload = l.onerror = ok; document.head.appendChild(l); }),
+  new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'club.js?v=3'; s.onload = ok; s.onerror = no; document.body.appendChild(s); }),
+  new Promise(ok => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'club.css?v=3'; l.onload = l.onerror = ok; document.head.appendChild(l); }),
 ]).catch(e => { clubReady = null; throw e; }));
 function club() { clubLoad().then(() => window.CLUB.open(), () => alert(L('Клуб не открылся: нет связи.', 'The club did not open: no connection.'))); }
 function profile() { clubLoad().then(() => window.CLUB.profile(), () => alert(L('Профиль не открылся: нет связи.', 'The profile did not open: no connection.'))); }

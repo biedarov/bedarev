@@ -85,6 +85,7 @@ h3{font-size:.95rem}
 .brand .wm{font-weight:800;font-size:1.08rem}
 .brand .wm2{font-weight:300;font-size:1.08rem;color:var(--muted)}
 .brand .beta{align-self:center;font:700 .6rem/1 var(--fd);letter-spacing:.08em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:99px;padding:3px 7px;margin-left:2px}
+@media (max-width:430px){.brand .beta{display:none}} /* a phone: the header keeps one line */
 .brand .spark{width:8px;height:8px;align-self:center;background:var(--accent);clip-path:polygon(50% 0,61% 39%,100% 50%,61% 61%,50% 100%,39% 61%,0 50%,39% 39%);animation:twk 4s var(--ease) infinite}
 @keyframes twk{0%,100%{transform:rotate(0) scale(1)}50%{transform:rotate(90deg) scale(.7)}}
 #nav{display:flex;gap:2px;flex-wrap:wrap}
@@ -117,7 +118,7 @@ main{max-width:1400px;margin:0 auto;padding:20px}
   main{padding:14px}
   .foot{padding:0 14px}
 }
-@media (max-width:760px){.rchip{padding:2px}.rchip>span:not(.embw):not(.rlive){display:none}}
+@media (max-width:760px){.rchip{padding:2px}.rchip>span:not(.embw):not(.rlive):not(.rc-e){display:none}}
 @media (max-width:560px){.rankhero .rcard{flex-direction:column;text-align:center}.rankhero .rcard .eyebrow{justify-content:center}.rankhero .rcard .grow{width:100%}}
 @media (max-width:560px){.rcard{gap:12px;padding:14px}.rcard .rname,.rankhero .rname{font-size:1.2rem;overflow-wrap:break-word}}
 @media (max-width:600px){#topTopics{display:none}}
@@ -841,6 +842,8 @@ tr.sessdetail td{background:var(--panel2)}
 /* ---------- path ---------- */
 .pathsum{display:flex;align-items:center;gap:24px;flex-wrap:wrap;margin-bottom:6px}
 .pathstats,.bosscount{display:flex;gap:10px;flex-wrap:wrap}
+/* a phone: the Path's tier tiles stand in one row of equal parts (wrapped by their words, Biology's third fell alone into a row) */
+@media (max-width:620px){.pathstats{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}.pathstats .pst{min-width:0}}
 .bosscount{margin-top:10px}
 .pst{display:flex;flex-direction:column;align-items:center;min-width:92px;padding:10px 12px;border-radius:14px;border:1px solid var(--border);background:var(--panel2)}
 .pst>span{font-size:1.25rem;line-height:1}
@@ -1503,6 +1506,8 @@ a.spec-r:hover{border-color:var(--border);background:var(--panel2)}
 .chaphead.s-gold .chh-panel{background:linear-gradient(160deg,rgba(110,80,0,.4),color-mix(in srgb,var(--panel) 90%,transparent));border-color:#e9b62266}
 .chaphead.s-gold .chp-done i{background:#e0a100;box-shadow:0 0 16px #ffcf4d99}.chaphead.s-red .chp-done i{background:#ff2a3d;box-shadow:0 0 16px #ff2a3d}
 @media (max-width:900px){.chaphead.chh{grid-template-columns:minmax(0,1fr);height:auto}.chh-main>.ch-bg{right:-60px;opacity:.1}}
+/* a phone: the chapter's badge goes on its own line under the title (beside it, it left the title 100 px and a long word ran over it) */
+@media (max-width:620px){.chh-t{flex-wrap:wrap;row-gap:10px}.chh-t>.grow{flex:1 1 180px}.chh-t>.chbadge{order:3}}
 /* a scale in layers: learnt (the site's colour), 2 weeks (gold), a month (crimson); or one value */
 .lvbar{position:relative;display:flex;height:5px;border-radius:5px;background:color-mix(in srgb,var(--text) 10%,transparent);overflow:hidden;flex:none}
 .lvbar i{display:block;height:100%}

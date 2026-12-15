@@ -300,7 +300,7 @@
     const soon = out.filter(h => t(h.at) > Date.now()), past = out.filter(h => t(h.at) <= Date.now());
     let s = '', day = '';
     const row = (h, k) => { const [i, c, x, site] = line(h, who); return `<div class="ck-ev ${c}" style="${site ? '--sc:' + SCOL[site] + ';' : ''}animation-delay:${Math.min(k, 20) * 18}ms"><span class="ck-evi">${i}</span><span class="ck-evt">${x}</span><time>${h.wait || t(h.at) > Date.now() ? esc(dTime(h.at)) : h.n > 1 ? esc(hhmm(h.first)) + '–' + esc(hhmm(h.at)) : esc(hhmm(h.at))}</time></div>`; };
-    if (soon.length) s += `<div class="ck-day soon">${L('Впереди', 'Ahead')}</div>` + soon.reverse().map(row).join('');
+    if (soon.length) s += `<div class="ck-day ahead">${L('Впереди', 'Ahead')}</div>` + soon.reverse().map(row).join('');
     past.forEach((h, k) => { const dd = dayLong(h.at); if (dd !== day) { day = dd; s += `<div class="ck-day">${esc(dd)}</div>`; } s += row(h, k); });
     return s;
   }
