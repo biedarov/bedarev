@@ -37,6 +37,9 @@
 /* the scene and the emblem: a halo that breathes in place, sand and the labyrinth's way that flow, stars that twinkle,
    and the crack of a destroyed world drawn once */
 .boss-svg .w-flow{animation:wflow 1.2s linear infinite}
+/* a running dash is drawn by the main thread and redraws the page every frame: it rests until the pointer is over its card (engine.css «MOTION AT REST») */
+.boss-svg .w-flow{animation-play-state:paused}
+:is(.cc,.wc,.chaphead,.bosscard,.bwc,a,.lab-room):hover :is(.boss-svg .w-flow){animation-play-state:running}
 .boss-svg .w-tw{transform-box:fill-box;transform-origin:center;animation:wtw 3.2s ease-in-out infinite}
 .boss-svg.dead .w-crack path{stroke-dasharray:260;animation:wcrack 1s var(--ease) both}
 .boss-svg.gold .w-crack,.boss-svg.red .w-crack{filter:drop-shadow(0 0 3px currentColor)}

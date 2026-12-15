@@ -2918,7 +2918,10 @@
   }
 
   /* ================= UI FX ================= */
-  const motionOff = () => S.settings.motion === 'reduced' || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  // a page arriving from the club (cave/lang-vt.js: window.CL_CALM) comes in finished: the card's flight is its entrance, and
+  // an entrance played under it only made the browser redraw the whole page while the card flew
+  let arriving = !!window.CL_CALM; if (arriving) window.CL_CALM.then(() => { arriving = false; });
+  const motionOff = () => arriving || S.settings.motion === 'reduced' || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   function countUp(root) {
     if (motionOff()) return;
     root.querySelectorAll('[data-count]').forEach(el => {
@@ -2939,7 +2942,7 @@
     let sine = ''; for (let x = 0; x <= 360; x += 6) sine += (x ? 'L' : 'M') + (20 + x) + ',' + f2(200 - 70 * Math.sin(x / 360 * 4 * Math.PI) * Math.exp(-x / 520));
     let tk = ''; for (let j = 0; j < 72; j++) { const a = j * 5 * Math.PI / 180, r1 = j % 6 ? 128 : 121; tk += `<line x1="${f2(200 + r1 * Math.cos(a))}" y1="${f2(200 + r1 * Math.sin(a))}" x2="${f2(200 + 132 * Math.cos(a))}" y2="${f2(200 + 132 * Math.sin(a))}"/>`; }
     return `<svg class="deco" viewBox="0 0 400 400" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width=".6"><circle class="dk-spin" cx="200" cy="200" r="170" stroke-dasharray="1 7"/><g class="dk-spinr">${tk}</g><circle cx="200" cy="200" r="92" opacity=".7"/><circle cx="200" cy="200" r="52" opacity=".5"/><path d="M10 200H390M200 10V390" opacity=".5"/></g>
-      <path class="dk-draw" d="${sine}" fill="none" stroke="var(--accent)" stroke-width="1.6" pathLength="1"/><circle r="3.5" fill="var(--accent)"><animateMotion dur="7s" repeatCount="indefinite" path="${sine}"/></circle><text x="206" y="24" class="dk-t">y</text><text x="378" y="194" class="dk-t">x</text></svg>`;
+      <path class="dk-draw" d="${sine}" fill="none" stroke="var(--accent)" stroke-width="1.6" pathLength="1"/><circle class="dk-dot" r="3.5" fill="var(--accent)"/><text x="206" y="24" class="dk-t">y</text><text x="378" y="194" class="dk-t">x</text></svg>`;
   }
   const GEAR = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
   const L = (ru, en) => (EN() ? en : ru);
@@ -3097,7 +3100,9 @@
   const EV_BASE = { topic: ['✓', 'Тема изучена'], tfull: ['★', 'Тема пройдена полностью'], rank: ['★', 'Новый ранг'], ach: ['⬡', 'Достижение'], lore: ['◬', 'Найдена записка'] };
   const EV_META = new Proxy({}, { get: (_, k) => EV_BASE[k] || evMeta(k) });
   function histEvents() {
-    const held = rankInfo().r.i, ev = (S.events || []).filter(e => e.k !== 'rank' || e.r <= held);
+    // a milestone is shown once, where it first happened (a chapter that fell and rose again, as test copies do, repeated
+    // its gold hundreds of times: 190 000 nodes on this page)
+    const once = new Set(), held = rankInfo().r.i, ev = (S.events || []).filter(e => { if (e.k === 'rank' && e.r > held) return false; if (e.k === 'lore' || e.k === 'seal') return true; const id = e.k + '|' + (e.ch || e.code || e.r || e.n || ''); if (once.has(id)) return false; once.add(id); return true; });
     Object.entries(S.ach || {}).forEach(([id, rec]) => { if (ACH.some(x => x.id === id) && rec.t) Object.entries(rec.t).forEach(([tier, t]) => ev.push({ k: 'ach', t, a: id, tier: +tier })); });
     return ev;
   }
@@ -4101,6 +4106,8 @@
     }
     await loadPaidSubject(); // the subject's paid texts (Math: the lore notes, into LORE_DB)
   }
+  // the way in from the club (cave/lang-vt.js) asks the site to wait with its work until the card has landed
+  const calm = f => { const c = window.CL_CALM; if (c) c.then(f); else f(); };
   if (ACC) {
     document.documentElement.classList.toggle('cloud', CLOUD);
     // a subscriber's study data from the last visit, so the page is right from the first paint
@@ -4109,13 +4116,13 @@
       if (ev === 'SIGNED_OUT') { location.replace(CAVE_URL); return; }
       // signed in but not (or no longer) in the club: back to the door
       if (ev === 'plan' && ACC.planKnown && ACC.plan === 'none') { location.replace(CAVE_URL); return; }
-      if (ev === 'plan') { MEMO = {}; hdrRank = -1; loadPaid(); syncNow(); render(); }
+      if (ev === 'plan') calm(() => { MEMO = {}; hdrRank = -1; loadPaid(); syncNow(); render(); });
     });
     // the session is often restored before this script has loaded, so its first events are not heard: start from what is known
     ACC.ready.then(sess => {
       if (!sess) { location.replace(CAVE_URL); return; }
       if (ACC.planKnown && ACC.plan === 'none') { location.replace(CAVE_URL); return; }
-      MEMO = {}; hdrRank = -1; loadPaid(); syncNow(); render();
+      calm(() => { MEMO = {}; hdrRank = -1; loadPaid(); syncNow(); render(); });
     });
     addEventListener('visibilitychange', () => { if (document.hidden && SYNC.t) { clearTimeout(SYNC.t); SYNC.t = null; syncNow(); } });
   }

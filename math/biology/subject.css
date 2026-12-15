@@ -35,9 +35,11 @@
 .rvbtn{position:relative;gap:8px}
 .rvbtn .rv-ic{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--accent2);color:var(--accent);font-size:.9rem}
 .rvbtn b{font-family:var(--fd);margin-left:2px}
-.rvbtn.hot{border-color:var(--accent);color:var(--text);box-shadow:0 0 0 1px var(--accent),0 0 26px -6px var(--accent);animation:rvGlow 2.6s ease-in-out infinite}
+.rvbtn.hot{border-color:var(--accent);color:var(--text);box-shadow:0 0 0 1px var(--accent),0 0 18px -8px var(--accent)}
+/* its breath is a glow layer fading in and out (opacity, drawn by the compositor), not an animated box-shadow */
+.rvbtn.hot::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:0 0 30px -4px var(--accent);opacity:0;animation:rvGlow 2.6s ease-in-out infinite}
 .rvbtn.hot .rv-ic{background:var(--accent);color:var(--on-accent,#fff)}
-@keyframes rvGlow{0%,100%{box-shadow:0 0 0 1px var(--accent),0 0 18px -8px var(--accent)}50%{box-shadow:0 0 0 1px var(--accent),0 0 30px -4px var(--accent)}}
+@keyframes rvGlow{50%{opacity:1}}
 
 /* ---------- the Path card: a row per lesson on the right, each a link to its lesson; every row the same height from the
    same top on every card (2 to 6 rows), so the lessons stand level across the cards ---------- */
@@ -368,6 +370,9 @@
 @keyframes wcrack{from{stroke-dashoffset:120}to{stroke-dashoffset:0}}
 /* the rooms: a running line (the reactor, a monitor), a spinning centrifuge, the alarm of a crimson topic */
 .boss-svg .w-flow{animation:wflow 1.2s linear infinite}
+/* a running dash is drawn by the main thread and redraws the page every frame: it rests until the pointer is over its card (engine.css «MOTION AT REST») */
+.boss-svg .w-flow,.lab-scene .l-ecg{animation-play-state:paused}
+:is(.cc,.wc,.chaphead,.bosscard,.bwc,a,.lab-room):hover :is(.boss-svg .w-flow,.lab-scene .l-ecg){animation-play-state:running}
 .lab-scene .cam-alarm,.lab-svg .cam-alarm{opacity:0;animation:camAlarm 1.8s ease-in-out infinite}
 .lab-scene.dead .b-spin,.lab-svg.dead .b-spin{animation-play-state:running}
 @keyframes camAlarm{0%,100%{opacity:0}50%{opacity:.14}}

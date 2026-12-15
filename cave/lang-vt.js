@@ -42,6 +42,8 @@
   try { var ac = window.navigation && navigation.activation; fromCave = !!(ac && ac.from && isCave(ac.from.url) && ac.navigationType !== 'reload'); } catch (e) { /* no */ }
   if (mySubj && fromCave && document.head && !document.body) {
     var ex = document.createElement('link'); ex.rel = 'expect'; ex.href = '#cl-parsed'; ex.setAttribute('blocking', 'render'); document.head.appendChild(ex);
+    // and the site waits with its own work (the cloud's progress, its redrawing) until the card has landed: window.CL_CALM
+    window.CL_CALM = new Promise(function (res) { window.__clCalm = res; setTimeout(res, 3000); });
   }
   var slow = (location.hostname === '127.0.0.1' && +sessionStorage.getItem('cl-slow')) || 1;
 
@@ -64,7 +66,6 @@
     // lang's light paper is cave's own: the same grid with the same white light in the middle (the owner's wish, 2026-12-08)
     (myLang ? 'html[data-theme="light"] body{background:radial-gradient(ellipse 52% 60% at 50% 48%,#fff 50%,rgba(255,255,255,0) 100%) fixed,linear-gradient(var(--grid) 1px,transparent 1px) 0 0/46px 46px fixed,linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/46px 46px fixed,var(--bg)}\n' : '') +
     // while the card flies over a subject site nothing on that page moves (its endless motions wait, its entrances are done)
-    'html.cl-still *,html.cl-still *::before,html.cl-still *::after{animation-play-state:paused!important}\n' +
     '#cl-ghost{position:absolute;left:0;right:0;z-index:1;pointer-events:none}#cl-ghost,#cl-ghost *{animation:none!important;transition:none!important}\n' +
     'html.cl-ghosting #app{visibility:hidden}\n' +
     // the frame and the glint: elements of the page drawn once, as pictures for the transition
@@ -75,9 +76,8 @@
       'background:linear-gradient(100deg,rgba(255,255,255,0) 38%,rgba(255,255,255,.3) 47%,rgba(255,255,255,.58) 50%,rgba(255,255,255,.3) 53%,rgba(255,255,255,0) 62%)}\n' +
     // on a dark page the same light reads as a white stripe: there it is a third as bright
     '#cl-shine.dk{background:linear-gradient(100deg,rgba(255,255,255,0) 38%,rgba(255,255,255,.08) 47%,rgba(255,255,255,.16) 50%,rgba(255,255,255,.08) 53%,rgba(255,255,255,0) 62%)}\n' +
-    T + ' *{view-transition-name:none!important}\n' + T + ' #cl-shine{view-transition-name:cl-shine!important}' + T + ' #cl-frame{view-transition-name:cl-frame!important}\n' +
+    T + (mySubj ? ' #main' : ' *') + '{view-transition-name:none!important}\n' + T + ' #cl-shine{view-transition-name:cl-shine!important}' + T + ' #cl-frame{view-transition-name:cl-frame!important}\n' +
     'html.cl-filling #main *{animation:none!important;transition:none!important}\n' +
-    T + '::view-transition{background:var(--cl-paper,transparent)}\n' +
     T + '::view-transition-group(root){animation:none}\n' +
     T + '::view-transition-image-pair(root){isolation:auto}\n' +
     T + '::view-transition-old(root),' + T + '::view-transition-new(root){mix-blend-mode:normal;animation-fill-mode:both;transform-origin:50% 50%;backface-visibility:hidden}\n' +
@@ -213,13 +213,15 @@
   });
   // arriving: the page must be drawn already (cave draws its board before the first frame; lang has its copy)
   addEventListener('pagereveal', function (e) {
-    var vt = e.viewTransition; if (!vt) return;
+    var vt = e.viewTransition; if (!vt) { if (window.__clCalm) window.__clCalm(); return; }
     var act = window.navigation && navigation.activation;
     if (!document.body || !ours(act && act.from && act.from.url)) { vt.skipTransition(); return; }
     var home = onCave && document.getElementById('home'), root = document.documentElement;
     var until = vt.finished.catch(function () {});
     var drawn = onCave ? !!(home && !home.hidden) : mySubj ? fillSubj() : (ghost(until) || !!document.querySelector('#app .card.top'));
     if (mySubj) note('reveal main=' + !!(document.getElementById('main') || {}).firstElementChild + ' drawn=' + drawn);
+    var calm = function () { if (window.__clCalm) setTimeout(window.__clCalm, 30); };
+    until.then(calm);
     if (!drawn) { vt.skipTransition(); return; }
     // cave's own entrance (cards rising, bars growing) is not played: the page turns in finished
     if (home) home.getAnimations({ subtree: true }).forEach(function (a) { try { a.finish(); } catch (err) {} });
@@ -228,19 +230,21 @@
     if (mySubj && document.getAnimations) {
       // only the page's own animations: the transition's own (on its ::view-transition pictures) must run (finishing them
       // too ended the card's flight at once, 2026-12-15)
-      var done = function () { document.body.getAnimations({ subtree: true }).forEach(function (a) { var e = a.effect, t = e && e.getComputedTiming && e.getComputedTiming(); if (!t || t.iterations === Infinity || (e.pseudoElement && /view-transition/.test(e.pseudoElement))) return; try { a.finish(); } catch (err) {} }); };
-      root.classList.add('cl-still'); done();
-      var mm = new MutationObserver(done); mm.observe(document.body, { childList: true, subtree: true });
-      until.then(function () { mm.disconnect(); root.classList.remove('cl-still'); });
+      var pend = false, done = function () { pend = false; document.body.getAnimations({ subtree: true }).forEach(function (a) { var e = a.effect, t = e && e.getComputedTiming && e.getComputedTiming(); if (!t || t.iterations === Infinity || (e.pseudoElement && /view-transition/.test(e.pseudoElement))) return; try { a.finish(); } catch (err) {} }); };
+      done();
+      // looked at once a frame at most (getAnimations is not free)
+      var mm = new MutationObserver(function () { if (!pend) { pend = true; requestAnimationFrame(done); } }); mm.observe(document.body, { childList: true, subtree: true });
+      until.then(function () { mm.disconnect(); });
     }
     vt.types.add('cl'); vt.types.add(dir[1]);
     var shine = null;
-    try { root.style.setProperty('--cl-paper', (!onCave && sessionStorage.getItem('cl-paper')) || getComputedStyle(document.body).background); } catch (err) {}
+    var paper = document.createElement('style');
+    try { paper.textContent = T + '::view-transition{background:' + ((!onCave && sessionStorage.getItem('cl-paper')) || getComputedStyle(document.body).background) + '}'; document.head.appendChild(paper); } catch (err) {}
     var frame = null;
     if (dir[1] === 'cl-fwd') {
       shine = document.createElement('i'); shine.id = 'cl-shine'; if (root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches) shine.className = 'dk'; shine.setAttribute('aria-hidden', 'true'); document.body.appendChild(shine);
       frame = document.createElement('i'); frame.id = 'cl-frame'; frame.className = 'cl-frame'; frame.setAttribute('aria-hidden', 'true'); document.body.appendChild(frame);
     }
-    until.then(function () { if (shine) shine.remove(); if (frame) frame.remove(); root.style.removeProperty('--cl-paper'); });
+    until.then(function () { if (shine) shine.remove(); if (frame) frame.remove(); paper.remove(); });
   });
 })();
