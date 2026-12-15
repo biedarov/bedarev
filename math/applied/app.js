@@ -600,6 +600,7 @@
       if (n.nodeType !== 1) { if (o.nodeValue !== n.nodeValue) o.nodeValue = n.nodeValue; return; }
       [...o.attributes].forEach(x => { if (!n.hasAttribute(x.name) && !(x.name === 'style' && o.style.getPropertyValue('--mx'))) o.removeAttribute(x.name); });
       [...n.attributes].forEach(x => { if (o.getAttribute(x.name) !== x.value) o.setAttribute(x.name, x.value); });
+      if (o.__cu && o.__cu.on) { o.__cu.to = parseFloat(n.getAttribute('data-count')) || 0; return; } // still counting (countUp): it ends on the new value
       if (o.nodeName !== 'TEXTAREA') morph(o, n);
       // what the user changed lives in properties, which attributes no longer drive
       if (o === document.activeElement && o.nodeName !== 'SELECT' && o.type !== 'checkbox' && o.type !== 'radio') return;
@@ -2925,8 +2926,10 @@
     if (motionOff()) return;
     root.querySelectorAll('[data-count]').forEach(el => {
       const to = parseFloat(el.dataset.count), dec = +(el.dataset.dec || 0); if (!(to > 0)) return;
-      const t0 = performance.now(), D = 900;
-      const step = now => { const k = Math.min(1, (now - t0) / D), e = 1 - Math.pow(1 - k, 3); el.textContent = (to * e).toFixed(dec); if (k < 1) requestAnimationFrame(step); };
+      // a redraw that lands mid-count leaves the number to the count (morph), which ends on the redraw's value: before, the
+      // redraw wrote the final number and the count went on writing its own, so it fell back and rose again, 120 → 119 → 120
+      const t0 = performance.now(), D = 900, cu = el.__cu = { to, on: true };
+      const step = now => { if (!el.isConnected || el.__cu !== cu) return; const k = Math.min(1, (now - t0) / D), e = 1 - Math.pow(1 - k, 3); el.textContent = (cu.to * e).toFixed(dec); if (k < 1) requestAnimationFrame(step); else cu.on = false; };
       el.textContent = (0).toFixed(dec); requestAnimationFrame(step);
     });
   }
