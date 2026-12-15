@@ -4100,7 +4100,7 @@
         try { localStorage.setItem(SITE.studyCache, JSON.stringify({ uid: ACC.uidHint, data: STUDY })); } catch (e) { /* storage full */ }
       }
     }
-    if (ACC.planKnown && !paidReady) { paidReady = true; MEMO = {}; render(); }
+    if (ACC.planKnown && !paidReady) { paidReady = true; if (!accRedraw()) render(); } // (a plain render: progressCheck runs now)
     if (hasPlan('pro') && !Object.keys(SOL).length) {
       const { data } = await ACC.sb.from('solutions').select('id, body');
       (data || []).forEach(r => { SOL[r.id] = r.body; });
@@ -4110,6 +4110,12 @@
   }
   // the way in from the club (cave/lang-vt.js) asks the site to wait with its work until the card has landed
   const calm = f => { const c = window.CL_CALM; if (c) c.then(f); else f(); };
+  /* the first paint already used the membership this browser knew (bm_plan): the account's events redraw everything only
+     when it turned out otherwise. Each such redraw drops every memo and counts the whole site again (200 ms on a desktop,
+     three times that on a phone), and a load used to do it three times over for nothing */
+  const accSig = () => (ACC ? [ACC.plan, ACC.level, ACC.beta, (ACC.allow || []).join()].join('|') : '');
+  let drawnSig = accSig();
+  const accRedraw = () => { const s = accSig(); if (s === drawnSig) return false; drawnSig = s; MEMO = {}; hdrRank = -1; render(); return true; };
   if (ACC) {
     document.documentElement.classList.toggle('cloud', CLOUD);
     // a subscriber's study data from the last visit, so the page is right from the first paint
@@ -4118,13 +4124,13 @@
       if (ev === 'SIGNED_OUT') { location.replace(CAVE_URL); return; }
       // signed in but not (or no longer) in the club: back to the door
       if (ev === 'plan' && ACC.planKnown && ACC.plan === 'none') { location.replace(CAVE_URL); return; }
-      if (ev === 'plan') calm(() => { MEMO = {}; hdrRank = -1; loadPaid(); syncNow(); render(); });
+      if (ev === 'plan') calm(() => { accRedraw(); loadPaid(); syncNow(); });
     });
     // the session is often restored before this script has loaded, so its first events are not heard: start from what is known
     ACC.ready.then(sess => {
       if (!sess) { location.replace(CAVE_URL); return; }
       if (ACC.planKnown && ACC.plan === 'none') { location.replace(CAVE_URL); return; }
-      calm(() => { MEMO = {}; hdrRank = -1; loadPaid(); syncNow(); render(); });
+      calm(() => { if (!accRedraw()) render(); loadPaid(); syncNow(); }); // (the session is known now: a plain render shows it, on the memos)
     });
     addEventListener('visibilitychange', () => { if (document.hidden && SYNC.t) { clearTimeout(SYNC.t); SYNC.t = null; syncNow(); } });
   }
