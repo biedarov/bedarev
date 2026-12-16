@@ -756,7 +756,11 @@ document.addEventListener('click', e => { const b = e.target.closest('.grb'); if
   document.addEventListener('mouseout', e => { if (gfId && e.target.closest?.('.gbook a.gc') && !e.relatedTarget?.closest?.('.gbook a.gc')) hide(); });   // off the squares: gone at once (a short grace only for the gap between two squares)
   addEventListener('hashchange', () => hide(true)); document.addEventListener('scroll', () => gfId && hide(true), {passive: true, capture: true}); }
 /* the topic itself */
-const cellH = c => S.lang === 'de' && /[A-Za-zÄÖÜäöüß]/.test(c) && !/[А-Яа-яЁё]/.test(c) ? `<span class="say">${rich(c)}</span>` : rich(c);   // German cells can be listened to
+// an ending or prefix alone (-e, -(e)n, ¨-er, un-, ab-…) or a vowel change (a → ä) has no recording: said alone «-e» is the
+// letter name and «-er» the word «er» (16 Dec). Same test as tools/de_speak.py de_cell_silent.
+const deSilent = c => { c = c.replace(/[\[\]¨…]/g, '').trim(); if (/^[a-zäöü]{1,2}\s*→\s*[a-zäöü]{1,2}$/.test(c)) return true;
+  const p = c.split(/[,\/;]/).map(x => x.trim()).filter(Boolean); return p.length > 0 && p.every(x => x.startsWith('-') || x.endsWith('-')); };
+const cellH = c => S.lang === 'de' && /[A-Za-zÄÖÜäöüß]/.test(c) && !/[А-Яа-яЁё]/.test(c) && !deSilent(c) ? `<span class="say">${rich(c)}</span>` : rich(c);   // German cells can be listened to
 const jgTable = tb => `${tb.cap ? `<div class="jcap">${rich(tb.cap)}</div>` : ''}<div class="jtw"><table>${tb.h.some(Boolean) ? `<thead><tr>${tb.h.map(h => `<th>${rich(h)}</th>`).join('')}</tr></thead>` : ''}<tbody>${tb.r.map(r => `<tr>${r.map(c => `<td>${cellH(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 const jChip = id => JT[id] ? `<a class="jt" href="#t-${id}"><span>${rich(JT[id].t)}</span><em>${id}</em></a>` : '';
 function topicBody(id, side = true){
