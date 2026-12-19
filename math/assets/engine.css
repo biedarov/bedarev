@@ -2012,6 +2012,8 @@ html.tz-on #main{position:relative;z-index:1}
 .od-ch.s-god{background:#000;color:#fff;border-color:#fff}.od-ch.s-god>b{color:#fff;text-shadow:0 0 10px #fff}.od-ch.s-god>i>i{background:#fff}
 @media (prefers-reduced-motion:reduce){.negfx,.boss-svg .b-neg{display:none}}
 
+/* a card off the screen (engine: watchOff) holds every endless motion inside it */
+.cc-still,.cc-still::before,.cc-still::after,.cc-still *,.cc-still *::before,.cc-still *::after{animation-play-state:paused!important}
 /* ===== MOTION AT REST (2026-12-15)
    A flowing gradient (background-position) and a running dash (stroke-dashoffset) can only be drawn by the main thread, and
    while one runs anywhere on the page the browser recomputes the whole page every frame: math spent a third of its time doing

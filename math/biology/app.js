@@ -467,6 +467,7 @@
     const entering = key !== lastKey;
     // a tab inside Statistics is not a new page: no page change, no jump to the top, only the tab's body comes in
     const soft = entering && !!lastKey && view === 'stats' && lastView === 'stats';
+    if (entering && lastHash === 'book') pathY = y; // where the Path is left (see pathPlace)
     // page changes are animated both ways: the old page leaves while the new one comes in
     // a chapter's card flying into its page's header (or back) replaces the usual page change
     const tz = null; // the card-to-header animation is off: the owner wants the Path as it was (2026-11-17)
@@ -491,12 +492,13 @@
     // a sideways tab strip (Statistics on a phone) shows its open tab
     const st_ = $('.stabs .on'); if (st_) { const p = st_.parentElement; p.scrollLeft = st_.offsetLeft - (p.clientWidth - st_.offsetWidth) / 2; }
     document.querySelectorAll('[data-ks]').forEach(e => { if (keep[e.dataset.ks]) e.scrollTop = keep[e.dataset.ks]; });
-    window.scrollTo(0, entering && !soft ? 0 : y);
+    window.scrollTo(0, entering && !soft ? pathPlace() : y);
     if (soft && !motionOff()) { const tb = $('.tabbody'); if (tb) tb.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' }); }
     if (view === 'stats' && location.hash !== '#stats/' + statsTab) { try { history.replaceState(null, '', '#stats/' + statsTab); } catch (e) { /* ignore */ } }
     lastKey = key; lastView = view; lastHash = location.hash.slice(1);
     if (tz) tzRun(tz);
     if (entering) countUp(main);
+    watchOff(main);
     document.body.classList.toggle('focus', busy());
     progressCheck();
     // a seal and a note can only come once a session is finished
@@ -504,7 +506,15 @@
     if (s && view === 'practice' && !busy() && !s.lored) { s.lored = 1; afterSession(s); save(); render(); return; }
     if (HELD.length && !busy()) { clearTimeout(showOverlay.h); showOverlay.h = setTimeout(flushOverlays, 450); }
   }
-  let lastKey = '', lastView = '', lastHash = '';
+  let lastKey = '', lastView = '', lastHash = '', pathY = 0;
+  // a new page starts at its top; the Path, come back to from a chapter, stands where it was left, or with that chapter's
+  // card in the middle when it would not be seen there (it always jumped to the top: 3 300 px to scroll again on a phone)
+  function pathPlace() {
+    if (location.hash.slice(1) !== 'book' || !/^book\/./.test(lastHash)) return 0;
+    const c = ccFor(lastHash); if (!c) return 0;
+    const r = c.getBoundingClientRect(), top = r.top + window.scrollY;
+    return top >= pathY + 60 && top + r.height <= pathY + innerHeight ? pathY : Math.max(0, top - (innerHeight - r.height) / 2);
+  }
   /* ---------- the Path card that opens into its chapter's header (engine 2.0, 2026-11-17) ----------
      The header is dressed as the card (chHead), so the card simply opens: the header appears exactly where the card was,
      cut to the card's size, and its frame grows to the header's (one element, a moving window: nothing stretched, no
@@ -597,7 +607,7 @@
       if (o.nodeType !== n.nodeType || o.nodeName !== n.nodeName) { to.replaceChild(n, o); return; }
       if (n.nodeType !== 1) { if (o.nodeValue !== n.nodeValue) o.nodeValue = n.nodeValue; return; }
       [...o.attributes].forEach(x => { if (!n.hasAttribute(x.name) && !(x.name === 'style' && o.style.getPropertyValue('--mx'))) o.removeAttribute(x.name); });
-      [...n.attributes].forEach(x => { if (o.getAttribute(x.name) !== x.value) o.setAttribute(x.name, x.value); });
+      [...n.attributes].forEach(x => { const v = x.name === 'class' && o.classList.contains('cc-still') ? x.value + ' cc-still' : x.value; if (o.getAttribute(x.name) !== v) o.setAttribute(x.name, v); });
       if (o.__cu && o.__cu.on) { o.__cu.to = parseFloat(n.getAttribute('data-count')) || 0; return; } // still counting (countUp): it ends on the new value
       if (o.nodeName !== 'TEXTAREA') morph(o, n);
       // what the user changed lives in properties, which attributes no longer drive
@@ -2920,6 +2930,19 @@
   // an entrance played under it only made the browser redraw the whole page while the card flew
   let arriving = !!window.CL_CALM; if (arriving) window.CL_CALM.then(() => { arriving = false; });
   const motionOff = () => arriving || S.settings.motion === 'reduced' || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  /* a card off the screen holds its endless motion (embers, sways, blinks, puffs: class cc-still). SVG moves on the main
+     thread, not the compositor, and the Path's 22 cards kept it busy a third of the time at rest (Applied's two fifths on a
+     phone), two thirds of that for cards no one saw. morph keeps the class (see there) */
+  function watchOff(root) {
+    // a card's finite motion (its entrance) is played to its end first: frozen halfway, it had the browser restyle and lay out
+    // the whole page every frame (math's Path went from 0.2 s to 1 s of work per 2 s at rest)
+    const io = watchOff.io ?? (watchOff.io = 'IntersectionObserver' in window && new IntersectionObserver(es => es.forEach(e => {
+      const c = e.target, off = !e.isIntersecting;
+      if (off) c.getAnimations({ subtree: true }).forEach(a => { if (a.effect && a.effect.getComputedTiming().iterations !== Infinity) try { a.finish(); } catch (x) { /* an endless one */ } });
+      c.classList.toggle('cc-still', off);
+    }), { rootMargin: '150px 0px' }));
+    if (io) root.querySelectorAll('.cc, .wc, .chaphead, .bosscard, .bwc, .lab-room').forEach(c => { if (!c.__off) { c.__off = 1; io.observe(c); } });
+  }
   function countUp(root) {
     if (motionOff()) return;
     root.querySelectorAll('[data-count]').forEach(el => {
