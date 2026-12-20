@@ -676,7 +676,11 @@ function romajiToKana(input, final) {
 const toRd = s => String(s).replace(/\{[^}]*\}|\[|\]/g, '').replace(JP_RUN, m => furiTok(m).map(([t, r]) => r || t).join(''));
 const normAnswer = s => toRd(romajiToKana(String(s), true).replace(/[\s　。．.、,，？?！!「」…・]/g, '')).replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60)).replace(/は/g, 'わ').replace(/へ/g, 'え').replace(/を/g, 'お');
 const normDe = s => String(s).toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[.,!?;:«»„“"–—-]/g, ' ').replace(/\s+/g, ' ').trim();
-const writeOk = (typed, q) => { if (S.lang === 'de') { const u = normDe(typed); return !!u && [...q.a, ...(q.r || [])].some(x => normDe(x) === u); } const u = normAnswer(typed); return !!u && [...q.a, ...(q.r || [])].some(x => normAnswer(x) === u); };
+// equally correct Japanese: ごろ = ごろに, へ = に before «go / come / return», いえ = うち, «私は» at the start may be left out;
+// an extra は after 明日 / 昨日 / 毎日 … is fine too (a missing one is not: in some topics は is the point). Kana here are already normalised (は→わ, へ→え)
+const JA_WHEN_WA = /(あした|きのう|きょう|けさ|こんばん|まいにち|まいばん|まいあさ|しゅうまつ|せんしゅう|らいしゅう|らいねん)わ/g;
+const jaSame = k => k.replace(/^わたしわ/, '').replace(/ごろに/g, 'ごろ').replace(/(^|[^い])いえ(?=[にでえお])/g, '$1うち').replace(/え(?=いっしょに|い[きくっかけこ]|かえ[りるっらろ]|き[まてた]|く[るれ]|こ[ならよ])/g, 'に');
+const writeOk = (typed, q) => { if (S.lang === 'de') { const u = normDe(typed); return !!u && [...q.a, ...(q.r || [])].some(x => normDe(x) === u); } const u = normAnswer(typed); return !!u && [...q.a, ...(q.r || [])].some(x => { const w = normAnswer(x); return w === u || jaSame(w) === jaSame(u) || jaSame(w) === jaSame(u.replace(JA_WHEN_WA, '$1')); }); };
 // phone: while typing, the question card is exactly the part of the screen above the keyboard
 if (window.visualViewport) { const vvFit = () => { const on = document.activeElement?.id === 'wa'; document.documentElement.style.setProperty('--vvh', (on ? visualViewport.height : innerHeight) + 'px'); if (on && innerWidth <= 860) window.scrollTo(0, 0); };
   visualViewport.addEventListener('resize', vvFit); document.addEventListener('focusin', () => setTimeout(vvFit, 250)); document.addEventListener('focusout', () => setTimeout(vvFit, 120)); }
