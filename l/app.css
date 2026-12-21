@@ -677,3 +677,8 @@ body.sess nav{display:none} body.sess .pbar{top:env(safe-area-inset-top,0px)!imp
   .wl{margin-inline:calc(-1 * var(--gut));padding-inline:16px;overflow-y:auto;overscroll-behavior:contain}
   .wl .list{height:auto;overflow:visible} .wl .side{position:sticky;top:0}
 }
+/* Lang 2.0 (the owner only): the switch between lang and Lang 2.0, bottom right */
+.v2sw{position:fixed;right:max(12px,env(safe-area-inset-right,0px));bottom:max(12px,env(safe-area-inset-bottom,0px));z-index:60;display:flex;gap:2px;padding:2px;border-radius:10px;border:1px solid var(--line);background:var(--c2);box-shadow:var(--sh)}
+.v2sw button{height:26px;padding:0 9px;border:0;border-radius:8px;background:none;font:800 10.5px/1 var(--display);letter-spacing:.04em;color:var(--mute)}
+.v2sw button[aria-pressed="true"]{background:var(--c1);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+body.wfull .v2sw{display:none}
