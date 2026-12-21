@@ -30,7 +30,8 @@ p{margin:0}
 @keyframes pop{from{transform:scale(0)}to{transform:none}}
 @keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
 .in{animation:rise .55s var(--ease) both}
-main{max-width:1240px;margin:0 auto;height:calc(100vh - 40px - env(safe-area-inset-top,0px));padding-block:20px;display:flex;flex-direction:column}
+:root{--navh:52px}   /* the top row with cave's panel */
+main{max-width:1240px;margin:0 auto;height:calc(100vh - var(--navh) - env(safe-area-inset-top,0px));padding-block:20px;display:flex;flex-direction:column}
 main>*{flex:1;min-height:0}
 /* page transitions: one calm crossfade, the nav stays put */
 nav{view-transition-name:topnav}
@@ -41,13 +42,20 @@ nav{view-transition-name:topnav}
 .pv{transition:opacity .18s ease,transform .25s var(--ease)}
 .pv.fade{opacity:0;transform:translateY(8px)}
 
-nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;display:grid;grid-template-columns:repeat(5,1fr);align-items:center;height:40px;max-width:1240px;margin:0 auto}
+nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;height:var(--navh);max-width:1240px;margin:0 auto}
 nav::before{content:"";position:absolute;inset:0 -100vw -22px;z-index:-1;pointer-events:none;background:linear-gradient(to bottom,var(--bg) 0%,color-mix(in srgb,var(--bg) 92%,transparent) 45%,color-mix(in srgb,var(--bg) 55%,transparent) 75%,transparent 100%)}   /* black (dark) or white (light) fading down into transparency */
 nav a,nav button{justify-self:center;background:none;border:0;padding:4px 6px;font-size:12.5px;font-weight:700;color:var(--mute);position:relative;transition:color .2s}
 nav a:hover,nav button:hover,nav a[aria-current]{color:var(--ink)}
 nav a[aria-current]::after{content:"";position:absolute;left:6px;right:6px;bottom:-1px;height:2px;border-radius:2px;background:var(--ink);animation:grow .35s var(--ease)}
 nav .brand{overflow:clip;overflow-clip-margin:3px;white-space:nowrap;font-family:var(--display);font-size:14px;font-weight:800;color:var(--ink);letter-spacing:-.02em}
-.bw{justify-self:center;position:relative;display:flex;justify-content:center}
+.bw{justify-self:start;position:relative;z-index:2;display:flex;justify-content:center;padding-left:4px}
+/* Lang 2.0 (2026-12-21, the owner): the panel is cave's panel as it is (cave/index.html .hnav), only in the middle */
+nav .hnav{display:flex;width:max-content;gap:2px;padding:3px;border:1px solid var(--line);border-radius:14px;background:var(--c1);box-shadow:0 12px 26px -20px rgba(0,0,0,.45)}
+nav .hnav a,nav .hnav button{justify-self:auto;display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 12px 0 10px;border-radius:11px;font:800 12px var(--ui);color:var(--mute);transition:background .2s,color .2s,transform .15s}
+nav .hnav svg{width:15px;height:15px;flex:none}
+nav .hnav a:hover,nav .hnav button:hover,nav .hnav a[aria-current]{background:var(--c2);color:var(--ink)}
+nav .hnav a:active,nav .hnav button:active{transform:scale(.96)}
+nav .hnav a[aria-current]::after{display:none}
 .bw::after{content:"";position:absolute;left:-60px;right:-60px;top:100%;height:16px}
 .menu{position:absolute;top:calc(100% + 10px);left:50%;display:flex;gap:3px;padding:5px;border-radius:16px;border:1px solid color-mix(in srgb,var(--ink) 16%,transparent);
   background:color-mix(in srgb,var(--ink) 7%,var(--c1));box-shadow:0 24px 50px -18px rgba(0,0,0,.6),0 0 0 6px color-mix(in srgb,var(--bg) 70%,transparent);
@@ -396,7 +404,7 @@ select,input[type=text]{font:inherit;font-weight:600;height:34px;padding:0 10px;
   .gk{height:auto;overflow:visible} .gkw{height:auto}
   .gtop,.gbooks{grid-template-columns:1fr} .gplan{padding:22px} .gplan h1{font-size:26px}
   .grow{grid-template-columns:18px minmax(0,1fr) 34px;padding:10px 18px} .grow .gcs{grid-column:2/4;justify-content:flex-start} .grow .p{grid-row:1;grid-column:3} .gc{width:18px;height:18px}
-  .pbar{top:calc(40px + env(safe-area-inset-top,0px));padding:10px 16px} .gmet{grid-template-columns:1fr 1fr}
+  .pbar{top:calc(var(--navh) + env(safe-area-inset-top,0px));padding:10px 16px} .gmet{grid-template-columns:1fr 1fr}
   .gfoot{flex-direction:column;align-items:stretch;padding:12px 16px} .gk2{display:none}
 }
 
@@ -546,8 +554,10 @@ body.wfull{background-image:none!important}
 
 /* phone: home and grammar fit one screen; Word List | brand | Lessons; statistics and settings stay on the computer */
 @media (max-width:600px){
-  nav{grid-template-columns:1fr auto 1fr;padding:0 14px}
-  nav a[data-tab="words"]{order:1;justify-self:start} nav .bw{order:2} nav a[data-tab="lessons"]{order:3;justify-self:end}
+  /* the name above the panel, both in the middle (as cave's greeting above its panel) */
+  :root{--navh:88px}
+  nav{grid-template-columns:1fr;align-content:center;row-gap:8px;padding:0 14px}
+  nav .bw{justify-self:center;padding:0} nav .hnav{justify-self:center}
   nav a[data-tab="stats"],nav #gear{display:none}
   nav a,nav button{font-size:12.5px;padding:4px 2px}
   main{padding-block:8px 14px}
@@ -588,7 +598,7 @@ body.wfull{background-image:none!important}
 .jp .row.nr .cells{grid-column:span 2}
 /* phone: pages fill the screen instead of stopping half way; word rows show word and meaning */
 @media (max-width:600px){
-  main.home>.stack{min-height:calc(100dvh - 66px - env(safe-area-inset-top,0px));display:flex;flex-direction:column;margin:0}
+  main.home>.stack{min-height:calc(100dvh - var(--navh) - 26px - env(safe-area-inset-top,0px));display:flex;flex-direction:column;margin:0}
   main.home .plan{flex:none;display:flex;flex-direction:column;align-items:stretch;gap:16px} main.home .plan .tasks{flex:none;display:flex;flex-direction:column;gap:14px}
   main.home .plan .grp{display:flex;flex-direction:column;gap:6px;flex:none} main.home .plan .grp .gh{margin-bottom:0}
   main.home .plan .grp>.task{flex:none;height:54px}
@@ -681,4 +691,4 @@ body.sess nav{display:none} body.sess .pbar{top:env(safe-area-inset-top,0px)!imp
 .v2sw{position:fixed;right:max(12px,env(safe-area-inset-right,0px));bottom:max(12px,env(safe-area-inset-bottom,0px));z-index:60;display:flex;gap:2px;padding:2px;border-radius:10px;border:1px solid var(--line);background:var(--c2);box-shadow:var(--sh)}
 .v2sw button{height:26px;padding:0 9px;border:0;border-radius:8px;background:none;font:800 10.5px/1 var(--display);letter-spacing:.04em;color:var(--mute)}
 .v2sw button[aria-pressed="true"]{background:var(--c1);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
-body.wfull .v2sw{display:none}
+body.wfull .v2sw,body.sess .v2sw{display:none}   /* never over the question screen's buttons */
