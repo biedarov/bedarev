@@ -1865,6 +1865,11 @@ html.tz-on #main{position:relative;z-index:1}
 /* ----- whole exam questions (2026-11-23): the parts of the topic or chapter marked on the whole picture ----- */
 .wq{position:relative}
 .wq img{display:block;width:100%;height:auto}
+/* a phone: a tapped whole question opens big (engine: #wqzoom), scrolled both ways, a tap closes it */
+@media (pointer:coarse){.wq img{cursor:zoom-in}}
+#wqzoom{position:fixed;inset:0;z-index:300;overflow:auto;display:flex;align-items:safe center;background:#fff;touch-action:pan-x pan-y pinch-zoom;overscroll-behavior:contain;cursor:zoom-out}
+#wqzoom img{display:block;flex:none;max-width:none;height:auto}
+#wqzoom .wqz-x{position:fixed;top:max(10px,env(safe-area-inset-top));right:10px;width:40px;height:40px;border-radius:50%;border:1px solid #0002;background:#fffe;color:#111;font-size:18px;box-shadow:0 4px 14px -6px #0006}
 .wq-m{position:absolute;left:-6px;right:-4px;border-left:4px solid var(--accent);background:color-mix(in oklab,var(--accent) 7%,transparent);border-radius:3px;pointer-events:none}
 .wq-m b{position:absolute;left:-4px;top:0;transform:translateX(-100%);font:600 10px/1 ui-monospace,monospace;color:var(--accent);background:var(--bg);padding:2px 3px;border-radius:3px;opacity:.9}
 .wqbar{display:flex;gap:10px;align-items:flex-start;padding:9px 12px;margin-bottom:8px;border:1px solid var(--border);border-radius:10px;background:var(--panel);font-size:.86rem;line-height:1.4}

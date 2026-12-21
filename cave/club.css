@@ -241,6 +241,8 @@ html[lang="en"] .ck-lvs button.is::after{content:"now"}
 .dk .st.tip{color:var(--ink)}
 @media (max-width:700px){.dk{padding-top:56px}.dk-name{font-size:26px}}
 @media (prefers-reduced-motion:reduce){.dk-c,.dk-c .pass{transition-duration:.01s}.dk-c.nudge .pass{animation:none}}
-@media (max-width:980px){.ck-pf{grid-template-columns:1fr}.ck-pl{position:static}.ck-scene .pass{--pw:min(340px,88vw);max-width:340px}.ck-tpw{grid-template-columns:1fr}.ck-tbig{position:static}.ck-sites{grid-template-columns:1fr}}
+@media (max-width:980px){.ck-pf{grid-template-columns:1fr}.ck-pl{position:static}.ck-scene .pass{--pw:min(340px,100cqw);max-width:340px;margin-inline:auto}.ck-tpw{grid-template-columns:1fr}.ck-tbig{position:static}.ck-sites{grid-template-columns:1fr}}
+/* a phone: the card fills its column, over its shadow (it stood left with a gap on the right, 2026-12-21) */
+@media (max-width:620px){.ck-scene .pass{--pw:100cqw;max-width:none}}
 @media (max-width:700px){.sheet.club .top{flex-wrap:wrap}.ck-nav{order:3;width:100%}.ck-st{min-width:calc(50% - 5px);padding:12px 14px;flex-wrap:wrap}.ck-st:first-child{min-width:100%}.ck-st b{font-size:20px}.ck-grid{grid-template-columns:1fr 1fr;gap:10px}.ck-m,.ck-f{padding:10px;border-radius:18px}.ck-mi small{display:none}.ck-ranks{display:none}.ck-so{width:100%}.ck-steps{grid-template-columns:1fr 1fr}}
 @media (prefers-reduced-motion:reduce){.ck-ev,.ck-sb i{animation:none}.ck-flat,.ck-tkt{transition:none}}

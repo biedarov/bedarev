@@ -653,6 +653,25 @@
     const bars = on.length ? ps.filter(x => hit(x[0]) && x[2] > x[1]).map(([k, a, b]) => `<i class="wq-m" style="top:${(100 * a / H).toFixed(3)}%;height:${(100 * (b - a) / H).toFixed(3)}%" title="${esc(partName(k))}"></i>`).join('') : '';
     return `<div class="wq">${imgTag(src, size, alt)}${bars}</div>`;
   }
+  /* a phone: a tap on a whole question's picture opens it big (twice the screen's width, scrolled to where it was tapped;
+     pinch still works), a tap or Esc closes it. Only a tap: a scroll or a pinch is no click, and the rating's buttons are
+     elsewhere, so nothing of the rating is in its way (2026-12-21: pictures only grew by pinching) */
+  const wqCoarse = () => matchMedia('(pointer:coarse)').matches;
+  document.addEventListener('click', e => {
+    const img = e.target.closest && e.target.closest('.wq img');
+    if (!img || !img.currentSrc || !wqCoarse() || document.getElementById('wqzoom')) return;
+    const r = img.getBoundingClientRect(), fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height;
+    const z = document.createElement('div'); z.id = 'wqzoom'; z.setAttribute('role', 'dialog'); z.setAttribute('aria-label', L('Картинка крупно', 'The picture, big'));
+    const w = Math.round(Math.min(img.naturalWidth || 1078, innerWidth * 2));
+    z.innerHTML = `<img src="${esc(img.currentSrc)}" alt="${esc(img.alt || '')}" style="width:${w}px"><button class="wqz-x" aria-label="${L('Закрыть', 'Close')}">✕</button>`;
+    document.body.appendChild(z); document.body.style.overflow = 'hidden';
+    const big = z.querySelector('img'), place = () => { z.scrollLeft = Math.max(0, fx * big.offsetWidth - innerWidth / 2); z.scrollTop = Math.max(0, fy * big.offsetHeight - innerHeight / 2); };
+    if (big.complete) place(); else big.addEventListener('load', place, { once: true });
+    z.addEventListener('click', ev => { ev.stopPropagation(); wqClose(); });
+  });
+  function wqClose() { const z = document.getElementById('wqzoom'); if (!z) return; z.remove(); if (!document.querySelector('#modal:not(.hidden)')) document.body.style.overflow = ''; }
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.getElementById('wqzoom')) { e.stopImmediatePropagation(); e.preventDefault(); wqClose(); } }, true);
+  window.addEventListener('hashchange', wqClose);
   // what the marks mean, above a whole question
   function wholeBar(q, keep, ctx) {
     if (!keep || !keep.length) return '';
