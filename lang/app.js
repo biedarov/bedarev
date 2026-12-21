@@ -1713,7 +1713,7 @@ const PC = () => matchMedia('(hover: hover) and (pointer: fine)').matches;   // 
    On bedarev.com/l/ every language has its own address (data-site is set there); on claude.ai it is only a state. */
 const LANGS = {zh: 'mandarin', de: 'german', ja: 'japanese'}, LK = Object.keys(LANGS);
 const SITE = document.documentElement.dataset.site;
-const LBASE = /^\/l\/2\//.test(location.pathname) ? '/l/2/' : '/l/';   // Lang 2.0 lives at /l/2/<language>/
+const LBASE = /^\/lang\//.test(location.pathname) ? '/lang/' : '/l/';   // Lang 2.0 lives at /lang/<language>/
 /* opened from the iPhone home screen: the app lives at the address it was added from. Moving to /l/german/ would leave it
    (iOS then shows a bar with ✕ and the site's address), so there the language changes without changing the address,
    and the app opens on the language used last. */
@@ -1766,12 +1766,12 @@ if (SITE) addEventListener('popstate', () => { const k = LK.find(x => location.p
 setLang((STANDALONE ? S.lang : SITE) || S.lang || 'zh'); brandTo(LANGS[S.lang]);
 /* Lang 2.0 (2026-12-21): only the owner (the Patriarch of cave) sees it. One button goes between lang and Lang 2.0 on the
    same language and the same page, to compare them (also Numpad 0 on the computer). Both keep one progress (localStorage). */
-{ const OWNER = '6cb182ec-1141-4d99-bff6-c6c9aa7941f2', V2 = /^\/l\/2\/|\/v2\.html$/.test(location.pathname);
+{ const OWNER = '6cb182ec-1141-4d99-bff6-c6c9aa7941f2', V2 = /^\/lang\/|\/v2\.html$/.test(location.pathname);
   const owner = () => { if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) return true;
     try { const t = JSON.parse(localStorage.getItem('sb-esaapwjyheyfmxcsndjf-auth-token') || 'null'), me = JSON.parse(localStorage.getItem('cave-self') || 'null');
       return !!((t && t.user && t.user.id === OWNER) || (me && me.uid === OWNER)); } catch (e) { return false; } };
   if (owner()) {
-    const go = () => location.href = (SITE ? (V2 ? '/l/' : '/l/2/') + LANGS[S.lang] + '/' : location.pathname.replace(/[^/]*$/, V2 ? '' : 'v2.html')) + location.hash;
+    const go = () => location.href = (SITE ? (V2 ? '/l/' : '/lang/') + LANGS[S.lang] + '/' : location.pathname.replace(/[^/]*$/, V2 ? '' : 'v2.html')) + location.hash;
     const w = document.createElement('div'); w.className = 'v2sw'; w.setAttribute('role', 'group'); w.setAttribute('aria-label', 'Версия lang');
     w.innerHTML = `<button aria-pressed="${!V2}">1.0</button><button aria-pressed="${V2}">2.0</button>`;
     w.onclick = e => { const b = e.target.closest('button'); if (b && b.getAttribute('aria-pressed') !== 'true') go(); };
