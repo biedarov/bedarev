@@ -263,31 +263,67 @@ function homePlan(lang){
         : `<div class="task done"><span class="chk">${I.chk}</span><b>Грамматика готова</b><span class="r"><span>${learnedN(lang)} из ${gTopics(lang).length}</span></span></div>`}</div></div></section>`;
 }
 /* the world: one started word = one open cell; the script comes only when it is needed */
-const WORLD = '/lang/world/', WORLD_V = 42; let worldP = null;
+const WORLD = '/lang/world/', WORLD_V = 45; let worldP = null; const worldJs = () => worldP ??= new Promise((ok, no) => { const c = document.createElement('script'); c.src = WORLD + 'world.js?v=' + WORLD_V; c.onload = ok; c.onerror = no; document.head.append(c); });
 function world(lang = S.lang){
   const s = $('#wslot'); if (!s || lang === 'ja' && !JA || lang === 'de' && !DE || !s.offsetWidth) return;   // hidden in a narrow window: comes with the resize
-  (worldP ??= new Promise((ok, no) => { const c = document.createElement('script'); c.src = WORLD + 'world.js?v=' + WORLD_V; c.onload = ok; c.onerror = no; document.head.append(c); })).then(() => LangWorld.mount(s, wordStats(lang).known, lang)).catch(() => { worldP = null; });
+  worldJs().then(() => LangWorld.mount(s, wordStats(lang).known, lang)).then(v => { if (!v) return; if (COVER) uncover(v); if (wantMap) { wantMap = false; growMap(v); } }).catch(() => { worldP = null; });
 }
+/* The way from cave (22 Dec, the owner: «просто cave и моментально картинка lang»). Every visit to the home page leaves a picture of it in this browser
+   (lcm-shot-<language>: its HTML and the drawn map); script #boot puts it up before the first paint, the real page takes its place without a change. */
+let COVER = window.LB?.cover || null, coverJw = null, shotT = 0, wantMap = false;
+const SHOT_V = window.LB?.v || '';
+function coverMap(){ const s = $('#wslot'); if (!COVER || !s) return; coverJw ??= window.LB.jw; s.before(COVER); s.classList.add('cover'); if (coverJw && !s.firstChild) s.append(coverJw); }
+function uncover(v){ const t0 = Date.now(); let n = 0; const go = () => { if (!COVER) return; if (document.prerendering) return document.addEventListener('prerenderingchange', () => setTimeout(go, 60), {once: true});
+    if ((v.busy?.() || n < 3) && Date.now() - t0 < 5000 + (window.LB.act || 0)) { n = v.busy?.() ? 0 : n + 1; return setTimeout(go, 40); }
+    const s = $('#wslot'), c = COVER; COVER = coverJw = null; if (!s) return c.remove(); s.classList.add('lit'); setTimeout(() => { c.remove(); s.classList.remove("cover", "lit"); }, 640); }; go(); }
+function shotLater(ms = 4000){ clearTimeout(shotT); shotT = setTimeout(takeShot, ms); }
+function takeShot(){
+  const v = window.LangWorld?.view, s = $('#wslot'), hn = $('.hnav'); if (!s || !app.classList.contains('home') || innerWidth < 861) return;
+  if (document.hidden || COVER || !v || v.el.parentNode !== s || v.busy() || v.cam.mode !== 'near' || $('.pfly') || !hn || hn.parentNode.id !== 'hslot') return shotLater(5000);
+  const cs = $$('canvas', s), k = Math.min(1, 1000 / cs[0].width), c = document.createElement('canvas'); c.width = Math.round(cs[0].width * k); c.height = Math.round(cs[0].height * k); const g = c.getContext('2d', {willReadFrequently: true}); let left = 12;
+  const grab = () => { if (!s.isConnected) return; v.put(s, wordStats(S.lang).known); requestAnimationFrame(() => {   // right after the map has drawn its frame: only then its picture can be read
+    g.clearRect(0, 0, c.width, c.height); cs.forEach(x => g.drawImage(x, 0, 0, c.width, c.height)); if (g.getImageData(c.width >> 1, c.height >> 1, 1, 1).data[3] < 250) { if (left--) setTimeout(grab, 30); return; }
+    const a = app.cloneNode(true), w = a.querySelector('#wslot'); a.querySelector('#hslot').innerHTML = ''; w.classList.remove('lit'); w.classList.add('cover');
+    a.querySelectorAll('img').forEach(i => i.setAttribute('decoding', 'sync')); w.insertAdjacentHTML('beforebegin', '<img class="mshot" alt="" decoding="sync" data-s="@@">');
+    const html = a.innerHTML, sw = $('.v2sw'), o = {v: SHOT_V, html: html.replace('data-s="@@"', () => 'src="' + c.toDataURL('image/webp', .82) + '"'), sw: sw ? sw.outerHTML : '', css: $('#jw-css')?.textContent || ''};
+    try { localStorage.setItem('lcm-shot-' + S.lang, JSON.stringify(o)); } catch (e) { ['zh', 'ja', 'de'].forEach(l => localStorage.removeItem('lcm-shot-' + l)); }   // no room: only his progress matters
+  }); };
+  grab();
+}
+/* Map in the panel: the world over the whole screen; closing it (its button, Esc, back) leaves the home page as it stood */
+const growMap = v => setTimeout(() => { if (location.hash !== '#map' || v.el.classList.contains('full')) return; v.el.querySelector('.big')?.click();
+  const o = new MutationObserver(() => { if (v.el.classList.contains('full')) return; o.disconnect(); if (location.hash === '#map') { history.replaceState(null, '', '#home'); routeLast = 'map'; routeCur = 'home'; tabs('home'); } }); o.observe(v.el, {attributes: true, attributeFilter: ['class']}); }, 30);
+function mapPage(){ if (!$('#wslot')) { wantMap = true; return home(); } const v = window.LangWorld?.view; if (v && v.el.isConnected) growMap(v); else { wantMap = true; world(); } }
 /* the narrow column of statistics. Levels: the same numbers as the worlds of words (world/plan.json, world/de|zh/plan.json) */
 const WLV = {ja: [['N5', 800], ['N4', 700], ['N3', 2000], ['N2', 2500], ['N1', 4000]], de: [['A1', 1001], ['A2', 1109], ['B1', 1575], ['B2', 1808], ['C1', 2500], ['C2', 3007]], zh: [['HSK 1', 300], ['HSK 2', 200], ['HSK 3', 500], ['HSK 4', 1000], ['HSK 5', 1600], ['HSK 6', 1800], ['HSK 7–9', 5600]]};
 function wayOf(lang){ const n = wordStats(lang).known, L = WLV[lang]; let a = 0; for (let i = 0; i < L.length; i++) { const b = a + L[i][1]; if (n < b || i === L.length - 1) return {n: Math.min(n, b), a, b, lv: L[i][0], next: L[i + 1]?.[0]}; a = b; } }
 function tcol(lang){
-  const w = wayOf(lang), t = today(), A = AK?.langs?.[lang], on = akOn() ? A : null, rd = A?.rd, d7 = Array.from({length: 7}, (_, i) => addDays(t, i - 6)), v = d7.map(d => dayT(d, lang)), mx = Math.max(1800, ...v), sum = v.reduce((a, x) => a + x, 0);
+  const w = wayOf(lang), t = today(), A = AK?.langs?.[lang], on = akOn() ? A : null, rd = A?.rd, hh = x => Math.max(6, x / mx * 100).toFixed(0), d7 = Array.from({length: 7}, (_, i) => addDays(t, i - 6)), v = d7.map(d => dayT(d, lang)), mx = Math.max(1800, ...v), sum = v.reduce((a, x) => a + x, 0);
   const st = lang === 'zh' ? WORDS.map(stZh) : ((lang === 'ja' ? JA : DE)?.words || []).map(x => x.s || 'new'), nn = st.filter(x => x === 'new').length, nl = st.filter(x => x === 'learning').length, nk = st.length - nn - nl;
   const days = Object.keys(S.time).filter(d => dayT(d, lang) >= 60), best = Math.max(0, ...days.map(d => dayT(d, lang))), all = k => Object.keys(S.time).reduce((a, d) => a + sec(d, k, lang), 0);
-  let run = dayT(t, lang) >= 60 ? 1 : 0; for (let d = addDays(t, -1); dayT(d, lang) >= 60; d = addDays(d, -1)) run++;   // days in a row; today counts as soon as there is a minute of it
-  const over = ds => rd ? ds.reduce((o, d) => (rd[d] || []).forEach((x, i) => o[i] += x) || o, [0, 0, 0, 0]) : null, T = on && over([t]), W = over(d7), ok = x => x && x[2] ? pct(x[3] / x[2]) : null;   // Anki by day: answers, «again», reviews, reviews right
+  const over = ds => rd ? ds.reduce((o, d) => (rd[d] || []).forEach((x, i) => o[i] += x) || o, [0, 0, 0, 0]) : null, T = on && over([t]), ok = x => x && x[2] ? pct(x[3] / x[2]) : null, keep = ok(over(d7));   // keep = what he still knew at the reviews of the last seven days; Anki by day: answers, «again», reviews, reviews right
   const since = A?.since, pace = since != null ? since / Math.max(1, dIdx(LP()[lang].start, t) + 1) : null, gone = lang === 'zh' ? on?.intro : lang === 'ja' ? (on?.wIntro != null ? on.wIntro + (on.kIntro || 0) : null) : on?.wIntro;
-  const un = (x, u, p = 0) => x == null ? '—' : txN(x, p).replace(',', '.') + (u ? `<small>${u}</small>` : ''), ln = (n, x, c, low) => `<div class="ln${low ? ' low' : ''}">${c ? `<i style="--c:${c}"></i>` : ''}${n}<b>${x}</b></div>`, n4 = (x, n) => `<div><b>${x}</b><span>${n}</span></div>`;
-  const kinds = [['Anki', all('anki'), 'var(--ink)'], ['грамматика', all('gram'), 'var(--mute)'], [lang === 'zh' ? 'фонетика' : 'слова', lang === 'zh' ? all('phon') : all('self'), 'var(--dim)']];
-  return `<a class="card tcol" href="#stats" aria-label="Статистика">
-    <div class="g"><div class="hd"><b>Слова</b><span>${txN(st.length)}</span></div><div class="sp"><i style="--v:${nk};--c:var(--ink)"></i><i style="--v:${nl};--c:var(--mute)"></i><i style="--v:${nn};--c:var(--line)"></i></div>
-      ${ln('знаю', txN(nk), 'var(--ink)')}${ln('учу', txN(nl), 'var(--mute)')}${ln('новые', txN(nn), 'var(--dim)')}${ln('знаю давно, от 21 дня', un(A?.mat))}${ln(w.next ? 'до ' + w.next : 'до конца', txN(w.b - w.n))}</div>
-    <div class="g"><div class="hd"><b>Сегодня</b></div><div class="n4">${n4(un(T ? T[0] : on?.rated), 'ответов')}${n4(un(ok(T), '%'), 'верно')}${n4(un(gone), 'новых')}${n4(un(dayT(t, lang) / 60, 'мин'), 'время')}</div></div>
-    <div class="g"><div class="hd"><b>Неделя</b><span>${h2(sum, 1)} ч</span></div><div class="bs">${v.map((x, i) => `<i class="${i === 6 ? 't' : x ? '' : 'z'}" style="height:${Math.max(8, x / mx * 100).toFixed(0)}%;animation-delay:${200 + i * 45}ms" title="${d7[i].slice(8)}.${d7[i].slice(5, 7)} · ${Math.round(x / 60)} мин"></i>`).join('')}</div><div class="ds">${d7.map((d, i) => `<span${i === 6 ? ' class="t"' : ''}>${'вс пн вт ср чт пт сб'.split(' ')[new Date(d + 'T12:00:00').getDay()]}</span>`).join('')}</div>
-      ${ln('в среднем за день', un(sum / 420, 'мин'))}${ln('ответов', un(W?.[0]))}${ln('верно', un(ok(W), '%'))}</div>
-    <div class="g"><div class="hd"><b>Всего</b><span>${h2(kinds.reduce((a, k) => a + k[1], 0), 1)} ч</span></div>
-      ${kinds.filter((k, i) => i < 2 || k[1] >= 180).map(k => ln(k[0], un(k[1] / 3600, 'ч', 1), k[2])).join('')}${ln('дней занятий', days.length, '', 1)}${ln('дней подряд', run)}${ln('лучший день', un(best / 60, 'мин'), '', 1)}${pace != null ? ln('новых в день', un(pace, '', 1)) : ''}</div></a>`;
+  const un = (x, u, p = 0) => x == null ? '—' : txN(x, p).replace(',', '.') + (u ? `<small>${u}</small>` : ''), n3 = (x, n) => `<div><b>${x}</b><span>${n}</span></div>`;
+  const kinds = [['Anki', all('anki')], ['граммат.', all('gram')], [lang === 'zh' ? 'фонетика' : 'слова', lang === 'zh' ? all('phon') : all('self')]];
+  return `<a class="card lqk" id="lqk" href="#lq">${lqHtml}</a><div class="tcol">
+    <a class="card wk" href="#stats" aria-label="Неделя и сегодня" title="В среднем ${Math.round(sum / 420)} мин в день"><div class="n3">${n3(un(T ? T[0] : on?.rated), 'ответов')}${n3(un(ok(T), '%'), 'верно')}${n3(un(gone), 'новых')}</div>
+      <div class="bs">${v.map((x, i) => `<i class="${i === 6 ? 't' : x ? '' : 'z'}" style="height:${hh(x)}%;animation-delay:${200 + i * 45}ms" title="${d7[i].slice(8)}.${d7[i].slice(5, 7)} · ${Math.round(x / 60)} мин"></i>`).join('')}<em style="--h:${hh(v[6])}">${Math.round(v[6] / 60)} м</em></div><div class="ds">${d7.map((d, i) => `<span${i === 6 ? ' class="t"' : ''}>${'вс пн вт ср чт пт сб'.split(' ')[new Date(d + 'T12:00:00').getDay()]}</span>`).join('')}</div></a>
+    <a class="card" href="#stats" aria-label="Слова"><div class="hd"><b>Слова</b><span>${txN(st.length)}</span></div><div class="sp"><i style="--v:${nk};--c:var(--ink)"></i><i style="--v:${nl};--c:var(--mute)"></i><i style="--v:${nn};--c:var(--line)"></i></div>
+      <div class="n3">${n3(txN(nk), 'знаю')}${n3(txN(nl), 'учу')}${n3(txN(w.b - w.n), w.next ? 'до ' + w.next : 'до конца')}</div><div class="n3 low">${n3(txN(nn), 'не начато')}${n3(un(A?.mat), '21+ дней')}${n3(un(pace, '', 1), 'в день')}</div></a>
+    <a class="card" href="#stats" aria-label="Всего"><div class="hd"><b>Всего</b><span>${h2(kinds.reduce((a, k) => a + k[1], 0), 1)} ч</span></div><div class="n3">${kinds.map(k => n3(un(k[1] / 3600, 'ч', 1), k[0])).join('')}</div>
+      <div class="n3">${n3(days.length, 'занятий')}${n3(un(keep, '%'), 'удержание')}${n3(un(best / 60, 'м'), 'рекорд')}</div></a></div>`;
+}
+/* the LQ (site40/lq): his own languages are kept in the settings (they sync); the three of the site count themselves by the words he knows */
+const LQ = '/lang/lq/', LQ_V = 2; let lqP = null;
+const LQ0 = [{id: 'ru', lv: 'nat'}, {id: 'uk', lv: 'nat'}, {id: 'en', lv: 'C1'}, {id: 'de', lv: 'auto'}, {id: 'ja', lv: 'auto'}, {id: 'zh', lv: 'auto'}];
+const lqRows = () => Array.isArray(S.settings.lq) && S.settings.lq.length ? S.settings.lq : LQ0;
+const lqWords = () => { const k = a => (a || []).filter(x => x && x !== 'new' && x !== 'learning').length; return {de: k(DE?.words.map(w => w.s)), ja: k(JA?.words.map(w => w.s)), zh: k(WORDS.map(stZh))}; };
+const lqLib = () => lqP ??= Promise.all([loadJa(), loadDe(), new Promise((ok, no) => { const c = document.createElement('script'); c.src = LQ + 'lq.js?v=' + LQ_V; c.onload = ok; c.onerror = no; document.head.append(c); })]).catch(e => { lqP = null; throw e; });
+let lqHtml = window.LB?.lqk || '';
+const lqCard = () => { const el = $('#lqk'); if (el && el.offsetWidth) lqLib().then(() => LangLQ.card(el, lqRows(), lqWords())).then(() => { lqHtml = el.innerHTML; }).catch(() => {}); };
+let lqFit = null;
+function lqPage(){
+  show('<div class="lqpg"></div>', 'axwide', () => { const el = $('.lqpg'); lqLib().then(() => LangLQ.page(el, {rows: lqRows(), words: lqWords(), way: id => { const w = wayOf(id); return w.lv + ', ' + txN(lqWords()[id]) + ' слов'; }, save: r => { S.settings.lq = r.map(x => ({id: x.id, lv: x.lv})); S.setAt = Date.now(); persist(); }})).then(f => lqFit = f).catch(() => { el.innerHTML = '<p class="mute" style="text-align:center;margin-top:20vh">Не удалось загрузить LQ. Обновите страницу.</p>'; }); });
 }
 /* phone: the queue shows as many whole rows as the screen holds (desktop: 7) */
 function fitQ(){
@@ -296,7 +332,7 @@ function fitQ(){
   if (innerWidth > 600) return;
   const bot = g.getBoundingClientRect().bottom; ts.forEach(t => { if (t.getBoundingClientRect().bottom > bot + 1) t.style.display = 'none'; });
 }
-addEventListener('resize', () => { fitQ(); if ($('#wslot') && !$('#wslot .jw') && !window.LangWorld?.view?.el.classList.contains('full')) world(); });
+addEventListener('resize', () => { fitQ(); lqCard(); if (location.hash === '#lq') lqFit?.(); if ($('#wslot') && !$('#wslot .jw') && !window.LangWorld?.view?.el.classList.contains('full')) world(); });
 function home(){
   const lang = S.lang, t = today(), tod = dayT(t), yes = dayT(addDays(t, -1)), tot = Object.keys(S.time).reduce((a, k) => a + dayT(k), 0), W = wordStats(lang);
   const ring = (v, max, lab, to) => { const r = 70, C = 2 * Math.PI * r; return `<a class="ring" href="#${to}"><svg viewBox="0 0 156 156"><circle class="tr" cx="78" cy="78" r="${r}"/><circle class="pr" cx="78" cy="78" r="${r}" stroke-dasharray="${C}" stroke-dashoffset="${C}" data-to="${C * (1 - Math.min(1, v / max))}"/></svg><div class="c"><b class="num" data-count="${v}">0</b>${lab ? `<small>${lab}</small>` : ''}</div></a>`; };
@@ -319,7 +355,7 @@ function home(){
       $$('.pr').forEach(c => c.style.strokeDashoffset = c.dataset.to);
       $$('[data-count]').forEach(el => { const to = +el.dataset.count, t0 = performance.now(); const f = n => { const p = Math.min(1, (n - t0) / 1100); el.textContent = Math.round(to * (1 - Math.pow(1 - p, 3))); if (p < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); });
     }, 180);
-    fitQ(); world(lang);
+    fitQ(); coverMap(); world(lang); lqCard(); shotLater();
     const tp = $('.top'); let pim = $('.peek img'), pk = $('.pk');
     if (pk) { if (app.classList.contains('still')) pk.classList.add('up'); else reveal(pk, pim); }
     if (tp && pim && matchMedia('(hover:hover)').matches) { tp.onmousemove = e => { const r = tp.getBoundingClientRect(); pim.style.setProperty('--px', ((e.clientX - r.left) / r.width - .5) * -10 + 'px'); pim.style.setProperty('--py', ((e.clientY - r.top) / r.height - .5) * -6 + 'px'); };
@@ -1270,7 +1306,7 @@ function akUI(){
   $('#akr', el).onclick = e => { e.stopPropagation(); akSync(); akUI(); };
   stUI();
 }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') akSync(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(akSync, window.LB?.from && performance.now() - (window.LB.act || 0) < 900 ? 900 : 0); });
 setInterval(() => { if (document.visibilityState === 'visible') akSync(); }, 5 * 60e3);
 
 /* ---------- calendar: the days of the plan ---------- */
@@ -1304,7 +1340,7 @@ function calHtml(){
     if (ds === (cur || t)) cls += ' cur';
     if (ds === EASTER) { cls += ' eas'; tip += ' · пасхальные каникулы'; }
     if (ds === EXAM) { cls += ' exam'; tip += ' · экзамен'; }
-    cells += `<i class="${cls}" title="${tip}"></i>`;
+    cells += `<i class="${cls}" style="animation-delay:${wk * 12 + dow * 6}ms" title="${tip}"></i>`;
   }
   return `<div class="cal2" aria-label="Календарь до 1 июня" style="--wk:${wk}"><div class="cm">${months}</div><div class="cg">${cells}</div></div>`;
 }
@@ -1815,7 +1851,7 @@ setLang((STANDALONE ? S.lang : SITE) || S.lang || 'zh'); brandTo(LANGS[S.lang]);
     const w = document.createElement('div'); w.className = 'v2sw'; w.setAttribute('role', 'group'); w.setAttribute('aria-label', 'Версия lang');
     w.innerHTML = `<button aria-pressed="${!V2}">1.0</button><button aria-pressed="${V2}">2.0</button>`;
     w.onclick = e => { const b = e.target.closest('button'); if (b && b.getAttribute('aria-pressed') !== 'true') go(); };
-    document.body.appendChild(w);
+    window.LB?.sw?.remove(); document.body.appendChild(w);
     addEventListener('keydown', e => { if (e.code === 'Numpad0' && !e.target.closest?.('input,textarea,select')) { e.preventDefault(); go(); } });
   } }
 
@@ -1958,6 +1994,7 @@ function writePage(){
 }
 /* ---------- router ---------- */
 let swUntil = 0, swDefer = null;
+const tabs = tab => $$('nav a[data-tab],.hnav a[data-tab]').forEach(a => a.dataset.tab === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
 function route(silent){
   bgStale = false;   // the new page is drawn from the current data anyway
   document.body.classList.toggle('sess', location.hash === '#s' || (location.hash.startsWith('#t-') && !DESK()));   // computer: the topic page keeps the menu
@@ -1967,7 +2004,7 @@ function route(silent){
   const h = decodeURIComponent(location.hash.slice(1)) || 'home';
   if (h !== routeCur) { routeLast = routeCur; routeCur = h; }   // Esc on the прописи goes back where you came from
   const tab = /^(lesson|pinyin|review|start|s$|t-|jsheet|jmap)/.test(h) ? 'lessons' : h.startsWith('words') ? 'words' : h.startsWith('stats') ? 'stats' : h;
-  $$('nav a[data-tab],.hnav a[data-tab]').forEach(a => a.dataset.tab === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  tabs(tab); if (h === 'home' && routeLast === 'map' && !silent && $('#wslot')) return;   // the map closed: the home page is still there
   keys(null); busy = false; hideFly(true);
   if (silent) { first = true; curSec = ''; }
   if (h.startsWith('words')) return wordlist(h.split('-')[1]);
@@ -1981,16 +2018,21 @@ function route(silent){
   if (h === 'pinyin') return pinyin();
   if (h === 'stats') return stAnki();
   if (h === 'stats-anki') { location.replace('#stats'); return; }
+  if (h === 'lq') return lqPage();
+  if (h === 'map') return silent ? home() : mapPage();
   if (h === 'hard') return hardPage();
   if (h === 'write') return writePage();
   home();
 }
+const FROM = !!window.LB?.from;
 addEventListener('hashchange', () => route());
 const getJ = (u, n = 0) => fetch(u, {cache: 'no-cache'}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch(e => { if (n > 2) throw e; return new Promise(r => setTimeout(r, 600 * (n + 1))).then(() => getJ(u, n + 1)); });   // a short break in the network is not a dead page: three more tries
 Promise.all(['/l/data/plan.json', '/l/data/words.json', '/l/data/lessons.json', '/l/data/pinyin.json', '/l/audio/map.json', '/l/data/zh_topics.json'].map(u => getJ(u)))
   .then(([p, w, l, pin, am, zt]) => { PLAN = p; WORDS = w.words; LES = l.lessons; PIN = pin; AMAP = am; buildZT(zt);
     const need = S.lang === 'ja' ? [loadJa(), loadJg()] : S.lang === 'de' ? [loadDe(), loadDg()] : [];   // the language on screen loads before the first paint
     migrateTime(); phonPast(); try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {}
-    Promise.all(need).catch(() => {}).then(() => { route(); akSync(); stSync(); loadChars(); loadJa(); loadDe(); }); })
+    if (FROM) need.push(Promise.race([Promise.all([lqLib(), worldJs()]), new Promise(r => setTimeout(r, 1800))]));   // its pieces first, so nothing comes in later
+    Promise.all(need).catch(() => {}).then(() => { if (FROM && /^#?(home)?$/.test(location.hash)) { QUIET = true; try { route(); } finally { QUIET = false; } first = false; window.LB.panel?.(); } else route(); loadChars(); loadJa(); loadDe(); const sync = () => { akSync(); stSync(); };
+      if (document.prerendering) document.addEventListener('prerenderingchange', () => setTimeout(sync, 900), {once: true}); else if (FROM) setTimeout(sync, 700); else sync(); /* cave prepares three pages ahead: Anki is asked only by the one that is opened, when its panel has settled */ }); })
   .catch(() => { app.innerHTML = '<p class="mute" style="text-align:center;margin-top:30vh">Не удалось загрузить данные. <a href="#" onclick="location.reload();return false" style="color:var(--ink);text-decoration:underline;text-underline-offset:3px">Обновить страницу</a></p>'; });
 })();

@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <script>(function(){var O='6cb182ec-1141-4d99-bff6-c6c9aa7941f2',ok=false;try{var t=JSON.parse(localStorage.getItem('sb-esaapwjyheyfmxcsndjf-auth-token')||'null'),m=JSON.parse(localStorage.getItem('cave-self')||'null');ok=!!((t&&t.user&&t.user.id===O)||(m&&m.uid===O))}catch(e){}if(!ok){document.documentElement.style.visibility='hidden';location.replace('/cave/')}})()</script>
+<script id="early">try{document.documentElement.dataset.theme=(JSON.parse(localStorage.getItem('lcm40-state-v2')||'{}').settings||{}).theme==='light'?'light':'dark'}catch(e){}</script>
 <title>German</title>
 <meta name="theme-color" content="#07080a">
 <link rel="icon" href="/favicon.ico">
@@ -13,7 +14,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;600;700;800&family=Manrope:wght@500;600;700;800&family=Noto+Serif+SC:wght@600&family=Klee+One:wght@600&display=swap">
-<link rel="stylesheet" href="/lang/app.css?v=fb353542">
+<link rel="stylesheet" href="/lang/app.css?v=030afd0e">
 </head>
 <body>
 <nav aria-label="Разделы">
@@ -26,6 +27,7 @@
   <div class="hnav">
     <a href="#words" data-tab="words"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg>Word List</a>
     <a href="#lessons" data-tab="lessons"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5zM20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z"/></svg>Lessons</a>
+    <a href="#map" data-tab="map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4.2 3.5 6.4v13.4L9 17.6l6 2.2 5.5-2.2V4.2L15 6.4zM9 4.2v13.4M15 6.4v13.4"/></svg>Map</a>
     <a href="#stats" data-tab="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V11M12 20V5M19 20v-6"/></svg>Statistics</a>
     <button id="gear" aria-label="Настройки"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Settings</button>
   </div>
@@ -34,8 +36,48 @@
 <main id="app"></main>
 <div class="card pop hide" id="pop" role="dialog" aria-label="Настройки"><span class="eye">иллюстрация</span><div class="seg" id="gi"><button data-v="1">Показать</button><button data-v="0">Убрать</button></div><span class="eye">тема</span><div class="seg" id="th"><button data-v="light">Светлая</button><button data-v="dark">Тёмная</button></div><span class="eye">anki</span><div class="aks" id="ak"></div><span class="eye">синхронизация</span><div class="aks" id="sy"></div></div>
 <div id="toast" role="status" aria-live="polite"></div><aside class="card fly" id="fly" aria-live="polite"></aside><aside class="card fly gfly" id="gfly" aria-hidden="true"></aside>
+<script id="boot">
+/* Coming from cave: the last picture of the home page stands before the first paint, and cave's panel stretches into lang's panel (the owner, 22 Dec 2026).
+   cave/index.html is not touched: its panel is .hnav there, 1160px wide board in the middle of the window, buttons Клуб, Колода, Профиль, Выйти. */
+(() => {
+  const D = document, H = D.documentElement, B = window.LB = {from: 0, v: (D.querySelector('link[href*="app.css"]') || {href: 'dev'}).href.replace(/^.*\?v=/, '')}, get = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+  const from = /\/cave\//.test(D.referrer) || location.search === '?cave'; if (location.search === '?cave') history.replaceState(null, '', location.pathname + location.hash);   // /l/ hands over with ?cave (the session's storage does not reach a page prepared ahead)
+  const nav = performance.getEntriesByType('navigation')[0], app = D.getElementById('app'), hn = D.querySelector('.hnav');
+  if (!from || nav && /reload|back/.test(nav.type) || innerWidth < 861 || !/^#?(home)?$/.test(location.hash)) return;
+  B.from = 1;
+  const I = d => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>', en = localStorage.getItem('cave-lang') === 'en',
+    OLD = [[en ? 'The club' : 'Клуб', '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3.5l2.5 5.6 6 .6-4.6 4 1.4 6L12 16.6 6.7 19.7l1.4-6-4.6-4 6-.6z"/></svg>'], [en ? 'Deck' : 'Колода', I('<rect x="3" y="9" width="16" height="11" rx="2.2"/><path d="M6 6h13.5A1.5 1.5 0 0 1 21 7.5V16"/>')],
+      [en ? 'Profile' : 'Профиль', I('<rect x="3" y="6" width="18" height="12" rx="2.5"/><circle cx="9" cy="12" r="2"/><path d="M14 10.5h4M14 13.5h3"/>')], [en ? 'Sign out' : 'Выйти', I('<path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/>')]];
+  const early = () => { if (!D.prerendering) return; const R = window.requestAnimationFrame, C = window.cancelAnimationFrame, held = new Map(); let k = 0; window.requestAnimationFrame = g => { const id = -(++k); held.set(id, g); setTimeout(() => { if (D.prerendering && held.delete(id)) g(performance.now()); }, 24); return id; }; window.cancelAnimationFrame = id => { held.delete(id) || C.call(window, id); };
+    D.addEventListener('prerenderingchange', () => { window.requestAnimationFrame = R; window.cancelAnimationFrame = C; held.forEach(g => R.call(window, g)); held.clear(); }, {once: true}); };   // only while there is no picture yet: with one the map may load after the click, under it
+  let ran = false;
+  B.panel = () => {
+    if (ran || hn.parentNode.id !== 'hslot') return; ran = true;
+    if (D.prerendering) { D.addEventListener('prerenderingchange', () => { B.act = performance.now(); fly(); }, {once: true}); return; }
+    fly();
+  };
+  const fly = () => {
+    if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+    const n = hn.getBoundingClientRect(), f = D.createElement('div'); if (!n.width) return; f.className = 'pfly'; f.setAttribute('aria-hidden', 'true');
+    f.innerHTML = '<i class="sm"></i><i class="sa"></i><i class="sz"></i><div class="po">' + OLD.map((b, i) => '<span' + (i ? '' : ' class="gold"') + '>' + b[1] + b[0] + '</span>').join('') + '</div><div class="pn">' + [...hn.children].map(a => '<span>' + a.innerHTML + '</span>').join('') + '</div>'; D.body.append(f);
+    const q = s => f.querySelector(s), W = Math.min(1160, innerWidth - 64), cw = q('.po').offsetWidth, cl = (innerWidth + W) / 2 - 4 - (innerWidth <= 1250 ? 48 : 0) - cw, ct = Math.max(26, (innerHeight - 759.4) / 2) + 30;
+    const at = (e, x, y, w) => { e.style.left = x + 'px'; e.style.top = y + 'px'; if (w) e.style.width = w + 'px'; }, dx = cl - n.left, dy = ct - n.top, dr = cl + cw - n.right, T = {duration: 620, easing: 'cubic-bezier(.3,.7,.1,1)', fill: 'both'}, m = n.width - 34;
+    at(q('.sa'), n.left, n.top); at(q('.sz'), n.right - 19, n.top); at(q('.sm'), n.left + 17, n.top, m); at(q('.po'), cl, ct); at(q('.pn'), n.left, n.top);
+    const go = (e, a, b, o) => e.animate([{transform: a}, {transform: b}], o || T); hn.style.opacity = 0;
+    go(q('.sa'), `translate(${dx}px,${dy}px)`, 'none'); go(q('.sz'), `translate(${dr}px,${dy}px)`, 'none'); go(q('.sm'), `translate(${dx}px,${dy}px) scaleX(${(cw - 34) / m})`, 'none'); go(q('.po'), 'none', `translate(${-dx}px,${-dy}px)`);
+    q('.po').animate([{opacity: 1}, {opacity: 0}], {duration: 190, easing: 'linear', fill: 'both'});
+    const A = go(q('.pn'), `translate(${dx}px,${dy}px)`, 'none'); [...q('.pn').children].forEach((b, i) => b.animate([{opacity: 0}, {opacity: 1}], {duration: 260, delay: 130 + i * 55, easing: 'linear', fill: 'both'}));
+    const end = () => { hn.style.opacity = ''; f.remove(); }; A.onfinish = end; setTimeout(end, 1500);
+  };
+  const lang = H.dataset.site || (get('lcm40-state-v2') || {}).lang || 'zh', s = get('lcm-shot-' + lang); if (!s || s.v !== B.v || !s.html) return early();
+  if (s.css) { const c = D.createElement('style'); c.textContent = s.css; D.head.append(c); }   // the buttons on the map get their look from world.js, which is not here yet
+  app.className = 'home still'; app.innerHTML = s.html; const slot = D.getElementById('hslot'); if (!slot) { app.innerHTML = ''; return; } slot.append(hn); D.body.classList.add('athome');
+  B.cover = app.querySelector('.mshot'); B.jw = app.querySelector('.wslot .jw'); B.lqk = (app.querySelector('#lqk') || {innerHTML: ''}).innerHTML; if (s.sw) { D.body.insertAdjacentHTML('beforeend', s.sw); B.sw = D.body.lastElementChild; }
+  B.panel();
+})();
+</script>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="sprite"></defs></svg>
 <script src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.5.0/dist/hanzi-writer.min.js"></script>
-<script src="/lang/app.js?v=8642138f"></script>
+<script src="/lang/app.js?v=b17832ef"></script>
 </body>
 </html>
