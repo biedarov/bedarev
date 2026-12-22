@@ -109,7 +109,7 @@
     return () => { H.classList.remove('mo'); kept.forEach(a => a.cancel()); o.remove(); requestAnimationFrame(() => requestAnimationFrame(() => { if (!H.classList.contains('mo')) H.classList.remove('mq'); })); };
   };
   /* the browser's picture of the page before (cave or the other language) lies on top and goes out; everything under it starts in the same frame */
-  const launch = (vt, done, ms = TIME) => { let over = false, gone = false; const mine = all, end = () => { if (over) return; over = true; gone = true; if (B.stop === stop) B.stop = null; done(); }, stop = () => { end(); vt?.skipTransition(); };
+  const launch = (vt, done, ms = TIME) => { let over = false, gone = false, land; B.air = new Promise(r => land = r); const mine = all, end = () => { if (over) return; over = true; gone = true; if (B.stop === stop) B.stop = null; done(); land(); }, stop = () => { end(); vt?.skipTransition(); };
     B.stop = stop; const clock = run(H, [], {duration: ms, fill: 'both'}); clock.onfinish = () => { clock.cancel(); end(); }; setTimeout(end, 2600);
     const play = () => { if (gone) return; gone = true; mine.forEach(a => a.play()); };   // the first frame of a page is the slow one (everything is painted in it): the picture stands still until it is there, only then all of it goes
     const soon = n => requestAnimationFrame(() => n ? soon(n - 1) : play()); if (vt) { vt.ready.then(() => { if (over) return; if (H.classList.contains('vtc')) run(H, [{opacity: 1}, {opacity: 0}], {duration: 170, easing: 'cubic-bezier(.3,0,.6,1)', fill: 'both', pseudoElement: '::view-transition-old(root)'}); soon(2); }, play); setTimeout(play, 1500); } else soon(2); };
@@ -147,6 +147,6 @@
 </script>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="sprite"></defs></svg>
 <script src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.5.0/dist/hanzi-writer.min.js"></script>
-<script src="/lang/app.js?v=98603f3b"></script>
+<script src="/lang/app.js?v=29c0f10e"></script>
 </body>
 </html>
