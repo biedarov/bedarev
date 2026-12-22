@@ -273,20 +273,27 @@ function world(lang = S.lang){
 let COVER = window.LB?.cover || null, coverJw = null, shotT = 0, wantMap = false;
 const SHOT_V = window.LB?.v || '';
 function coverMap(){ const s = $('#wslot'); if (!COVER || !s) return; coverJw ??= window.LB.jw; s.before(COVER); s.classList.add('cover'); if (coverJw && !s.firstChild) s.append(coverJw); }
-function uncover(v){ const t0 = Date.now(); let n = 0; const go = () => { if (!COVER) return; if (document.prerendering) return document.addEventListener('prerenderingchange', () => setTimeout(go, 60), {once: true});
+function uncover(v){ const t0 = Date.now(), c0 = COVER; let n = 0; const go = () => { if (!COVER || COVER !== c0) return; if (document.prerendering) return document.addEventListener('prerenderingchange', () => setTimeout(go, 60), {once: true});
+    if ($('.bfly') || document.documentElement.classList.contains('mo')) { n = 0; return setTimeout(go, 60); }
     if ((v.busy?.() || n < 3) && Date.now() - t0 < 5000 + (window.LB.act || 0)) { n = v.busy?.() ? 0 : n + 1; return setTimeout(go, 40); }
-    const s = $('#wslot'), c = COVER; COVER = coverJw = null; if (!s) return c.remove(); s.classList.add('lit'); setTimeout(() => { c.remove(); s.classList.remove("cover", "lit"); }, 640); }; go(); }
+    const s = $('#wslot'), c = COVER; COVER = coverJw = null; if (!s) return c.remove(); s.classList.add('lit');
+    Promise.all($$('canvas', s).flatMap(x => x.getAnimations()).map(a => a.finished.catch(() => {}))).then(() => { c.remove(); s.classList.remove('cover', 'lit'); }); }; go(); }   // the picture goes when the living map has really come up, not by the clock
+/* the other language: its last picture of the map stands in the card at once, the living map takes its place when it is ready */
+async function coverFrom(k){ COVER = coverJw = null; if (window.LB) window.LB.jw = null; let s = null; try { s = JSON.parse(localStorage.getItem('lcm-shot-' + k)); } catch (e) {}
+  const t = s && s.v === SHOT_V && s.html ? new DOMParser().parseFromString(s.html, 'text/html') : null, im = t?.querySelector('.mshot'), jw = t?.querySelector('.wslot .jw'), c = im ? document.importNode(im, true) : document.createElement('div'); if (!im) c.className = 'mshot blank'; else await Promise.race([c.decode().catch(() => {}), new Promise(r => setTimeout(r, 200))]);
+  return () => { COVER = c; coverJw = im && jw ? document.importNode(jw, true) : null; }; }
+let holdWorld = false;   // while the cards are moving the map is not built: it would take the frames
 function shotLater(ms = 4000){ clearTimeout(shotT); shotT = setTimeout(takeShot, ms); }
 function takeShot(){
   const v = window.LangWorld?.view, s = $('#wslot'), hn = $('.hnav'); if (!s || !app.classList.contains('home') || innerWidth < 861) return;
-  if (document.hidden || COVER || !v || v.el.parentNode !== s || v.busy() || v.cam.mode !== 'near' || $('.pfly') || !hn || hn.parentNode.id !== 'hslot') return shotLater(5000);
-  const cs = $$('canvas', s), k = Math.min(1, 1000 / cs[0].width), c = document.createElement('canvas'); c.width = Math.round(cs[0].width * k); c.height = Math.round(cs[0].height * k); const g = c.getContext('2d', {willReadFrequently: true}); let left = 12;
-  const grab = () => { if (!s.isConnected) return; v.put(s, wordStats(S.lang).known); requestAnimationFrame(() => {   // right after the map has drawn its frame: only then its picture can be read
+  if (document.hidden || COVER || !v || v.el.parentNode !== s || v.busy() || v.cam.mode !== 'near' || $('.pfly,.bfly') || !hn || hn.parentNode.id !== 'hslot') return shotLater(5000);
+  const lg = S.lang, cs = $$('canvas', s), k = Math.min(1, 1000 / cs[0].width), c = document.createElement('canvas'); c.width = Math.round(cs[0].width * k); c.height = Math.round(cs[0].height * k); const g = c.getContext('2d', {willReadFrequently: true}); let left = 12;
+  const grab = () => { if (!s.isConnected || S.lang !== lg) return; v.put(s, wordStats(S.lang).known); requestAnimationFrame(() => {   // right after the map has drawn its frame: only then its picture can be read
     g.clearRect(0, 0, c.width, c.height); cs.forEach(x => g.drawImage(x, 0, 0, c.width, c.height)); if (g.getImageData(c.width >> 1, c.height >> 1, 1, 1).data[3] < 250) { if (left--) setTimeout(grab, 30); return; }
     const a = app.cloneNode(true), w = a.querySelector('#wslot'); a.querySelector('#hslot').innerHTML = ''; w.classList.remove('lit'); w.classList.add('cover');
     a.querySelectorAll('img').forEach(i => i.setAttribute('decoding', 'sync')); w.insertAdjacentHTML('beforebegin', '<img class="mshot" alt="" decoding="sync" data-s="@@">');
     const html = a.innerHTML, sw = $('.v2sw'), o = {v: SHOT_V, html: html.replace('data-s="@@"', () => 'src="' + c.toDataURL('image/webp', .82) + '"'), sw: sw ? sw.outerHTML : '', css: $('#jw-css')?.textContent || ''};
-    try { localStorage.setItem('lcm-shot-' + S.lang, JSON.stringify(o)); } catch (e) { ['zh', 'ja', 'de'].forEach(l => localStorage.removeItem('lcm-shot-' + l)); }   // no room: only his progress matters
+    try { localStorage.setItem('lcm-shot-' + lg, JSON.stringify(o)); } catch (e) { ['zh', 'ja', 'de'].forEach(l => localStorage.removeItem('lcm-shot-' + l)); }   // no room: only his progress matters
   }); };
   grab();
 }
@@ -314,13 +321,15 @@ function tcol(lang){
       <div class="n3">${n3(days.length, 'занятий')}${n3(un(keep, '%'), 'удержание')}${n3(un(best / 60, 'м'), 'рекорд')}</div></a></div>`;
 }
 /* the LQ (site40/lq): his own languages are kept in the settings (they sync); the three of the site count themselves by the words he knows */
-const LQ = '/lang/lq/', LQ_V = 2; let lqP = null;
+const LQ = '/lang/lq/', LQ_V = 3; let lqP = null;
 const LQ0 = [{id: 'ru', lv: 'nat'}, {id: 'uk', lv: 'nat'}, {id: 'en', lv: 'C1'}, {id: 'de', lv: 'auto'}, {id: 'ja', lv: 'auto'}, {id: 'zh', lv: 'auto'}];
 const lqRows = () => Array.isArray(S.settings.lq) && S.settings.lq.length ? S.settings.lq : LQ0;
 const lqWords = () => { const k = a => (a || []).filter(x => x && x !== 'new' && x !== 'learning').length; return {de: k(DE?.words.map(w => w.s)), ja: k(JA?.words.map(w => w.s)), zh: k(WORDS.map(stZh))}; };
 const lqLib = () => lqP ??= Promise.all([loadJa(), loadDe(), new Promise((ok, no) => { const c = document.createElement('script'); c.src = LQ + 'lq.js?v=' + LQ_V; c.onload = ok; c.onerror = no; document.head.append(c); })]).catch(e => { lqP = null; throw e; });
 let lqHtml = window.LB?.lqk || '';
-const lqCard = () => { const el = $('#lqk'); if (el && el.offsetWidth) lqLib().then(() => LangLQ.card(el, lqRows(), lqWords())).then(() => { lqHtml = el.innerHTML; }).catch(() => {}); };
+/* the page opened anew: the dot walks along the curve to where he stands (not on the way from cave, there the card comes with its picture). A redraw on the way goes on from the same moment */
+let lqRun = window.LB?.from || calm() ? 0 : -1;
+const lqCard = () => { const el = $('#lqk'); if (el && el.offsetWidth) lqLib().then(() => LangLQ.card(el, lqRows(), lqWords())).then(() => { if (!el.isConnected) return; lqHtml = el.innerHTML; if (lqRun < 0) lqRun = performance.now() + 350; if (lqRun) LangLQ.run(el, lqRun); }).catch(() => {}); };
 let lqFit = null;
 function lqPage(){
   show('<div class="lqpg"></div>', 'axwide', () => { const el = $('.lqpg'); lqLib().then(() => LangLQ.page(el, {rows: lqRows(), words: lqWords(), way: id => { const w = wayOf(id); return w.lv + ', ' + txN(lqWords()[id]) + ' слов'; }, save: r => { S.settings.lq = r.map(x => ({id: x.id, lv: x.lv})); S.setAt = Date.now(); persist(); }})).then(f => lqFit = f).catch(() => { el.innerHTML = '<p class="mute" style="text-align:center;margin-top:20vh">Не удалось загрузить LQ. Обновите страницу.</p>'; }); });
@@ -355,7 +364,7 @@ function home(){
       $$('.pr').forEach(c => c.style.strokeDashoffset = c.dataset.to);
       $$('[data-count]').forEach(el => { const to = +el.dataset.count, t0 = performance.now(); const f = n => { const p = Math.min(1, (n - t0) / 1100); el.textContent = Math.round(to * (1 - Math.pow(1 - p, 3))); if (p < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); });
     }, 180);
-    fitQ(); coverMap(); world(lang); lqCard(); shotLater();
+    fitQ(); coverMap(); if (!holdWorld) world(lang); lqCard(); shotLater();
     const tp = $('.top'); let pim = $('.peek img'), pk = $('.pk');
     if (pk) { if (app.classList.contains('still')) pk.classList.add('up'); else reveal(pk, pim); }
     if (tp && pim && matchMedia('(hover:hover)').matches) { tp.onmousemove = e => { const r = tp.getBoundingClientRect(); pim.style.setProperty('--px', ((e.clientX - r.left) / r.width - .5) * -10 + 'px'); pim.style.setProperty('--py', ((e.clientY - r.top) / r.height - .5) * -6 + 'px'); };
@@ -1793,7 +1802,7 @@ const LBASE = /^\/lang\//.test(location.pathname) ? '/lang/' : '/l/';   // Lang 
    (iOS then shows a bar with ✕ and the site's address), so there the language changes without changing the address,
    and the app opens on the language used last. */
 const STANDALONE = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.hidden;
+function calm(){ return matchMedia('(prefers-reduced-motion: reduce)').matches || document.hidden; }
 function setLang(k){
   S.lang = LANGS[k] ? k : 'zh';
   document.title = LANGS[S.lang][0].toUpperCase() + LANGS[S.lang].slice(1);
@@ -1814,25 +1823,23 @@ function brandTo(name, dir){
     setTimeout(() => { if (me === brandN) b.textContent = name; }, 560 + name.length * 32);
   }, 230);
 }
-/* the page: the old one slides away and blurs, the new cards arrive one after another from the other side */
-let switching = false, swN = 0;
+/* the page (22 Dec 2026): the same motion as on the way from cave. The cards stay where they are, what stood in them goes out, the other language comes in: script #boot, LB.turn */
+let switching = false, swN = 0, mapShut = null;
 function switchLang(k, push){
   if (!LANGS[k]) return;
+  const mv = window.LangWorld?.view; if (mv && k !== S.lang && mv.el.classList.contains('full')) {   // the map over the whole screen folds back into its card first, then the language changes
+    if (!mapShut) { const t0 = Date.now(); mv.el.querySelector('.big')?.click(); const go = () => { if (mv.el.classList.contains('full') && Date.now() - t0 < 1500) return setTimeout(go, 30); const [q, p] = mapShut; mapShut = null; if (mv.el.classList.contains('full')) mv.el.remove(); switchLang(q, p); }; setTimeout(go, 30); }
+    mapShut = [k, push]; return; }
   if (k === S.lang && !switching) { if (push) { if (location.hash && location.hash !== '#home') location.hash = 'home'; else route(); } return; }
-  const dir = LK.indexOf(k) > LK.indexOf(S.lang) ? 1 : -1, me = ++swN, quiet = calm();
-  switching = true; setLang(k); persist(); brandTo(LANGS[k], dir); hideFly(true); keys(null);
+  const dir = LK.indexOf(k) > LK.indexOf(S.lang) ? 1 : -1, me = ++swN, soft = !calm() && !!document.startViewTransition && !!window.LB?.turn && innerWidth > 860, here = !!$('.hello') && app.classList.contains('home');
+  window.LB?.stop?.(); clearTimeout(shotT); switching = true; setLang(k); persist(); brandTo(LANGS[k], here ? 0 : dir); hideFly(true); keys(null);
   if (push && !STANDALONE) try { history.pushState(null, '', (SITE ? LBASE + LANGS[k] + '/' : location.pathname + location.search) + (SITE ? '' : '#home')); } catch (e) {}
   else if (push && location.hash && location.hash !== '#home') try { history.replaceState(null, '', location.pathname + location.search + '#home'); } catch (e) {}
-  const out = quiet ? null : app.animate([{opacity: 1, transform: 'none'}, {opacity: 0, transform: `translateX(${-70 * dir}px) scale(.98)`}], {duration: 220, easing: 'cubic-bezier(.5,0,.85,.3)', fill: 'forwards'});
-  const need = k === 'ja' ? Promise.all([loadJa(), loadJg()]) : k === 'de' ? Promise.all([loadDe(), loadDg()]) : Promise.resolve();
-  Promise.all([need.catch(() => {}), new Promise(r => setTimeout(r, quiet ? 0 : 235))]).then(() => { if (me !== swN) return;
-    switching = false; route(true); swUntil = Date.now() + 1100;   // draw first, then hold off background redraws
-    out?.cancel(); app.getAnimations().forEach(a => a.cancel());   // the fade-out must go, or the page stays invisible
-    if (quiet) return;
-    const box = app.firstElementChild, els = box ? ($('.board', box) ? [...$('.board', box).children] : [...box.children]) : [];
-    const A = [...els.map((el, i) => el.animate([{opacity: 0, transform: `translateX(${110 * dir}px) scale(.98)`}, {opacity: 1, transform: 'none'}], {duration: 680, delay: i * 100, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards'})),
-      ...$$('.task', box).map((el, i) => el.animate([{opacity: 0, transform: `translateX(${40 * dir}px)`}, {opacity: 1, transform: 'none'}], {duration: 520, delay: 240 + i * 50, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards'}))];
-    requestAnimationFrame(() => requestAnimationFrame(() => A.forEach(a => { try { if (a.playState === 'running') a.currentTime = 0; } catch (e) {} })));   // restart once the page has painted; never paused, so nothing can get stuck invisible
+  const stay = soft && here && /^#?(home)?$/.test(location.hash), need = k === 'ja' ? Promise.all([loadJa(), loadJg()]) : k === 'de' ? Promise.all([loadDe(), loadDg()]) : Promise.resolve();
+  Promise.all([need.catch(() => {}), coverFrom(k), stay ? lqLib().catch(() => {}) : 0]).then(([, cover]) => { if (me !== swN) return;
+    const draw = () => { if (me !== swN) return false; switching = false; swUntil = 0; cover(); if (stay) QUIET = true; try { route(stay); } finally { QUIET = false; } first = false; swUntil = Date.now() + 1400; };   // draw first, then hold off background redraws
+    if (!stay) { holdWorld = false; return draw(); }
+    holdWorld = true; window.LB.turn(dir, draw, () => { if (me === swN) { holdWorld = false; world(k); } });
   });
 }
 $$('.lang[data-lang]').forEach(a => { const k = a.dataset.lang; a.href = SITE && !STANDALONE ? LBASE + LANGS[k] + '/' : '#home';
@@ -1999,6 +2006,7 @@ function route(silent){
   bgStale = false;   // the new page is drawn from the current data anyway
   document.body.classList.toggle('sess', location.hash === '#s' || (location.hash.startsWith('#t-') && !DESK()));   // computer: the topic page keeps the menu
   document.body.classList.toggle('wfull', location.hash === '#write');   // прописи: the whole screen
+  window.LB?.ground?.(!document.body.matches('.sess,.wfull'));
   if (!PLAN || switching) return;
   if (silent && Date.now() < swUntil) return;   // the switch has just drawn this language with its data: a second redraw would only restart the animations
   const h = decodeURIComponent(location.hash.slice(1)) || 'home';
