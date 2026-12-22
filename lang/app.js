@@ -44,7 +44,7 @@ const actx = () => {
   if (!AC) { const K = window.AudioContext || window.webkitAudioContext; if (!K) return null; try { AC = new K(); } catch (e) { return null; } }
   if (AC.state !== 'running') AC.resume?.().catch(() => {});
   return AC; };
-['touchend', 'pointerdown', 'keydown'].forEach(ev => addEventListener(ev, () => { const c = actx(); if (!c) return;
+['touchend', 'pointerdown', 'keydown'].forEach(ev => addEventListener(ev, e => { if (e.target?.closest?.('.jw')) return;   /* the map makes no sound; switching sound on takes 70 ms */ const c = actx(); if (!c) return;
   try { const s = c.createBufferSource(); s.buffer = c.createBuffer(1, 1, 22050); s.connect(c.destination); s.start(0); } catch (e) {} }, {capture: true, passive: true}));
 /* a handle that reads like <audio> (src, currentTime, paused, ended, dataset, pause()): the tone wave and the quiz watch it */
 const sndH = () => {
@@ -264,7 +264,7 @@ function homePlan(lang){
         : `<div class="task done"><span class="chk">${I.chk}</span><b>Грамматика готова</b><span class="r"><span>${learnedN(lang)} из ${gTopics(lang).length}</span></span></div>`}</div></div>${WJ ? '</div><div class="wslot" id="wslot"></div>' : ''}</section>`;
 }
 /* the world: one started word = one open cell; the script comes only when it is needed */
-const WORLD = '/lang/world/', WORLD_V = 14; let worldP = null;
+const WORLD = '/lang/world/', WORLD_V = 19; let worldP = null;
 function world(n){
   const s = $('#wslot'); if (!s || !JA || !s.offsetWidth) return;   // hidden in a narrow window: comes with the resize
   (worldP ??= new Promise((ok, no) => { const c = document.createElement('script'); c.src = WORLD + 'world.js?v=' + WORLD_V; c.onload = ok; c.onerror = no; document.head.append(c); })).then(() => JaWorld.mount(s, n)).catch(() => { worldP = null; });
@@ -931,6 +931,9 @@ let AK = null, akBusy = false, akErr = '', AK_URL = null;
 try { const t = JSON.parse(localStorage.getItem('lcm-anki') || 'null'); if (t?.langs) AK = t; } catch (e) {}   // the last Anki data of any day (word marks); today's numbers check akOn()
 let akQ = Promise.resolve();
 function akCall(action, params = {}, ms = 8000){ const run = akQ.then(() => akCall1(action, params, ms)); akQ = run.catch(() => {}); return run; }
+/* in parts: one answer about everything is up to 40 MB, and reading it stopped the page for 0.1-0.2 s */
+async function akRevs(cards, t0){ const o = []; for (let i = 0; i < cards.length; i += 120) for (const c of Object.values(await akCall('getReviewsOfCards', {cards: cards.slice(i, i + 120)}))) for (const r of c) if (r.id >= t0) o.push(r); return o; }
+async function akNotes(ids){ const o = []; for (let i = 0; i < ids.length; i += 300) for (const n of await akCall('notesInfo', {notes: ids.slice(i, i + 300)})) o.push(n); return o; }
 async function akCall1(action, params, ms){
   const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
   try { const r = await fetch(AK_URL, {method: 'POST', body: JSON.stringify({action, version: 6, params}), signal: c.signal}); const j = await r.json(); if (j.error) throw new Error(j.error); return j.result; }
@@ -951,7 +954,7 @@ async function akSync(){
       // Anki time by language and day since the plan began (Anki's own log, the day ends at 04:00 like here)
       const span = Math.min(365, dIdx(PLAN_START, today()) + 1), t0 = Date.parse(PLAN_START + 'T04:00:00');
       const due = await akCall('findCards', {query: q + ' is:due'}), rated = await akCall('findCards', {query: q + ' rated:1'}), ratedAll = await akCall('findCards', {query: q + ' rated:' + span}),
-        all = ratedAll.length ? Object.values(await akCall('getReviewsOfCards', {cards: ratedAll})).flat().filter(r => r.id >= t0) : [], revs = all.filter(r => r.id >= td.getTime()), nids = await akCall('findNotes', {query: q}),
+        all = ratedAll.length ? await akRevs(ratedAll, t0) : [], revs = all.filter(r => r.id >= td.getTime()), nids = await akCall('findNotes', {query: q}),
         revN = await akCall('findNotes', {query: q + ' is:review'}), lrnN = await akCall('findNotes', {query: q + ' is:learn'}), matN = await akCall('findNotes', {query: q + ' prop:ivl>=21'});   // learned = interval of 21+ days (5 Dec): one pass out of the learning steps is not «learned»
       const rd = {}; all.forEach(r => { const k = isoD(dayDate(dayNo(r.id))), x = rd[k] ??= [0, 0, 0, 0]; x[0]++; if (r.ease === 1) x[1]++; if (r.type === 1) { x[2]++; if (r.ease > 1) x[3]++; } });   // per day: answers, «again», reviews, reviews right
       const bl = bd[lang] = {}; all.forEach(r => { const k = isoD(dayDate(dayNo(r.id))); bl[k] = (bl[k] || 0) + (r.time || 0) / 1000; });
@@ -968,7 +971,7 @@ async function akSync(){
       }
       if (lang === 'de') { L.wNew = (await akCall('findCards', {query: q + ' is:new'})).length; L.wIntro = (await akCall('findCards', {query: q + ' introduced:1'})).length; L.since = (await akCall('findCards', {query: q + ' introduced:' + span})).length; L.newAll = L.wNew; }
       // word states by note: zh = Hanzi field; ja words = Kanji or reading, ja kanji = third field of «Kanji» notes
-      const rv = new Set(revN), lr = new Set(lrnN), info = await akCall('notesInfo', {notes: nids}), st = {}, kst = {};
+      const rv = new Set(revN), lr = new Set(lrnN), info = await akNotes(nids), st = {}, kst = {};
       for (const n of info) { if (!n || !n.fields) continue; const f = akFields(n), s = rv.has(n.noteId) ? 'known' : lr.has(n.noteId) ? 'learning' : 'new', get = k => (f.find(x => x[0] === k) || [])[1];
         if (lang === 'zh') { const h = get('Hanzi'); if (h) st[h] = s; }
         else if (n.modelName === 'Kanji') { const k = f[2]?.[1]; if (k) kst[k] = s; }
@@ -1137,7 +1140,8 @@ function akApply(){
    (so the list stays when Anki is closed). Dates are ISO days, shown as «N дн.» at render time. */
 async function akHard(q, lang){
   const ids = await akCall('findCards', {query: q + ' (prop:lapses>=1 OR tag:leech OR (is:learn prop:reps>=4))'}); if (!ids.length) return [];
-  const info = await akCall('cardsInfo', {cards: ids}), rl = await akCall('getReviewsOfCards', {cards: ids.map(String)});
+  const info = []; for (let i = 0; i < ids.length; i += 40) info.push(...await akCall('cardsInfo', {cards: ids.slice(i, i + 40)}));   /* a card is 50 KB: all at once were 41 MB in one piece */
+  const rl = await akCall('getReviewsOfCards', {cards: ids.map(String)});
   const day = ms => isoD(dayDate(dayNo(ms))), add = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return isoD(d); }, out = [];
   for (const c of info) {
     if (!c || !c.fields) continue;
