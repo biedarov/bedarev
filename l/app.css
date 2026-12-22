@@ -197,6 +197,7 @@ select,input[type=text]{font:inherit;font-weight:600;height:34px;padding:0 10px;
 .de .dw i,.fly .dw i{font-style:normal;font-weight:600;color:var(--mute);margin-right:5px}
 .de .dp{font-size:12.5px;color:var(--mute);overflow-wrap:anywhere;hyphens:auto}
 .de .row .en{white-space:normal;line-height:1.35;color:var(--ink)}
+@media (min-width:541px){.de .row.nr .en{grid-column:3}}   /* a word with no plural keeps its translation in its own column */
 .dh span{font-size:11.5px;color:var(--mute);font-weight:700;margin-left:8px}
 .jp .lh,.jp .row{grid-template-columns:222px minmax(0,120px) minmax(0,1fr);gap:16px}
 /* wide screens: everything in the list is larger */

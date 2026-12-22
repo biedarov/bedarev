@@ -253,7 +253,7 @@ function homePlan(lang){
   const vn = vNow(lang), rv = P.due.length ? `<a class="task" href="#s"><span class="gc ${memClass(Math.min(...P.due.map(t => m.cards[t.id] ? memOf(m.cards[t.id], vn) : 1)))}" style="flex:none"></span><b style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Повторение · ${P.due.map(t => esc(plainJ(t.t))).join(' · ')}</b><span class="r"><span>${P.due.length} ${pl(P.due.length, 'тема', 'темы', 'тем')}</span></span></a>` : '';
   const row = x => `<div class="task ${x.done ? 'done' : ''}" ${x.go ? `data-go="${x.go}"` : ''}><button class="chk" data-k="${x.id}" data-d="${x.d || ''}" ${x.man ? '' : 'disabled'} aria-label="${esc(x.t)}">${I.chk}</button><b>${esc(x.t)}</b><span class="r">${x.note ? `<span>${x.note}</span>` : ''}${(x.links || []).map(([u, l]) => `<a class="mini" href="${esc(u)}" target="_blank" rel="noopener">${l}</a>`).join('')}</span></div>`;
   const ph = lang === 'zh' ? phonRows() : [];
-  const WJ = lang === 'ja';   // the world of words (world/world.js) lives only in Japanese and on the computer
+  const WJ = true;   // the world of words (world/world.js): every language has its own; on the computer only
   return `<section class="card plan${WJ ? ' jw2' : ''}" aria-label="Сегодня">${WJ ? '<div class="lft">' : ''}
     <div class="day"><h1 class="num">День ${cur}<span>/${LP()[lang].days}</span></h1><p class="mute" style="margin-top:8px">${P.date}${debt > 0 ? ` · <span class="tbad">долг ${debt} ${pl(debt, 'день', 'дня', 'дней')}</span>` : ''}</p>${hardBtn(lang)}${lang === 'zh' ? writeBtn() : ''}
 </div>
@@ -264,10 +264,10 @@ function homePlan(lang){
         : `<div class="task done"><span class="chk">${I.chk}</span><b>Грамматика готова</b><span class="r"><span>${learnedN(lang)} из ${gTopics(lang).length}</span></span></div>`}</div></div>${WJ ? '</div><div class="wslot" id="wslot"></div>' : ''}</section>`;
 }
 /* the world: one started word = one open cell; the script comes only when it is needed */
-const WORLD = '/lang/world/', WORLD_V = 21; let worldP = null;
-function world(n){
-  const s = $('#wslot'); if (!s || !JA || !s.offsetWidth) return;   // hidden in a narrow window: comes with the resize
-  (worldP ??= new Promise((ok, no) => { const c = document.createElement('script'); c.src = WORLD + 'world.js?v=' + WORLD_V; c.onload = ok; c.onerror = no; document.head.append(c); })).then(() => JaWorld.mount(s, n)).catch(() => { worldP = null; });
+const WORLD = '/lang/world/', WORLD_V = 40; let worldP = null;
+function world(lang = S.lang){
+  const s = $('#wslot'); if (!s || lang === 'ja' && !JA || lang === 'de' && !DE || !s.offsetWidth) return;   // hidden in a narrow window: comes with the resize
+  (worldP ??= new Promise((ok, no) => { const c = document.createElement('script'); c.src = WORLD + 'world.js?v=' + WORLD_V; c.onload = ok; c.onerror = no; document.head.append(c); })).then(() => LangWorld.mount(s, wordStats(lang).known, lang)).catch(() => { worldP = null; });
 }
 /* phone: the queue shows as many whole rows as the screen holds (desktop: 7) */
 function fitQ(){
@@ -276,15 +276,15 @@ function fitQ(){
   if (innerWidth > 600) return;
   const bot = g.getBoundingClientRect().bottom; ts.forEach(t => { if (t.getBoundingClientRect().bottom > bot + 1) t.style.display = 'none'; });
 }
-addEventListener('resize', () => { fitQ(); if ($('#wslot') && !$('#wslot .jw') && !window.JaWorld?.view?.el.classList.contains('full')) world(wordStats('ja').known); });
+addEventListener('resize', () => { fitQ(); if ($('#wslot') && !$('#wslot .jw') && !window.LangWorld?.view?.el.classList.contains('full')) world(); });
 function home(){
   const lang = S.lang, t = today(), tod = dayT(t), yes = dayT(addDays(t, -1)), tot = Object.keys(S.time).reduce((a, k) => a + dayT(k), 0), W = wordStats(lang);
-  const ring = (v, max, lab) => { const r = 70, C = 2 * Math.PI * r; return `<div class="ring"><svg viewBox="0 0 156 156"><circle class="tr" cx="78" cy="78" r="${r}"/><circle class="pr" cx="78" cy="78" r="${r}" stroke-dasharray="${C}" stroke-dashoffset="${C}" data-to="${C * (1 - Math.min(1, v / max))}"/></svg><div class="c"><b class="num" data-count="${v}">0</b>${lab ? `<small>${lab}</small>` : ''}</div></div>`; };
+  const ring = (v, max, lab, to) => { const r = 70, C = 2 * Math.PI * r; return `<a class="ring" href="#${to}"><svg viewBox="0 0 156 156"><circle class="tr" cx="78" cy="78" r="${r}"/><circle class="pr" cx="78" cy="78" r="${r}" stroke-dasharray="${C}" stroke-dashoffset="${C}" data-to="${C * (1 - Math.min(1, v / max))}"/></svg><div class="c"><b class="num" data-count="${v}">0</b>${lab ? `<small>${lab}</small>` : ''}</div></a>`; };
   const hr = new Date().getHours(), hi = hr < 5 ? 'Доброй ночи' : hr < 12 ? 'Доброе утро' : hr < 18 ? 'Добрый день' : 'Добрый вечер', dd = new Date();
   show(`<div class="stack jah">
     <header class="hello"><h1><small>${hi}.</small>${LANGS[lang]}</h1><div class="today">${dd.toLocaleDateString('ru', {weekday: 'long'})}, <b>${dd.toLocaleDateString('ru', {day: 'numeric', month: 'long'})}</b><div id="hslot"></div></div></header>
     <section class="card top ${S.settings.girl === false ? 'nogirl' : ''}" aria-label="Статистика">${S.settings.girl === false ? '' : peek()}
-      <div class="rings">${ring(W.known, W.total, 'слов') + ring(learnedN(lang), gTopics(lang).length || 1, 'тем')}</div>
+      <div class="rings">${ring(W.known, W.total, 'слов', 'words') + ring(learnedN(lang), gTopics(lang).length || 1, 'тем', 'lessons')}</div>
       <div class="nums">
         <div class="fr"><div class="frac"><b class="num">${h2(tod, 1)}<i>${tod > yes ? '↑' : tod && tod < yes ? '↓' : ''}</i></b><hr><span>часы</span></div>
           <div class="frac"><b class="num">${h2(tot, 1)}</b><hr><span>total</span></div></div>
@@ -296,7 +296,7 @@ function home(){
       $$('.pr').forEach(c => c.style.strokeDashoffset = c.dataset.to);
       $$('[data-count]').forEach(el => { const to = +el.dataset.count, t0 = performance.now(); const f = n => { const p = Math.min(1, (n - t0) / 1100); el.textContent = Math.round(to * (1 - Math.pow(1 - p, 3))); if (p < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); });
     }, 180);
-    fitQ(); if (lang === 'ja') world(W.known);
+    fitQ(); world(lang);
     const tp = $('.top'); let pim = $('.peek img'), pk = $('.pk');
     if (pk) { if (app.classList.contains('still')) pk.classList.add('up'); else reveal(pk, pim); }
     if (tp && pim && matchMedia('(hover:hover)').matches) { tp.onmousemove = e => { const r = tp.getBoundingClientRect(); pim.style.setProperty('--px', ((e.clientX - r.left) / r.width - .5) * -10 + 'px'); pim.style.setProperty('--py', ((e.clientY - r.top) / r.height - .5) * -6 + 'px'); };
@@ -339,6 +339,7 @@ const WLA = {
     groups: () => [...new Set(DE.words.map(w => w.l))].sort((a, b) => a - b), title: g => DE.titles[g] || '',
     items: () => DE.words.map((w, i) => ({g: w.l, word: deW(w), rd: esc(w.p || ''), tr: esc(w.e), st: w.s, s: w.k, i, say: (w.a ? w.a + ' ' : '') + w.h})) }
 };
+const WAT = {};   // where each language's Word List was left
 function wordlist(arg){
   const lang = S.lang, A = WLA[lang], F = WF[lang];
   if (arg?.startsWith('d')) F.grp = +arg.slice(1);
@@ -359,7 +360,7 @@ function wordlist(arg){
     $('#fg').onchange = e => { F.grp = +e.target.value; wlRender(); };
     $$('#fs button').forEach(b => b.onclick = () => { F.st = b.dataset.v; $$('#fs button').forEach(x => x.setAttribute('aria-pressed', x === b)); wlRender(); });
     $('#fq').oninput = e => { F.q = e.target.value; wlRender(); };
-    Promise.resolve(A.load()).then(() => { const sel = $('#fg'); if (sel && sel.options.length < 2) sel.innerHTML = opts(); wlRender(); });
+    Promise.resolve(A.load()).then(() => { const sel = $('#fg'); if (sel && sel.options.length < 2) sel.innerHTML = opts(); wlRender(); const w = $('.wl'); if (!w) return; if (!arg && WAT[lang]) w.scrollTop = WAT[lang]; w.onscroll = () => { WAT[lang] = w.scrollTop; }; });
   });
 }
 function wlRender(){
@@ -1822,12 +1823,19 @@ addEventListener('keydown', e => { if (busy || location.hash === '#write' || e.t
 
 /* ---------- settings ---------- */
 const pop = $('#pop');
-$('#gear').onclick = e => { e.stopPropagation(); pop.classList.toggle('hide'); akUI(); };
+$('#gear').onclick = e => { e.stopPropagation(); if (pop.classList.contains('hide')) { const b = $('#gear').getBoundingClientRect(), n = $('#gear').closest('.hnav')?.getBoundingClientRect() || b, right = Math.max(16, innerWidth - n.right), top = n.bottom + 8; if (b.width && innerWidth > 860) { pop.style.right = right + 'px'; pop.style.top = top + 'px'; pop.style.maxHeight = innerHeight - top - 16 + 'px'; } else pop.removeAttribute('style'); } pop.classList.toggle('hide'); akUI(); };   // opens right under the panel it belongs to
 $$('#th button').forEach(b => b.onclick = () => { S.settings.theme = b.dataset.v; S.setAt = Date.now(); theme(); persist(); hideFly(true); });
 $$('#gi button').forEach(b => { b.setAttribute('aria-pressed', (b.dataset.v === '1') === (S.settings.girl !== false)); b.onclick = () => setGirl(b.dataset.v === '1'); });
 document.addEventListener('click', e => { if (!pop.contains(e.target) && e.target.id !== 'gear') pop.classList.add('hide');
   if (innerWidth <= 860 && fly.classList.contains('on') && !fly.contains(e.target) && !e.target.closest('.row')) hideFly(true); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { pop.classList.add('hide'); hideFly(true); } });
+document.addEventListener('keydown', e => {
+  const h = location.hash.slice(1), inp = e.target.closest?.('input,textarea,select');
+  if (e.key === 'Escape') {
+    const open = !pop.classList.contains('hide') || fly.classList.contains('on'); pop.classList.add('hide'); hideFly(true); if (open || e.defaultPrevented) return;
+    if (inp?.id === 'fq') { if (inp.value) { inp.value = ''; inp.oninput({target: inp}); } else inp.blur(); return; }
+    if (inp) return; if (/^(words|lessons|stats|hard)/.test(h)) location.hash = 'home'; else if (/^(jsheet|jmap|pinyin)/.test(h)) location.hash = 'lessons'; return; }
+  if (h.startsWith('words') && !inp && !e.ctrlKey && !e.metaKey && !e.altKey && !e.code.startsWith('Numpad') && (e.key === '/' || e.key.length === 1 && /\p{L}/u.test(e.key))) { const q = $('#fq'); if (!q) return; if (e.key === '/') e.preventDefault(); q.focus({preventScroll: true}); q.select(); }
+});
 
 /* ---------- прописи: free writing on Chinese practice paper (田字格) over the whole screen ----------
    No checking: you write anywhere, as much as you like. Every cell of the grid you write in counts once for the character
@@ -1953,10 +1961,11 @@ function route(silent){
   home();
 }
 addEventListener('hashchange', () => route());
-Promise.all(['/l/data/plan.json', '/l/data/words.json', '/l/data/lessons.json', '/l/data/pinyin.json', '/l/audio/map.json', '/l/data/zh_topics.json'].map(u => fetch(u, {cache: 'no-cache'}).then(r => r.json())))
+const getJ = (u, n = 0) => fetch(u, {cache: 'no-cache'}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch(e => { if (n > 2) throw e; return new Promise(r => setTimeout(r, 600 * (n + 1))).then(() => getJ(u, n + 1)); });   // a short break in the network is not a dead page: three more tries
+Promise.all(['/l/data/plan.json', '/l/data/words.json', '/l/data/lessons.json', '/l/data/pinyin.json', '/l/audio/map.json', '/l/data/zh_topics.json'].map(u => getJ(u)))
   .then(([p, w, l, pin, am, zt]) => { PLAN = p; WORDS = w.words; LES = l.lessons; PIN = pin; AMAP = am; buildZT(zt);
     const need = S.lang === 'ja' ? [loadJa(), loadJg()] : S.lang === 'de' ? [loadDe(), loadDg()] : [];   // the language on screen loads before the first paint
     migrateTime(); phonPast(); try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {}
     Promise.all(need).catch(() => {}).then(() => { route(); akSync(); stSync(); loadChars(); loadJa(); loadDe(); }); })
-  .catch(() => { app.innerHTML = '<p class="mute" style="text-align:center;margin-top:30vh">Не удалось загрузить данные. Обнови страницу.</p>'; });
+  .catch(() => { app.innerHTML = '<p class="mute" style="text-align:center;margin-top:30vh">Не удалось загрузить данные. <a href="#" onclick="location.reload();return false" style="color:var(--ink);text-decoration:underline;text-underline-offset:3px">Обновить страницу</a></p>'; });
 })();
