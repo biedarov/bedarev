@@ -9,17 +9,17 @@ const ROOT = document.currentScript.src.replace(/[^/]*$/, ''), CSS = `
 .jw{position:relative;overflow:hidden;background:#207fb2;cursor:grab;touch-action:none;user-select:none;outline:none;isolation:isolate;width:100%;height:100%;border-radius:inherit}
 .jw.drag{cursor:grabbing}.jw canvas{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
 .jw.full{position:fixed;inset:0;z-index:90;height:auto;width:auto;border-radius:0}
-.jw .jb,.jw .jc,.jw .jt{position:absolute;background:#121317;color:#f2f3f5;border:1px solid #24262d;font:800 12px/1 "Manrope",system-ui,sans-serif}
+.jw .jb,.jw .jc,.jw .jt{position:absolute;background:var(--c1,#121317);color:var(--ink,#f2f3f5);border:1px solid var(--line,#24262d);box-shadow:0 12px 26px -20px rgba(0,0,0,.45);font:800 12px/1 "Manrope",system-ui,sans-serif}
 .jw .jc{left:12px;bottom:12px;height:30px;padding:0 12px;border-radius:999px;display:flex;align-items:center;gap:8px;pointer-events:none;font-variant-numeric:tabular-nums}
-.jw .jc b{font:800 12px/1 "Unbounded",sans-serif;letter-spacing:-.02em}.jw .jc span{color:#a3a6ae}
-.jw .jb{display:flex;padding:3px;border-radius:12px;gap:2px;right:12px;bottom:12px;cursor:default}
-.jw .jv{right:auto;bottom:auto;left:12px;top:12px}
-.jw .jb button{min-width:30px;height:30px;border:0;border-radius:9px;background:none;color:#c9cbd1;display:grid;place-items:center;cursor:pointer;padding:0;font:inherit;transition:background .2s,color .2s}
+.jw .jc b{font:800 12px/1 "Unbounded",sans-serif;letter-spacing:-.02em}.jw .jc span{color:var(--mute,#a3a6ae)}
+.jw .jb{display:flex;padding:3px;border-radius:14px;gap:2px;right:12px;top:12px;cursor:default}
+.jw .jv{right:auto;left:12px}
+.jw .jb button{min-width:30px;height:30px;border:0;border-radius:11px;background:none;color:var(--mute,#c9cbd1);display:grid;place-items:center;cursor:pointer;padding:0;font:inherit;transition:background .2s,color .2s}
 .jw .jv button{padding:0 12px}
-.jw .jb button:hover{color:#fff;background:#1d1f25}.jw .jb button[aria-pressed=true]{background:#f2f3f5;color:#121317}.jw .jb button:focus-visible,.jw:focus-visible{outline:2px solid #ffd77a;outline-offset:-2px}
+.jw .jb button:hover{color:var(--ink,#fff);background:var(--c2,#1d1f25)}.jw .jb button[aria-pressed=true]{background:var(--ink,#f2f3f5);color:var(--inv,#121317)}.jw .jb button:focus-visible,.jw:focus-visible{outline:2px solid #ffd77a;outline-offset:-2px}
 .jw .jb svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .jw .jt{left:12px;bottom:52px;max-width:min(330px,calc(100% - 24px));padding:12px 15px;border-radius:14px;opacity:0;transform:translateY(6px);transition:opacity .2s,transform .2s;pointer-events:none}
-.jw .jt.on{opacity:1;transform:none}.jw .jt b{display:block;font:800 12.5px/1.35 "Unbounded",sans-serif;letter-spacing:-.03em}.jw .jt span{display:block;font:600 12.5px/1.45 "Manrope",sans-serif;color:#a3a6ae;margin-top:3px}.jw .jt span:empty{display:none}
+.jw .jt.on{opacity:1;transform:none}.jw .jt b{display:block;font:800 12.5px/1.35 "Unbounded",sans-serif;letter-spacing:-.03em}.jw .jt span{display:block;font:600 12.5px/1.45 "Manrope",sans-serif;color:var(--mute,#a3a6ae);margin-top:3px}.jw .jt span:empty{display:none}
 @media (prefers-reduced-motion:reduce){.jw *{transition:none!important}}`;
 const K = 4.4, F = 4, DX = 50 * Math.sqrt(3), DY = 75, NEAR = K, HOME = K * .4, SIZE = { ja: [7200, 4500], de: [5000, 3180], zh: [5000, 3860] }, SPOT = { isle: [1240, 2330], day: [3030, 3990], floor: [5150, 4330], peak: [6480, 2560] }, NAMES = { isle: ['N5', 'N4'], day: ['N3'], floor: ['N2'], peak: ['N1'] };
 const NOTE = { 'Обломки корабля': 'Кто-то развёл костёр ещё до того, как вы очнулись.', 'Гавань': 'Рыбаки говорят, что в ту ночь море было тихим.', 'Маяк': 'Смотритель записал ваш корабль в журнал за день до крушения.', 'Школа под вишней': 'На доске карта этих мест. Северный край стёрт.', 'Храм в лесу': 'Ворот восемь. В городке уверены, что их семь.', 'Мельничный холм': 'Мельницы крутятся и без ветра.', 'Город в корнях': 'Здесь считают годы не по кольцам дерева, а по числу домов.', 'Монастырь под снегом': 'Колокол отлит из корабельного якоря.', 'Обсерватория': 'Труба смотрит не на небо, а на море.',

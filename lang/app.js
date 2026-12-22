@@ -253,21 +253,41 @@ function homePlan(lang){
   const vn = vNow(lang), rv = P.due.length ? `<a class="task" href="#s"><span class="gc ${memClass(Math.min(...P.due.map(t => m.cards[t.id] ? memOf(m.cards[t.id], vn) : 1)))}" style="flex:none"></span><b style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Повторение · ${P.due.map(t => esc(plainJ(t.t))).join(' · ')}</b><span class="r"><span>${P.due.length} ${pl(P.due.length, 'тема', 'темы', 'тем')}</span></span></a>` : '';
   const row = x => `<div class="task ${x.done ? 'done' : ''}" ${x.go ? `data-go="${x.go}"` : ''}><button class="chk" data-k="${x.id}" data-d="${x.d || ''}" ${x.man ? '' : 'disabled'} aria-label="${esc(x.t)}">${I.chk}</button><b>${esc(x.t)}</b><span class="r">${x.note ? `<span>${x.note}</span>` : ''}${(x.links || []).map(([u, l]) => `<a class="mini" href="${esc(u)}" target="_blank" rel="noopener">${l}</a>`).join('')}</span></div>`;
   const ph = lang === 'zh' ? phonRows() : [];
-  const WJ = true;   // the world of words (world/world.js): every language has its own; on the computer only
-  return `<section class="card plan${WJ ? ' jw2' : ''}" aria-label="Сегодня">${WJ ? '<div class="lft">' : ''}
+  return `<section class="plan" aria-label="Сегодня">
     <div class="day"><h1 class="num">День ${cur}<span>/${LP()[lang].days}</span></h1><p class="mute" style="margin-top:8px">${P.date}${debt > 0 ? ` · <span class="tbad">долг ${debt} ${pl(debt, 'день', 'дня', 'дней')}</span>` : ''}</p>${hardBtn(lang)}${lang === 'zh' ? writeBtn() : ''}
 </div>
     <div class="tasks">${ph.length ? `<div class="grp"><div class="gh"><span class="eye">фонетика</span></div>${ph.map(row).join('')}</div>` : ''}
       <div class="grp"><div class="gh"><span class="eye">лексика</span></div>${lexRows(lang).map(row).join('')}</div>
       <div class="grp q"><div class="gh"><span class="eye">${next.length || rv ? 'грамматика на очереди' : 'грамматика'}</span></div>
       ${next.length || rv ? rv + next.map(([t, k]) => { const c = m.cards[t.id]; return `<a class="task" href="#t-${t.id}"><span class="gc ${c ? memClass(memOf(c)) : ''}" style="flex:none"></span><b>${rich(t.t)}</b><span class="r">${k === 'новая' ? '' : `<span>${k}${c ? ' · ' + pct(memOf(c)) + '%' : ''}</span>`}</span></a>`; }).join('')
-        : `<div class="task done"><span class="chk">${I.chk}</span><b>Грамматика готова</b><span class="r"><span>${learnedN(lang)} из ${gTopics(lang).length}</span></span></div>`}</div></div>${WJ ? '</div><div class="wslot" id="wslot"></div>' : ''}</section>`;
+        : `<div class="task done"><span class="chk">${I.chk}</span><b>Грамматика готова</b><span class="r"><span>${learnedN(lang)} из ${gTopics(lang).length}</span></span></div>`}</div></div></section>`;
 }
 /* the world: one started word = one open cell; the script comes only when it is needed */
-const WORLD = '/lang/world/', WORLD_V = 40; let worldP = null;
+const WORLD = '/lang/world/', WORLD_V = 42; let worldP = null;
 function world(lang = S.lang){
   const s = $('#wslot'); if (!s || lang === 'ja' && !JA || lang === 'de' && !DE || !s.offsetWidth) return;   // hidden in a narrow window: comes with the resize
   (worldP ??= new Promise((ok, no) => { const c = document.createElement('script'); c.src = WORLD + 'world.js?v=' + WORLD_V; c.onload = ok; c.onerror = no; document.head.append(c); })).then(() => LangWorld.mount(s, wordStats(lang).known, lang)).catch(() => { worldP = null; });
+}
+/* the narrow column of statistics. Levels: the same numbers as the worlds of words (world/plan.json, world/de|zh/plan.json) */
+const WLV = {ja: [['N5', 800], ['N4', 700], ['N3', 2000], ['N2', 2500], ['N1', 4000]], de: [['A1', 1001], ['A2', 1109], ['B1', 1575], ['B2', 1808], ['C1', 2500], ['C2', 3007]], zh: [['HSK 1', 300], ['HSK 2', 200], ['HSK 3', 500], ['HSK 4', 1000], ['HSK 5', 1600], ['HSK 6', 1800], ['HSK 7–9', 5600]]};
+function wayOf(lang){ const n = wordStats(lang).known, L = WLV[lang]; let a = 0; for (let i = 0; i < L.length; i++) { const b = a + L[i][1]; if (n < b || i === L.length - 1) return {n: Math.min(n, b), a, b, lv: L[i][0], next: L[i + 1]?.[0]}; a = b; } }
+function tcol(lang){
+  const w = wayOf(lang), t = today(), A = AK?.langs?.[lang], on = akOn() ? A : null, rd = A?.rd, d7 = Array.from({length: 7}, (_, i) => addDays(t, i - 6)), v = d7.map(d => dayT(d, lang)), mx = Math.max(1800, ...v), sum = v.reduce((a, x) => a + x, 0);
+  const st = lang === 'zh' ? WORDS.map(stZh) : ((lang === 'ja' ? JA : DE)?.words || []).map(x => x.s || 'new'), nn = st.filter(x => x === 'new').length, nl = st.filter(x => x === 'learning').length, nk = st.length - nn - nl;
+  const days = Object.keys(S.time).filter(d => dayT(d, lang) >= 60), best = Math.max(0, ...days.map(d => dayT(d, lang))), all = k => Object.keys(S.time).reduce((a, d) => a + sec(d, k, lang), 0);
+  let run = dayT(t, lang) >= 60 ? 1 : 0; for (let d = addDays(t, -1); dayT(d, lang) >= 60; d = addDays(d, -1)) run++;   // days in a row; today counts as soon as there is a minute of it
+  const over = ds => rd ? ds.reduce((o, d) => (rd[d] || []).forEach((x, i) => o[i] += x) || o, [0, 0, 0, 0]) : null, T = on && over([t]), W = over(d7), ok = x => x && x[2] ? pct(x[3] / x[2]) : null;   // Anki by day: answers, «again», reviews, reviews right
+  const since = A?.since, pace = since != null ? since / Math.max(1, dIdx(LP()[lang].start, t) + 1) : null, gone = lang === 'zh' ? on?.intro : lang === 'ja' ? (on?.wIntro != null ? on.wIntro + (on.kIntro || 0) : null) : on?.wIntro;
+  const un = (x, u, p = 0) => x == null ? '—' : txN(x, p).replace(',', '.') + (u ? `<small>${u}</small>` : ''), ln = (n, x, c, low) => `<div class="ln${low ? ' low' : ''}">${c ? `<i style="--c:${c}"></i>` : ''}${n}<b>${x}</b></div>`, n4 = (x, n) => `<div><b>${x}</b><span>${n}</span></div>`;
+  const kinds = [['Anki', all('anki'), 'var(--ink)'], ['грамматика', all('gram'), 'var(--mute)'], [lang === 'zh' ? 'фонетика' : 'слова', lang === 'zh' ? all('phon') : all('self'), 'var(--dim)']];
+  return `<a class="card tcol" href="#stats" aria-label="Статистика">
+    <div class="g"><div class="hd"><b>Слова</b><span>${txN(st.length)}</span></div><div class="sp"><i style="--v:${nk};--c:var(--ink)"></i><i style="--v:${nl};--c:var(--mute)"></i><i style="--v:${nn};--c:var(--line)"></i></div>
+      ${ln('знаю', txN(nk), 'var(--ink)')}${ln('учу', txN(nl), 'var(--mute)')}${ln('новые', txN(nn), 'var(--dim)')}${ln('знаю давно, от 21 дня', un(A?.mat))}${ln(w.next ? 'до ' + w.next : 'до конца', txN(w.b - w.n))}</div>
+    <div class="g"><div class="hd"><b>Сегодня</b></div><div class="n4">${n4(un(T ? T[0] : on?.rated), 'ответов')}${n4(un(ok(T), '%'), 'верно')}${n4(un(gone), 'новых')}${n4(un(dayT(t, lang) / 60, 'мин'), 'время')}</div></div>
+    <div class="g"><div class="hd"><b>Неделя</b><span>${h2(sum, 1)} ч</span></div><div class="bs">${v.map((x, i) => `<i class="${i === 6 ? 't' : x ? '' : 'z'}" style="height:${Math.max(8, x / mx * 100).toFixed(0)}%;animation-delay:${200 + i * 45}ms" title="${d7[i].slice(8)}.${d7[i].slice(5, 7)} · ${Math.round(x / 60)} мин"></i>`).join('')}</div><div class="ds">${d7.map((d, i) => `<span${i === 6 ? ' class="t"' : ''}>${'вс пн вт ср чт пт сб'.split(' ')[new Date(d + 'T12:00:00').getDay()]}</span>`).join('')}</div>
+      ${ln('в среднем за день', un(sum / 420, 'мин'))}${ln('ответов', un(W?.[0]))}${ln('верно', un(ok(W), '%'))}</div>
+    <div class="g"><div class="hd"><b>Всего</b><span>${h2(kinds.reduce((a, k) => a + k[1], 0), 1)} ч</span></div>
+      ${kinds.filter((k, i) => i < 2 || k[1] >= 180).map(k => ln(k[0], un(k[1] / 3600, 'ч', 1), k[2])).join('')}${ln('дней занятий', days.length, '', 1)}${ln('дней подряд', run)}${ln('лучший день', un(best / 60, 'мин'), '', 1)}${pace != null ? ln('новых в день', un(pace, '', 1)) : ''}</div></a>`;
 }
 /* phone: the queue shows as many whole rows as the screen holds (desktop: 7) */
 function fitQ(){
@@ -283,14 +303,17 @@ function home(){
   const hr = new Date().getHours(), hi = hr < 5 ? 'Доброй ночи' : hr < 12 ? 'Доброе утро' : hr < 18 ? 'Добрый день' : 'Добрый вечер', dd = new Date();
   show(`<div class="stack jah">
     <header class="hello"><h1><small>${hi}.</small>${LANGS[lang]}</h1><div class="today">${dd.toLocaleDateString('ru', {weekday: 'long'})}, <b>${dd.toLocaleDateString('ru', {day: 'numeric', month: 'long'})}</b><div id="hslot"></div></div></header>
-    <section class="card top ${S.settings.girl === false ? 'nogirl' : ''}" aria-label="Статистика">${S.settings.girl === false ? '' : peek()}
-      <div class="rings">${ring(W.known, W.total, 'слов', 'words') + ring(learnedN(lang), gTopics(lang).length || 1, 'тем', 'lessons')}</div>
-      <div class="nums">
-        <div class="fr"><div class="frac"><b class="num">${h2(tod, 1)}<i>${tod > yes ? '↑' : tod && tod < yes ? '↓' : ''}</i></b><hr><span>часы</span></div>
-          <div class="frac"><b class="num">${h2(tot, 1)}</b><hr><span>total</span></div></div>
-        ${calHtml()}
-      </div></section>
-    ${homePlan(lang)}${akCode || !SITE ? '' : '<button class="sybar">Синхронизация с другим устройством не настроена · <u>ввести код</u></button>'}</div>`, 'home', () => {
+    <div class="board">
+      <div class="card me"><div class="rtile">${ring(W.known, W.total, 'слов', 'words') + ring(learnedN(lang), gTopics(lang).length || 1, 'тем', 'lessons')}</div>${homePlan(lang)}</div>
+      <section class="card top ${S.settings.girl === false ? 'nogirl' : ''}" aria-label="Статистика">${S.settings.girl === false ? '' : peek()}
+        <div class="nums">
+          <div class="fr"><div class="frac"><b class="num">${h2(tod, 1)}<i>${tod > yes ? '↑' : tod && tod < yes ? '↓' : ''}</i></b><span>часы</span></div>
+            <div class="frac"><b class="num">${h2(tot, 1)}</b><span>total</span></div></div>
+          ${calHtml()}
+        </div></section>
+      <section class="wslot" id="wslot" aria-label="Мир слов"></section>
+      ${tcol(lang)}
+    </div>${akCode || !SITE ? '' : '<button class="sybar">Синхронизация с другим устройством не настроена · <u>ввести код</u></button>'}</div>`, 'home', () => {
     if (app.classList.contains('still')) { $$('.pr').forEach(c => c.style.strokeDashoffset = c.dataset.to); $$('[data-count]').forEach(el => el.textContent = el.dataset.count); }
     else setTimeout(() => {
       $$('.pr').forEach(c => c.style.strokeDashoffset = c.dataset.to);
@@ -977,7 +1000,8 @@ async function akSync(){
         if (lang === 'zh') { const h = get('Hanzi'); if (h) st[h] = s; }
         else if (n.modelName === 'Kanji') { const k = f[2]?.[1]; if (k) kst[k] = s; }
         else { const k = get('Kanji') || get('Back'); if (k) st[k] = s; } }
-      L.st = st; L.mat = matN.length; if (lang === 'ja') L.kst = kst;   // marks: «знаю» = on review in Anki (6 Dec: 21+ days marked only 5 words); 21+ days only counted L.rd = rd; L.started = new Set([...revN, ...lrnN]).size; L.revd = revN.length;
+      L.st = st; L.mat = matN.length; if (lang === 'ja') L.kst = kst;   // marks: «знаю» = on review in Anki (6 Dec: 21+ days marked only 5 words); 21+ days only counted
+      L.rd = rd; L.started = new Set([...revN, ...lrnN]).size; L.revd = revN.length;
       try { L.hard = await akHard(q, lang); } catch (e) {}
     }
     try { out.plan = await akPlan(out); } catch (e) { out.plan = {err: e.message}; }
@@ -1769,7 +1793,7 @@ function switchLang(k, push){
     switching = false; route(true); swUntil = Date.now() + 1100;   // draw first, then hold off background redraws
     out?.cancel(); app.getAnimations().forEach(a => a.cancel());   // the fade-out must go, or the page stays invisible
     if (quiet) return;
-    const box = app.firstElementChild, els = box ? ($('.top', box) ? [$('.top', box), $('.plan', box)] : [...box.children]) : [];
+    const box = app.firstElementChild, els = box ? ($('.board', box) ? [...$('.board', box).children] : [...box.children]) : [];
     const A = [...els.map((el, i) => el.animate([{opacity: 0, transform: `translateX(${110 * dir}px) scale(.98)`}, {opacity: 1, transform: 'none'}], {duration: 680, delay: i * 100, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards'})),
       ...$$('.task', box).map((el, i) => el.animate([{opacity: 0, transform: `translateX(${40 * dir}px)`}, {opacity: 1, transform: 'none'}], {duration: 520, delay: 240 + i * 50, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards'}))];
     requestAnimationFrame(() => requestAnimationFrame(() => A.forEach(a => { try { if (a.playState === 'running') a.currentTime = 0; } catch (e) {} })));   // restart once the page has painted; never paused, so nothing can get stuck invisible
@@ -1786,7 +1810,8 @@ setLang((STANDALONE ? S.lang : SITE) || S.lang || 'zh'); brandTo(LANGS[S.lang]);
     try { const t = JSON.parse(localStorage.getItem('sb-esaapwjyheyfmxcsndjf-auth-token') || 'null'), me = JSON.parse(localStorage.getItem('cave-self') || 'null');
       return !!((t && t.user && t.user.id === OWNER) || (me && me.uid === OWNER)); } catch (e) { return false; } };
   if (owner()) {
-    const go = () => location.href = (SITE ? (V2 ? '/l/' : '/lang/') + LANGS[S.lang] + '/' : location.pathname.replace(/[^/]*$/, V2 ? '' : 'v2.html')) + location.hash;
+    const go = () => { try { V2 ? sessionStorage.setItem('lang1', '1') : sessionStorage.removeItem('lang1'); } catch (e) {}   /* 2.0 is his main version: 1.0 opens only by this switch */
+      location.href = (SITE ? (V2 ? '/l/' : '/lang/') + LANGS[S.lang] + '/' : location.pathname.replace(/[^/]*$/, V2 ? '' : 'v2.html')) + location.hash; };
     const w = document.createElement('div'); w.className = 'v2sw'; w.setAttribute('role', 'group'); w.setAttribute('aria-label', 'Версия lang');
     w.innerHTML = `<button aria-pressed="${!V2}">1.0</button><button aria-pressed="${V2}">2.0</button>`;
     w.onclick = e => { const b = e.target.closest('button'); if (b && b.getAttribute('aria-pressed') !== 'true') go(); };
