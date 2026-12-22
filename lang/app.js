@@ -221,7 +221,8 @@ function show(html, cls = '', after, sec = ''){
   if (QUIET && html === lastHtml && cls === lastCls) return;   // a background sync brought nothing new for this page: leave it alone
   lastHtml = html; lastCls = cls;
   let painted = false;
-  const paint = () => { if (painted) return; painted = true; app.className = cls; app.classList.toggle('still', QUIET); app.innerHTML = html; after?.(); };
+  const paint = () => { if (painted) return; painted = true; const hn = $('.hnav'), nv = $('nav'); if (hn.parentNode !== nv) nv.insertBefore(hn, nv.lastElementChild);
+    app.className = cls; app.classList.toggle('still', QUIET); app.innerHTML = html; const slot = $('#hslot'); if (slot) slot.appendChild(hn); document.body.classList.toggle('athome', !!slot); after?.(); };
   if (QUIET) return paint();   // a background redraw: no cross-fade, no animations
   if (first || !document.startViewTransition || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) { first = false; return paint(); }
   try { const vt = document.startViewTransition(paint); vt.updateCallbackDone?.catch(paint); vt.finished?.catch(() => {}); vt.ready?.catch(() => {}); } catch (e) { paint(); }
@@ -252,14 +253,21 @@ function homePlan(lang){
   const vn = vNow(lang), rv = P.due.length ? `<a class="task" href="#s"><span class="gc ${memClass(Math.min(...P.due.map(t => m.cards[t.id] ? memOf(m.cards[t.id], vn) : 1)))}" style="flex:none"></span><b style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Повторение · ${P.due.map(t => esc(plainJ(t.t))).join(' · ')}</b><span class="r"><span>${P.due.length} ${pl(P.due.length, 'тема', 'темы', 'тем')}</span></span></a>` : '';
   const row = x => `<div class="task ${x.done ? 'done' : ''}" ${x.go ? `data-go="${x.go}"` : ''}><button class="chk" data-k="${x.id}" data-d="${x.d || ''}" ${x.man ? '' : 'disabled'} aria-label="${esc(x.t)}">${I.chk}</button><b>${esc(x.t)}</b><span class="r">${x.note ? `<span>${x.note}</span>` : ''}${(x.links || []).map(([u, l]) => `<a class="mini" href="${esc(u)}" target="_blank" rel="noopener">${l}</a>`).join('')}</span></div>`;
   const ph = lang === 'zh' ? phonRows() : [];
-  return `<section class="card plan" aria-label="Сегодня">
+  const WJ = lang === 'ja';   // the world of words (world/world.js) lives only in Japanese and on the computer
+  return `<section class="card plan${WJ ? ' jw2' : ''}" aria-label="Сегодня">${WJ ? '<div class="lft">' : ''}
     <div class="day"><h1 class="num">День ${cur}<span>/${LP()[lang].days}</span></h1><p class="mute" style="margin-top:8px">${P.date}${debt > 0 ? ` · <span class="tbad">долг ${debt} ${pl(debt, 'день', 'дня', 'дней')}</span>` : ''}</p>${hardBtn(lang)}${lang === 'zh' ? writeBtn() : ''}
 </div>
     <div class="tasks">${ph.length ? `<div class="grp"><div class="gh"><span class="eye">фонетика</span></div>${ph.map(row).join('')}</div>` : ''}
       <div class="grp"><div class="gh"><span class="eye">лексика</span></div>${lexRows(lang).map(row).join('')}</div>
       <div class="grp q"><div class="gh"><span class="eye">${next.length || rv ? 'грамматика на очереди' : 'грамматика'}</span></div>
       ${next.length || rv ? rv + next.map(([t, k]) => { const c = m.cards[t.id]; return `<a class="task" href="#t-${t.id}"><span class="gc ${c ? memClass(memOf(c)) : ''}" style="flex:none"></span><b>${rich(t.t)}</b><span class="r">${k === 'новая' ? '' : `<span>${k}${c ? ' · ' + pct(memOf(c)) + '%' : ''}</span>`}</span></a>`; }).join('')
-        : `<div class="task done"><span class="chk">${I.chk}</span><b>Грамматика готова</b><span class="r"><span>${learnedN(lang)} из ${gTopics(lang).length}</span></span></div>`}</div></div></section>`;
+        : `<div class="task done"><span class="chk">${I.chk}</span><b>Грамматика готова</b><span class="r"><span>${learnedN(lang)} из ${gTopics(lang).length}</span></span></div>`}</div></div>${WJ ? '</div><div class="wslot" id="wslot"></div>' : ''}</section>`;
+}
+/* the world: one started word = one open cell; the script comes only when it is needed */
+const WORLD = '/lang/world/', WORLD_V = 14; let worldP = null;
+function world(n){
+  const s = $('#wslot'); if (!s || !JA || !s.offsetWidth) return;   // hidden in a narrow window: comes with the resize
+  (worldP ??= new Promise((ok, no) => { const c = document.createElement('script'); c.src = WORLD + 'world.js?v=' + WORLD_V; c.onload = ok; c.onerror = no; document.head.append(c); })).then(() => JaWorld.mount(s, n)).catch(() => { worldP = null; });
 }
 /* phone: the queue shows as many whole rows as the screen holds (desktop: 7) */
 function fitQ(){
@@ -268,11 +276,13 @@ function fitQ(){
   if (innerWidth > 600) return;
   const bot = g.getBoundingClientRect().bottom; ts.forEach(t => { if (t.getBoundingClientRect().bottom > bot + 1) t.style.display = 'none'; });
 }
-addEventListener('resize', () => fitQ());
+addEventListener('resize', () => { fitQ(); if ($('#wslot') && !$('#wslot .jw') && !window.JaWorld?.view?.el.classList.contains('full')) world(wordStats('ja').known); });
 function home(){
   const lang = S.lang, t = today(), tod = dayT(t), yes = dayT(addDays(t, -1)), tot = Object.keys(S.time).reduce((a, k) => a + dayT(k), 0), W = wordStats(lang);
   const ring = (v, max, lab) => { const r = 70, C = 2 * Math.PI * r; return `<div class="ring"><svg viewBox="0 0 156 156"><circle class="tr" cx="78" cy="78" r="${r}"/><circle class="pr" cx="78" cy="78" r="${r}" stroke-dasharray="${C}" stroke-dashoffset="${C}" data-to="${C * (1 - Math.min(1, v / max))}"/></svg><div class="c"><b class="num" data-count="${v}">0</b>${lab ? `<small>${lab}</small>` : ''}</div></div>`; };
+  const hr = new Date().getHours(), hi = hr < 5 ? 'Доброй ночи' : hr < 12 ? 'Доброе утро' : hr < 18 ? 'Добрый день' : 'Добрый вечер', dd = new Date();
   show(`<div class="stack jah">
+    <header class="hello"><h1><small>${hi}.</small>${LANGS[lang]}</h1><div class="today">${dd.toLocaleDateString('ru', {weekday: 'long'})}, <b>${dd.toLocaleDateString('ru', {day: 'numeric', month: 'long'})}</b><div id="hslot"></div></div></header>
     <section class="card top ${S.settings.girl === false ? 'nogirl' : ''}" aria-label="Статистика">${S.settings.girl === false ? '' : peek()}
       <div class="rings">${ring(W.known, W.total, 'слов') + ring(learnedN(lang), gTopics(lang).length || 1, 'тем')}</div>
       <div class="nums">
@@ -286,7 +296,7 @@ function home(){
       $$('.pr').forEach(c => c.style.strokeDashoffset = c.dataset.to);
       $$('[data-count]').forEach(el => { const to = +el.dataset.count, t0 = performance.now(); const f = n => { const p = Math.min(1, (n - t0) / 1100); el.textContent = Math.round(to * (1 - Math.pow(1 - p, 3))); if (p < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); });
     }, 180);
-    fitQ();
+    fitQ(); if (lang === 'ja') world(W.known);
     const tp = $('.top'); let pim = $('.peek img'), pk = $('.pk');
     if (pk) { if (app.classList.contains('still')) pk.classList.add('up'); else reveal(pk, pim); }
     if (tp && pim && matchMedia('(hover:hover)').matches) { tp.onmousemove = e => { const r = tp.getBoundingClientRect(); pim.style.setProperty('--px', ((e.clientX - r.left) / r.width - .5) * -10 + 'px'); pim.style.setProperty('--py', ((e.clientY - r.top) / r.height - .5) * -6 + 'px'); };
@@ -1675,7 +1685,7 @@ function stChartBind(){
   const box = $('.stday'), sv = box && $('svg', box), ro = box && $('.stro', box), vl = box && $('.stvl', box), C = txCalc(S.lang); if (!sv || !C || !STG) return;
   const at = e => { const r = sv.getBoundingClientRect(), k = r.width / STG.Wd, x = (e.clientX - r.left) / k; return {k, j: Math.max(0, Math.min(STG.n - 1, Math.floor((x - STG.PL) / STG.st))), x}; };
   let drag = null;
-  box.onmousemove = e => { const {k, j} = at(e), dn = C.d0 + STG.s + j, cx = (STG.PL + STG.st * (j + .5)) * k;
+  box.onmousemove = e => { const {k: kv, j} = at(e), k = kv / ((box.getBoundingClientRect().width / box.offsetWidth) || 1), dn = C.d0 + STG.s + j, cx = (STG.PL + STG.st * (j + .5)) * k;   // k in the page's own pixels (it is drawn at --z)
     vl.hidden = ro.hidden = false; vl.style.left = cx + 'px'; vl.style.top = STG.PT * k + 'px'; vl.style.height = STG.ph * k + 'px';
     ro.innerHTML = drag ? (() => { const a = Math.min(drag, dn), b = Math.max(drag, dn), o = txAgg(C, a, b); return `<b>${txDay(a)} — ${txDay(b)}</b><span>${stKn(C, o)}</span><span>ответов <b>${txN(o.n)}</b></span><span>удержание <b>${o.r == null ? '—' : txN(o.r, 1) + '%'}</b></span>`; })() : stDayHtml(C, dn);
     const w = ro.offsetWidth, bw = box.clientWidth; ro.style.left = Math.min(bw - w - 4, Math.max(4, cx + 14 + w > bw ? cx - w - 14 : cx + 14)) + 'px'; ro.style.top = STG.PT * k + 'px'; };
@@ -1920,7 +1930,7 @@ function route(silent){
   const h = decodeURIComponent(location.hash.slice(1)) || 'home';
   if (h !== routeCur) { routeLast = routeCur; routeCur = h; }   // Esc on the прописи goes back where you came from
   const tab = /^(lesson|pinyin|review|start|s$|t-|jsheet|jmap)/.test(h) ? 'lessons' : h.startsWith('words') ? 'words' : h.startsWith('stats') ? 'stats' : h;
-  $$('nav a[data-tab]').forEach(a => a.dataset.tab === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  $$('nav a[data-tab],.hnav a[data-tab]').forEach(a => a.dataset.tab === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   keys(null); busy = false; hideFly(true);
   if (silent) { first = true; curSec = ''; }
   if (h.startsWith('words')) return wordlist(h.split('-')[1]);
