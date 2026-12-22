@@ -264,7 +264,7 @@ function homePlan(lang){
         : `<div class="task done"><span class="chk">${I.chk}</span><b>Грамматика готова</b><span class="r"><span>${learnedN(lang)} из ${gTopics(lang).length}</span></span></div>`}</div></div>${WJ ? '</div><div class="wslot" id="wslot"></div>' : ''}</section>`;
 }
 /* the world: one started word = one open cell; the script comes only when it is needed */
-const WORLD = '/lang/world/', WORLD_V = 19; let worldP = null;
+const WORLD = '/lang/world/', WORLD_V = 21; let worldP = null;
 function world(n){
   const s = $('#wslot'); if (!s || !JA || !s.offsetWidth) return;   // hidden in a narrow window: comes with the resize
   (worldP ??= new Promise((ok, no) => { const c = document.createElement('script'); c.src = WORLD + 'world.js?v=' + WORLD_V; c.onload = ok; c.onerror = no; document.head.append(c); })).then(() => JaWorld.mount(s, n)).catch(() => { worldP = null; });
