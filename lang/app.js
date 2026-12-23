@@ -263,7 +263,7 @@ function homePlan(lang){
         : `<div class="task done"><span class="chk">${I.chk}</span><b>Грамматика готова</b><span class="r"><span>${learnedN(lang)} из ${gTopics(lang).length}</span></span></div>`}</div></div></section>`;
 }
 /* the world: one started word = one open cell; the script comes only when it is needed */
-const WORLD = '/lang/world/', WORLD_V = 45; let worldP = null; const worldJs = () => worldP ??= new Promise((ok, no) => { const c = document.createElement('script'); c.src = WORLD + 'world.js?v=' + WORLD_V; c.onload = ok; c.onerror = no; document.head.append(c); });
+const WORLD = '/lang/world/', WORLD_V = 56; let worldP = null; const worldJs = () => worldP ??= new Promise((ok, no) => { const c = document.createElement('script'); c.src = WORLD + 'world.js?v=' + WORLD_V; c.onload = ok; c.onerror = no; document.head.append(c); });
 function world(lang = S.lang){
   const s = $('#wslot'); if (!s || lang === 'ja' && !JA || lang === 'de' && !DE || !s.offsetWidth) return;   // hidden in a narrow window: comes with the resize
   worldJs().then(() => LangWorld.mount(s, wordStats(lang).known, lang)).then(v => { if (!v) return; if (COVER) uncover(v); if (wantMap) { wantMap = false; growMap(v); } }).catch(() => { worldP = null; });
@@ -313,11 +313,11 @@ function tcol(lang){
   const un = (x, u, p = 0) => x == null ? '—' : txN(x, p).replace(',', '.') + (u ? `<small>${u}</small>` : ''), n3 = (x, n) => `<div><b>${x}</b><span>${n}</span></div>`;
   const kinds = [['Anki', all('anki')], ['граммат.', all('gram')], [lang === 'zh' ? 'фонетика' : 'слова', lang === 'zh' ? all('phon') : all('self')]];
   return `<a class="card lqk" id="lqk" href="#lq">${lqHtml}</a><div class="tcol">
-    <a class="card wk" href="#stats" aria-label="Неделя и сегодня" title="В среднем ${Math.round(sum / 420)} мин в день"><div class="n3">${n3(un(T ? T[0] : on?.rated), 'ответов')}${n3(un(ok(T), '%'), 'верно')}${n3(un(gone), 'новых')}</div>
+    <a class="card wk" href="#stats" data-st="t" aria-label="Неделя и сегодня" title="В среднем ${Math.round(sum / 420)} мин в день"><div class="n3">${n3(un(T ? T[0] : on?.rated), 'ответов')}${n3(un(ok(T), '%'), 'верно')}${n3(un(gone), 'новых')}</div>
       <div class="bs">${v.map((x, i) => `<i class="${i === 6 ? 't' : x ? '' : 'z'}" style="height:${hh(x)}%;animation-delay:${200 + i * 45}ms" title="${d7[i].slice(8)}.${d7[i].slice(5, 7)} · ${Math.round(x / 60)} мин"></i>`).join('')}<em style="--h:${hh(v[6])}">${Math.round(v[6] / 60)} м</em></div><div class="ds">${d7.map((d, i) => `<span${i === 6 ? ' class="t"' : ''}>${'вс пн вт ср чт пт сб'.split(' ')[new Date(d + 'T12:00:00').getDay()]}</span>`).join('')}</div></a>
-    <a class="card" href="#stats" aria-label="Слова"><div class="hd"><b>Слова</b><span>${txN(st.length)}</span></div><div class="sp"><i style="--v:${nk};--c:var(--ink)"></i><i style="--v:${nl};--c:var(--mute)"></i><i style="--v:${nn};--c:var(--line)"></i></div>
+    <a class="card" href="#stats" data-st="w" aria-label="Слова"><div class="hd"><b>Слова</b><span>${txN(st.length)}</span></div><div class="sp"><i style="--v:${nk};--c:var(--ink)"></i><i style="--v:${nl};--c:var(--mute)"></i><i style="--v:${nn};--c:var(--line)"></i></div>
       <div class="n3">${n3(txN(nk), 'знаю')}${n3(txN(nl), 'учу')}${n3(txN(w.b - w.n), w.next ? 'до ' + w.next : 'до конца')}</div><div class="n3 low">${n3(txN(nn), 'не начато')}${n3(un(A?.mat), '21+ дней')}${n3(un(pace, '', 1), 'в день')}</div></a>
-    <a class="card" href="#stats" aria-label="Всего"><div class="hd"><b>Всего</b><span>${h2(kinds.reduce((a, k) => a + k[1], 0), 1)} ч</span></div><div class="n3">${kinds.map(k => n3(un(k[1] / 3600, 'ч', 1), k[0])).join('')}</div>
+    <a class="card" href="#stats" data-st="t" aria-label="Всего"><div class="hd"><b>Всего</b><span>${h2(kinds.reduce((a, k) => a + k[1], 0), 1)} ч</span></div><div class="n3">${kinds.map(k => n3(un(k[1] / 3600, 'ч', 1), k[0])).join('')}</div>
       <div class="n3">${n3(days.length, 'занятий')}${n3(un(keep, '%'), 'удержание')}${n3(un(best / 60, 'м'), 'рекорд')}</div></a></div>`;
 }
 /* the LQ (site40/lq): his own languages are kept in the settings (they sync); the three of the site count themselves by the words he knows */
@@ -1040,10 +1040,10 @@ async function akSync(){
       }
       if (lang === 'de') { L.wNew = (await akCall('findCards', {query: q + ' is:new'})).length; L.wIntro = (await akCall('findCards', {query: q + ' introduced:1'})).length; L.since = (await akCall('findCards', {query: q + ' introduced:' + span})).length; L.newAll = L.wNew; }
       // word states by note: zh = Hanzi field; ja words = Kanji or reading, ja kanji = third field of «Kanji» notes
-      const rv = new Set(revN), lr = new Set(lrnN), info = await akNotes(nids), st = {}, kst = {};
+      const rv = new Set(revN), lr = new Set(lrnN), info = await akNotes(nids), st = {}, kst = {}, od = new Set(lang === 'ja' ? await akCall('findNotes', {query: q + ' note:Kanji prop:ivl>=21'}) : []);
       for (const n of info) { if (!n || !n.fields) continue; const f = akFields(n), s = rv.has(n.noteId) ? 'known' : lr.has(n.noteId) ? 'learning' : 'new', get = k => (f.find(x => x[0] === k) || [])[1];
         if (lang === 'zh') { const h = get('Hanzi'); if (h) st[h] = s; }
-        else if (n.modelName === 'Kanji') { const k = f[2]?.[1]; if (k) kst[k] = s; }
+        else if (n.modelName === 'Kanji') { const k = f[2]?.[1]; if (k) kst[k] = s === 'known' && (!od.has(n.noteId) || lr.has(n.noteId)) ? 'learning' : s; }   // «знаю» = firm: 21 days and more
         else { const k = get('Kanji') || get('Back'); if (k) st[k] = s; } }
       L.st = st; L.mat = matN.length; if (lang === 'ja') L.kst = kst;   // marks: «знаю» = on review in Anki (6 Dec: 21+ days marked only 5 words); 21+ days only counted
       L.rd = rd; L.started = new Set([...revN, ...lrnN]).size; L.revd = revN.length;
@@ -1176,7 +1176,7 @@ window.stSchedule = (ms = 800) => { if (!akCode || stApplying) return; stDirty =
 let bgStale = false; const BOOT = Date.now(); const bgRedraw = () => { if (Date.now() - BOOT < 20000) { bgStale = false; stApplyNow(); } else bgStale = true; };   // the first data right after opening the page is drawn at once; later only marked
 function bgFlush(){ if (!bgStale) return; bgStale = false; stApplyNow(); }
 function stApply(){ bgRedraw(); }
-function stApplyNow(){ if (!busy && !SS && PLAN && /^#?(home|words.*|lessons|hard)?$/.test(location.hash.replace('#', ''))) { stApplying = true; try { refresh(); } finally { stApplying = false; } } }
+function stApplyNow(){ if (!busy && !SS && PLAN && /^#?(home|words.*|lessons)?$/.test(location.hash.replace('#', ''))) { stApplying = true; try { refresh(); } finally { stApplying = false; } } }
 async function stSync(){ const ch = await stPull(); if (ch) stApply(); if (stDirty) stPush(); stUI(); }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') stSync().then(bgFlush); else if (stT) { clearTimeout(stT); stT = null; stPush(); } });
 setInterval(() => { if (document.visibilityState === 'visible' && !stBusy) stSync(); }, 15e3);
@@ -1204,15 +1204,16 @@ function akApply(){
   if (ja && JA) { JA.words.forEach(w => { const s = ja.st?.[w.h]; if (s) w.s = s; }); JA.chars.forEach(c => { const s = ja.kst?.[c.h]; if (s) c.s = s; }); }
   const de = AK?.langs?.de;   // German cards keep the word with its article in «Back»
   if (de?.st && DE) DE.words.forEach(w => { const s = de.st[(w.a ? w.a + ' ' : '') + w.h] || de.st[w.h]; if (s) w.s = s; });
+  if ($('.sx.ok') && SX.P?.G && !SX.P.G.snap && AK?.langs?.[S.lang]?.st) sxFill();   // the statistics opened before the first answer of Anki: now with the same count of known words as on the home page
 }
 /* ---------- трудные слова: forgotten after being learned (lapses), tagged leech, or stuck in learning ----------
    Read from Anki on every sync and kept in the snapshot (so the phone has it too) and in localStorage «lcm-hard»
    (so the list stays when Anki is closed). Dates are ISO days, shown as «N дн.» at render time. */
 async function akHard(q, lang){
-  const ids = await akCall('findCards', {query: q + ' (prop:lapses>=1 OR tag:leech OR (is:learn prop:reps>=4))'}); if (!ids.length) return [];
+  const ids = await akCall('findCards', {query: q + ' (prop:lapses>=1 OR tag:leech OR (is:learn prop:reps>=4))'}); if (!ids.length) { sxHn(lang, 0); return []; }
   const info = []; for (let i = 0; i < ids.length; i += 40) info.push(...await akCall('cardsInfo', {cards: ids.slice(i, i + 40)}));   /* a card is 50 KB: all at once were 41 MB in one piece */
   const rl = await akCall('getReviewsOfCards', {cards: ids.map(String)});
-  const day = ms => isoD(dayDate(dayNo(ms))), add = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return isoD(d); }, out = [];
+  const day = ms => isoD(dayDate(dayNo(ms))), add = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return isoD(d); }, out = []; let hn = 0;
   for (const c of info) {
     if (!c || !c.fields) continue;
     const f = akFields(c), get = k => (f.find(x => x[0] === k) || [])[1];
@@ -1220,93 +1221,19 @@ async function akHard(q, lang){
     const r = get('Pinyin') || get('Reading') || get('Kana') || '';
     const m = get('Meaning') || get('English') || get('Translation') || (f.find(([k, v]) => v && v !== w && v !== r && !/^(Key|Example|Audio|Day|Write)/.test(k)) || [])[1] || '';
     const log = (rl[c.cardId] || []).slice().sort((a, b) => a.id - b.id); if (!log.length) continue;
-    const fails = log.filter(x => x.ease === 1), rv = log.filter(x => x.type === 1), last = log[log.length - 1];
+    const fails = log.filter(x => x.ease === 1), rv = log.filter(x => x.type === 1), last = log[log.length - 1]; if (c.queue !== -1 && sxDif(log.map(x => [x.id, x.ease, x.ivl, x.lastIvl, x.factor, x.time, x.type])).d >= SXH) hn++;
     out.push({w, r: r.slice(0, 40), m: m.slice(0, 80), l: c.lapses || 0, a: fails.length, k: day(log[0].id), f: fails.length ? day(fails[fails.length - 1].id) : null,
       p: rv.length ? Math.round(rv.filter(x => x.ease > 1).length / rv.length * 100) : null,
       n: c.queue < 0 ? null : last.ivl > 0 ? add(day(last.id), last.ivl) : today(),   // n = next review day, null = suspended
       c: log.length, iv: c.interval > 0 ? c.interval : 0, e: c.factor ? Math.round(c.factor / 10) : null, lr: day(last.id), fd: fails.map(x => day(x.id))});
   }
-  return out.sort((x, y) => y.l - x.l || y.a - x.a || (y.f || '').localeCompare(x.f || '')).slice(0, 300);
+  sxHn(lang, hn); return out.sort((x, y) => y.l - x.l || y.a - x.a || (y.f || '').localeCompare(x.f || '')).slice(0, 300);
 }
 function hardSave(A){ try { const o = JSON.parse(localStorage.getItem('lcm-hard') || '{}'); for (const [l, x] of Object.entries(A?.langs || {})) if (x?.hard) o[l] = {at: A.at, list: x.hard}; localStorage.setItem('lcm-hard', JSON.stringify(o)); } catch (e) {} }
 const hardOf = lang => { if (akOn() && AK.langs[lang]?.hard) return {at: AK.at, list: AK.langs[lang].hard}; try { return JSON.parse(localStorage.getItem('lcm-hard') || '{}')[lang] || null; } catch (e) { return null; } };
-const hardBtn = lang => { const h = hardOf(lang); return `<a class="hardb" href="#hard"><i${h?.list?.length ? '' : ' class="off"'}></i>трудные слова${h?.list ? `<b>${h.list.length}</b>` : ''}</a>`; };
-/* the page #hard: numbers, two charts and the whole numbered table (sort by any column, filters, search) */
-let hardSort = {k: 'l', d: -1}, hardF = {f: 'all', q: ''};
-function hardPage(){
-  const lang = S.lang, h = hardOf(lang), A = akOn() ? AK.langs[lang] : null, t = today(), LN = {zh: 'китайский', ja: 'японский', de: 'немецкий'}[lang];
-  const list = h?.list || [], N = list.length, zh = lang === 'zh';
-  const ago = iso => { if (!iso) return '—'; const n = dIdx(iso, t); return n <= 0 ? 'сегодня' : n === 1 ? 'вчера' : n + ' дн.'; };
-  const next = iso => { if (!iso) return '<span class="mute">пауза</span>'; const n = dIdx(t, iso); return n < 0 ? `<span class="tbad" title="просрочено на ${-n} дн.">просрочено</span>` : n === 0 ? '<span class="twarn">сегодня</span>' : n === 1 ? 'завтра' : 'через ' + n + ' дн.'; };
-  const ivs = d => !d ? '<span class="mute">учу</span>' : d < 30 ? d + ' дн.' : d < 365 ? (d / 30).toFixed(1).replace('.0', '') + ' мес.' : (d / 365).toFixed(1) + ' г.';
-  const head = `<div class="hph"><div><a class="mini" href="#home">← главная</a><span class="eye">anki · ${LN}${h?.at ? ' · ' + (isoD(new Date(h.at)) === t ? 'обновлено ' + new Date(h.at).toTimeString().slice(0, 5) : 'на ' + new Date(h.at).toLocaleDateString('ru', {day: 'numeric', month: 'short'})) : ''}</span></div>
-    <h1>Трудные слова <span>${N}</span></h1></div>`;
-  if (!N) return show(`<div class="hp">${head}<div class="card hpe"><p class="mute">${h ? 'Пока трудных слов нет: ни одно не забыто после выучивания.' : 'Список берётся из Anki. Открой Anki на компьютере — после связи с сайтом всё появится здесь (и на телефоне).'}</p></div></div>`);
-
-  // ---- numbers
-  const lapses = list.reduce((a, x) => a + x.l, 0), fails = list.reduce((a, x) => a + x.a, 0), learned = list.filter(x => x.l > 0);
-  const dueN = list.filter(x => x.n && dIdx(t, x.n) <= 0).length, avgP = (() => { const v = list.filter(x => x.p != null); return v.length ? Math.round(v.reduce((a, x) => a + x.p, 0) / v.length) : null; })();
-  const rd = A?.rd || {}, sumRd = (from, to) => Object.entries(rd).filter(([d]) => d >= from && d <= to).reduce((a, [, x]) => [a[0] + x[2], a[1] + x[3]], [0, 0]);
-  const r30 = sumRd(addDays(t, -29), t), deckRet = r30[0] ? Math.round(r30[1] / r30[0] * 100) : null;
-  const fd = {}; list.forEach(x => (x.fd || []).forEach(d => fd[d] = (fd[d] || 0) + 1));
-  const inRange = (a, b) => Object.entries(fd).filter(([d]) => d >= a && d <= b).reduce((s, [, n]) => s + n, 0);
-  const f7 = inRange(addDays(t, -6), t), f7p = inRange(addDays(t, -13), addDays(t, -7));
-  const started = A?.started, worst = list.slice().sort((x, y) => y.l - x.l || y.a - x.a)[0];
-  const kp = (v, l, sub, cls = '') => `<div class="card k hk ${cls}"><b class="num">${v}</b><span class="eye">${l}</span>${sub ? `<small>${sub}</small>` : ''}</div>`;
-  const kpis = kp(N, 'трудных слов', started ? `${Math.round(N / started * 100)}% из ${started} начатых` : '') +
-    kp(lapses, 'забыто после выучивания', learned.length ? `в среднем ×${(lapses / learned.length).toFixed(1)} на слово` : '', lapses ? 'bad' : '') +
-    kp(fails, 'всего «не вспомнил»', `за 7 дней ${f7}${f7p || f7 ? ` ${f7 > f7p ? '<span class="tbad">↑</span>' : f7 < f7p ? '<span class="tok">↓</span>' : '='} (неделей раньше ${f7p})` : ''}`) +
-    kp(avgP == null ? '—' : avgP + '%', 'верно у трудных', deckRet != null ? `по всей колоде ${deckRet}% за 30 дн.` : '') +
-    kp(dueN, 'ждут сегодня', dueN ? 'открой Anki — они уже в очереди' : 'на сегодня всё', dueN ? 'warn' : '') +
-    kp(`<span class="${zh ? 'zh' : ''}">${esc(worst.w)}</span>`, 'хуже всех', `×${worst.l} · ${worst.a} ошибок · ${esc(worst.m).slice(0, 34)}`);
-
-  // ---- chart 1: «не вспомнил» per day (hard words) with the deck's share of right answers as a line
-  const start = Object.keys(fd).concat(Object.keys(rd)).sort()[0] || t, days = []; for (let d = start; d <= t; d = addDays(d, 1)) days.push(d);
-  const show30 = days.slice(-30), Wc = 640, Hc = 180, step = (Wc - 74) / show30.length, bw = Math.max(4, Math.min(34, step * .62)), mx = Math.max(2, ...show30.map(d => fd[d] || 0)), Yp = v => Hc - 24 - v * (Hc - 46);
-  let bars = '', line = [];
-  show30.forEach((d, i) => { const x = 34 + i * step + (step - bw) / 2, v = fd[d] || 0, hh = v / mx * (Hc - 46); if (v) bars += `<rect x="${x}" y="${Hc - 24 - hh}" width="${bw}" height="${hh}" rx="2" class="hb"><title>${d.slice(8)}.${d.slice(5, 7)} · не вспомнил ${v}</title></rect>`;
-    const r = rd[d]; if (r && r[2]) line.push([x + bw / 2, Yp(r[3] / r[2]), Math.round(r[3] / r[2] * 100), d]);
-    if (step >= 30 || i % Math.ceil(30 / step) === 0) bars += `<text x="${x + bw / 2}" y="${Hc - 8}" text-anchor="middle">${d.slice(8)}.${d.slice(5, 7)}</text>`; });
-  for (let k = 0; k <= mx; k += Math.max(1, Math.ceil(mx / 4))) { const y = Hc - 24 - k / mx * (Hc - 46); bars = `<line x1="30" x2="${Wc - 40}" y1="${y}" y2="${y}" class="hg"/><text x="24" y="${y + 3}" text-anchor="end">${k}</text>` + bars; }
-  if (Object.keys(rd).length) [0, .5, 1].forEach(v => bars += `<text x="${Wc - 34}" y="${Yp(v) + 3}" class="hpc2">${v * 100}%</text>`);
-  const lineSvg = line.length > 1 ? `<polyline class="hl" points="${line.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ')}"/>` + line.map(p => `<circle class="hd" cx="${p[0]}" cy="${p[1]}" r="2.6"><title>${p[3].slice(8)}.${p[3].slice(5, 7)} · верно ${p[2]}% (вся колода)</title></circle>`).join('') : '';
-  // ---- chart 2: how many times forgotten
-  const grp = [['учу', x => !x.l], ['×1', x => x.l === 1], ['×2', x => x.l === 2], ['×3', x => x.l === 3], ['×4+', x => x.l >= 4]].map(([n, f]) => [n, list.filter(f).length]), gm = Math.max(1, ...grp.map(g => g[1]));
-  const dist = grp.map(([n, v], i) => `<div class="hdr"><span>${n}</span><span class="t"><i class="${i >= 3 ? 'b' : i === 2 ? 'w' : ''}" style="width:${v / gm * 100}%"></i></span><b class="num">${v}</b></div>`).join('');
-
-  // ---- table
-  const lt = zh ? Object.fromEntries(WORDS.filter(w => w.lt).map(w => [w.h, w.lt])) : {};
-  const cols = [['i', '№', ''], ['w', 'слово', ''], ['m', 'перевод', 'c-m'], ...(zh ? [['lt', 'дословно', 'c-lt']] : []), ['k', 'впервые · назад', 'c-k'], ['c', 'показов', 'c-c'],
-    ['a', 'ошибок', 'c-a'], ['l', 'забыл', ''], ['p', 'верно', 'c-p'], ['iv', 'интервал', 'c-iv'], ['f', 'провал · назад', 'c-f'], ['n', 'снова', '']];
-  const val = (x, k) => k === 'w' || k === 'm' ? (x[k] || '').toLowerCase() : k === 'k' || k === 'f' ? (x[k] ? -dIdx(x[k], t) : -1e4) : k === 'n' ? (x.n ? dIdx(t, x.n) : 1e4) : k === 'p' ? (x.p ?? 101) : k === 'i' || k === 'lt' ? 0 : (x[k] ?? 0);
-  const FIL = {all: ['все', () => true], due: ['ждут сегодня', x => x.n && dIdx(t, x.n) <= 0], l2: ['забыл ×2+', x => x.l >= 2], lrn: ['ещё учу', x => !x.l], week: ['провал за 7 дн.', x => x.f && dIdx(x.f, t) <= 6]};
-  const rows = () => {
-    const q = hardF.q.trim().toLowerCase(), f = FIL[hardF.f][1];
-    const r = list.filter(x => f(x) && (!q || [x.w, x.r, x.m].some(v => (v || '').toLowerCase().includes(q)))).sort((x, y) => { const a = val(x, hardSort.k), b = val(y, hardSort.k); return (a < b ? -1 : a > b ? 1 : 0) * hardSort.d || y.l - x.l || y.a - x.a; });
-    $('#hpn').textContent = r.length === N ? `${N} ${pl(N, 'слово', 'слова', 'слов')}` : `${r.length} из ${N}`;
-    $('#hpt').innerHTML = `<thead><tr>${cols.map(([k, n, c]) => `<th class="${c}${k === 'i' || k === 'lt' ? ' ns' : ''}${hardSort.k === k ? ' on' : ''}" ${k === 'i' || k === 'lt' ? '' : `data-s="${k}"`}>${n}${hardSort.k === k ? (hardSort.d < 0 ? ' ↓' : ' ↑') : ''}</th>`).join('')}</tr></thead><tbody>${r.map((x, i) => `<tr>
-      <td class="num mute">${i + 1}</td><td><b class="say${zh ? ' zh' : ''}" data-l="${lang}">${esc(x.w)}</b>${x.r ? `<span class="hr">${esc(x.r)}</span>` : ''}</td>
-      <td class="c-m mute"><div class="cut" title="${esc(x.m)}">${esc(x.m)}</div></td>${zh ? `<td class="c-lt"><div class="cut">${lt[x.w] ? lt[x.w].map(([c, g]) => `<span class="zh">${esc(c)}</span> ${esc(g.replace(/^~/, ''))}`).join(' <em>+</em> ') : ''}</div></td>` : ''}
-      <td class="c-k num">${ago(x.k)}</td><td class="c-c num">${x.c ?? '—'}</td><td class="c-a num">${x.a}</td>
-      <td><span class="hwl ${x.l >= 3 ? 'l3' : x.l === 2 ? 'l2' : x.l ? '' : 'l0'}">${x.l ? '×' + x.l : 'учу'}</span></td>
-      <td class="c-p num ${x.p != null && x.p < 50 ? 'tbad' : ''}">${x.p == null ? '—' : x.p + '%'}</td><td class="c-iv num">${ivs(x.iv)}</td>
-      <td class="c-f num">${ago(x.f)}</td><td class="num">${next(x.n)}</td></tr>`).join('')}</tbody>`;
-  };
-  show(`<div class="hp">${head}
-    <div class="hpk">${kpis}</div>
-    <div class="hpc"><div class="card"><div class="sth"><span class="eye">«не вспомнил» по дням</span><span class="calg" style="margin:0"><span><i class="ib"></i>трудные слова</span>${lineSvg ? '<span><i class="il"></i>верно, вся колода</span>' : ''}</span></div>
-      <div class="chart" style="margin-top:10px"><svg viewBox="0 0 ${Wc} ${Hc}" role="img" aria-label="Ошибки по дням">${bars}${lineSvg}</svg></div></div>
-      <div class="card"><span class="eye">сколько раз забыто</span><div class="hdist">${dist}</div><p class="mute hpn2">«Забыл» — сколько раз не вспомнил слово, которое уже было выучено. «Учу» — ещё не выучено, но 4+ показов не помогли.</p></div></div>
-    <div class="card hpl"><div class="hpb"><div class="hpf">${Object.entries(FIL).map(([k, [n, f]]) => `<button class="${hardF.f === k ? 'on' : ''}" data-f="${k}">${n}<span>${list.filter(f).length}</span></button>`).join('')}</div>
-      <input id="hpq" placeholder="поиск: слово, чтение, перевод" value="${esc(hardF.q)}" autocomplete="off" spellcheck="false"><span class="mute num" id="hpn"></span></div>
-      <div class="hptw"><table id="hpt" class="hpt"></table></div></div>
-  </div>`, '', () => {
-    rows();
-    $('#hpq').oninput = e => { hardF.q = e.target.value; rows(); };
-    $('.hpf').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; hardF.f = b.dataset.f; $$('.hpf button').forEach(x => x.classList.toggle('on', x === b)); rows(); };
-    $('#hpt').onclick = e => { const s = e.target.closest('[data-s]'); if (!s) return; const k = s.dataset.s; hardSort = hardSort.k === k ? {k, d: -hardSort.d} : {k, d: ['w', 'm', 'n', 'p'].includes(k) ? 1 : -1}; rows(); };
-  });
-}
+/* how many words are hard (difficulty from 5 of 10, the same rule as on the page #hard); counted at every look into Anki and on the page itself */
+const hardN = lang => { try { return JSON.parse(localStorage.getItem('lcm-hn') || '{}')[lang] ?? null; } catch (e) { return null; } };
+const hardBtn = lang => { const n = hardN(lang); return `<a class="hardb" href="#hard"><i${n ? '' : ' class="off"'}></i>трудные слова${n != null ? `<b>${n}</b>` : ''}</a>`; };
 const wKnown = w => AK?.langs?.zh?.st?.[w.h] === 'known';
 function akUI(){
   const el = $('#ak'); if (!el) return;
@@ -1422,21 +1349,14 @@ function quiz(items, o){
 const refit = () => { const P = $('#P'); if (P && P.firstElementChild) fitPanel(P); };
 
 /* ---------- statistics ---------- */
-/* ======================= Statistics (#stats): the Anki deck of the site's current language, as answers to five questions =======================
-   1 do I make it by the deadline · 2 what my pace will cost in daily reviews · 3 what one learned word costs · 4 where memory is lost ·
-   5 how much I forget against how much I learn. One page, one scroll, the site's own cards.
-   Data: the deck's whole review log (getReviewsOfCards in chunks) + card counts, kept in IndexedDB «lcm-tx» (works with Anki closed);
+/* Data of the statistics: the deck's whole review log (getReviewsOfCards in chunks), the words themselves and card counts, kept in IndexedDB «lcm-tx» (works with Anki closed);
    full reload once in 20 h, otherwise only cards answered since the last look; every 30 s while the page is open.
-   «Выучено» = the card's interval is at least a day (Anki's review queue). */
+   «В памяти» = the card's interval is at least a day (Anki's review queue). */
 const TX = {data: {}, calc: {}, busy: false, ok: null, msg: '', live: 0, timer: null};
-const AXS = {sig: '', simN: null};
-const AX_EXAM = '2027-06-01';
 const txDB = (() => { let p; const db = () => p ??= new Promise((ok, no) => { const r = indexedDB.open('lcm-tx', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
   const go = (mode, f) => db().then(d => new Promise((ok, no) => { const t = d.transaction('kv', mode), q = f(t.objectStore('kv')); t.oncomplete = () => ok(q.result); t.onerror = () => no(t.error); }));
   return {get: k => go('readonly', s => s.get(k)), set: (k, v) => go('readwrite', s => s.put(v, k))}; })();
 const txN = (v, d = 0) => v == null || !isFinite(v) ? '—' : (+v).toLocaleString('ru', {minimumFractionDigits: d, maximumFractionDigits: d});
-const txDl = (v, d = 0, inv = false, u = '') => v == null || !isFinite(v) ? '' : Math.abs(v) < Math.pow(10, -d) / 2 ? `<span class="mute">0${u}</span>`
-  : `<span class="${(v > 0) !== !!inv ? 'tok' : 'tbad'}">${v > 0 ? '▲' : '▼'} ${txN(Math.abs(v), d)}${u}</span>`;
 const txDay = dn => dayDate(dn).toLocaleDateString('ru', {day: 'numeric', month: 'short'}).replace('.', '');
 const txHM = ms => { const d = new Date(ms); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
 const txRet = (ok, n) => n ? ok / n * 100 : null;
@@ -1447,31 +1367,37 @@ async function akEnsure(){
   for (const u of [AK_URL, ...AK_PORTS.map(p => 'http://127.0.0.1:' + p)]) { if (!u) continue; AK_URL = u; try { if (await akCall('version', {}, 2500) >= 6) return true; } catch (e) {} }
   AK_URL = null; return false;
 }
+const txWord = (n, lang) => { const f = akFields(n), get = k => (f.find(x => x[0] === k) || [])[1], w = (lang === 'zh' ? get('Hanzi') : n.modelName === 'Kanji' ? f[2]?.[1] : get('Kanji') || get('Back')) || f[0]?.[1] || '';
+  const r = get('Pinyin') || get('Reading') || get('Kana') || (lang === 'ja' && get('Back') !== w ? get('Back') : '') || '', m = get('Meaning') || get('English') || get('Translation') || (f.find(([k, v]) => v && v !== w && v !== r && !/^(Key|Example|Audio|Day|Write)/.test(k)) || [])[1] || '';
+  const dx = document.createElement('textarea'); dx.innerHTML = m; return [w.slice(0, 60), r === w ? '' : r.slice(0, 40), dx.value.slice(0, 120)]; };
 async function txFetch(lang, full){
   const deck = AK_DECK[lang], q = `"deck:${deck}"`, old = TX.data[lang], say = m => { TX.msg = m; txStatus(); };
   const since = old?.at ? dIdx(isoD(dayDate(dayNo(old.at))), today()) + 1 : 999;
   if (!old || since > 300) full = true;
   const D = full ? {v: 1, lang, cards: {}, rl: {}, at: 0, full: 0} : old;
   const ids = await akCall('findCards', {query: q + (full ? ' -is:new' : ' rated:' + since)}, 30000);
+  const cnt0 = Object.fromEntries(ids.map(c => [c, old?.rl[c]?.length || 0]));
   for (let i = 0; i < ids.length; i += 250) {
-    if (ids.length > 250) say(`читаю историю ответов · ${Math.min(i + 250, ids.length)} из ${ids.length}`);
+    if (ids.length > 250) say(`читаю историю ответов, ${Math.min(i + 250, ids.length)} из ${ids.length}`);
     const r = await akCall('getReviewsOfCards', {cards: ids.slice(i, i + 250).map(String)}, 90000);
     for (const [cid, v] of Object.entries(r || {})) D.rl[cid] = (v || []).filter(Boolean).map(e => [e.id, e.ease, e.ivl, e.lastIvl, e.factor, e.time, e.type]).sort((a, b) => a[0] - b[0]);
   }
+  const bare = Object.keys(D.rl).filter(c => !D.w?.[c]).length;   // the words behind the cards: asked once per card
+  if (bare) { D.w ??= {}; const nn = await akCall('findNotes', {query: q + (bare > 40 || full ? ' -is:new' : ' rated:' + since)}, 30000);
+    for (let i = 0; i < nn.length; i += 250) { if (nn.length > 250) say(`читаю слова, ${Math.min(i + 250, nn.length)} из ${nn.length}`); for (const n of await akCall('notesInfo', {notes: nn.slice(i, i + 250)}, 60000)) if (n?.fields) { const w = txWord(n, lang); for (const c of n.cards || []) D.w[c] = w; } } }
   if (full || !D.fsAt || Date.now() - D.fsAt > 3e5 || (lang === 'ja' && !D.kan)) {
     const cnt = async x => (await akCall('findCards', {query: q + ' ' + x}, 30000)).length;
     D.nAll = await cnt(''); D.nNew = await cnt('is:new'); D.nSusp = await cnt('is:suspended');
     D.susp = await akCall('findCards', {query: q + ' is:suspended'}, 30000);
     if (lang === 'ja') D.kan = await akCall('findCards', {query: q + ' note:Kanji'}, 30000);   // Japanese: kanji cards are counted apart from words
-    try { D.dr = (await akCall('getDeckConfig', {deck}))?.desiredRetention || .9; } catch (e) {}
     D.fsAt = Date.now();
   }
-  D.at = Date.now(); if (full) D.full = D.at;
+  TX.fresh = !old || full || ids.some(c => (D.rl[c]?.length || 0) !== (cnt0[c] || 0)); D.at = Date.now(); if (full) D.full = D.at;
   TX.data[lang] = D; delete TX.calc[lang];
   txDB.set('tx:' + lang, D).catch(() => {});
 }
 async function txLoad(mode){
-  if (TX.busy) return; TX.busy = true; txStatus();
+  if (TX.busy) return; TX.busy = true; TX.fresh = false; txStatus();
   const l = S.lang;
   try {
     if (!TX.data[l]) { const c = await txDB.get('tx:' + l).catch(() => null); if (c?.v === 1) TX.data[l] = c; }
@@ -1481,7 +1407,7 @@ async function txLoad(mode){
     await txFetch(l, mode === 'full' || !D || Date.now() - (D.full || 0) > 20 * 36e5);
     TX.msg = ''; TX.live = Date.now();
   } catch (e) { TX.ok = false; TX.msg = 'Anki не ответил: ' + (e.name === 'AbortError' ? 'слишком долго' : e.message); }
-  finally { TX.busy = false; if (mode === 'auto' && $('.st.axp')) TX.stale = true; else { TX.stale = false; stDraw(); } txStatus(); if (S.lang !== l && location.hash === '#stats') setTimeout(txLoad, 0); }
+  finally { TX.busy = false; if (mode === 'auto' && $('.sx.ok')) TX.stale ||= TX.fresh; else { TX.stale = false; stDraw(); } txStatus(); if (S.lang !== l && /^#(stats|hard)$/.test(location.hash)) setTimeout(txLoad, 0); }
 }
 
 /* ---------- one pass over the log ---------- */
@@ -1489,294 +1415,428 @@ function txCalc(lang){
   const D = TX.data[lang]; if (!D) return null;
   const T0 = Date.now(), key = (D.at || 0) + '|' + Math.floor(T0 / 6e4);
   if (TX.calc[lang]?.key === key) return TX.calc[lang];
-  const td = dayNo(T0), susp = new Set((D.susp || []).map(String)), days = new Map(), ev = [], cur = [], ans = [];
-  const day = dn => { let x = days.get(dn); if (!x) days.set(dn, x = {n: 0, ms: 0, ry: [0, 0], rm: [0, 0], nw: 0, again: 0}); return x; };
-  const fc = {}; let back = 0, backOver = 0;
-  const rb = [[0, 0], [0, 0], [0, 0], [0, 0]], rb30 = [[0, 0], [0, 0], [0, 0], [0, 0]], hr = Array.from({length: 24}, () => [0, 0]);
-  let d0 = td, ySame = 0;
+  const td = dayNo(T0), ev = [];
+  let d0 = td;
   for (const [cid, L] of Object.entries(D.rl)) {
     if (!L?.length) continue;
-    let prev = 0, due = null, seen = false;
-    for (const [ms, ease, ivl, lastIvl, , tm, ty] of L) {
+    let prev = 0;
+    for (const [ms, , ivl] of L) {
       const dn = dayNo(ms), now = ivl > 0 ? ivl : 0; if (dn < d0) d0 = dn;
-      if (ease > 0) {
-        const x = day(dn), t = Math.min(tm || 0, 120000); x.n++; x.ms += t; if (ease === 1) x.again++; ans.push([ms, ease, ty, t]);
-        if (ty === 1) { const r = lastIvl >= 21 ? x.rm : x.ry, k = lastIvl <= 2 ? 0 : lastIvl <= 7 ? 1 : lastIvl <= 21 ? 2 : 3, h = new Date(ms).getHours();
-          r[0]++; if (ease > 1) r[1]++; rb[k][0]++; if (ease > 1) rb[k][1]++; if (dn >= td - 29) { rb30[k][0]++; if (ease > 1) rb30[k][1]++; } if (dn >= td - 59) { hr[h][0]++; if (ease > 1) hr[h][1]++; } }
-        if (!seen && ty === 0) x.nw++; seen = true;
-        if (dn === td - 1 && ms <= T0 - 864e5) ySame++;
-      }
       if ((now > 0) !== (prev > 0)) ev.push([ms, now > 0 ? 1 : -1, 0, cid]); if ((now >= 21) !== (prev >= 21)) ev.push([ms, 0, now >= 21 ? 1 : -1, cid]);
-      prev = now; due = now > 0 ? dn + now : ivl < 0 ? dn : null;
+      prev = now;
     }
-    const sp = susp.has(String(cid)); cur.push({ivl: prev, due, sp});
-    if (!sp && due !== null) { if (due <= td) { back++; if (due < td) backOver++; } else fc[due - td] = (fc[due - td] || 0) + 1; }
   }
-  ev.sort((a, b) => a[0] - b[0]); ans.sort((a, b) => a[0] - b[0]);
-  const N = td - d0 + 1, E = {n: 0, ms: 0, ry: [0, 0], rm: [0, 0], nw: 0, again: 0}, K = [], KK = D.kan ? [] : null, kan = new Set((D.kan || []).map(String)), MT = [], gain = [], loss = [], dayArr = [];
-  let v = 0, mv = 0, kv = 0, ei = 0;
-  for (let i = 0; i < N; i++) { const dn = d0 + i, o = v, om = mv, ok = kv; let g = 0, l = 0;
-    while (ei < ev.length && dayNo(ev[ei][0]) <= dn) { const e = ev[ei++]; v += e[1]; mv += e[2]; if (kan.has(String(e[3]))) kv += e[1]; if (e[1] > 0) g++; else if (e[1] < 0) l++; }
-    K.push([o, v]); KK?.push([ok, kv]); MT.push([om, mv]); gain.push(g); loss.push(l); dayArr.push(days.get(dn) || E); }
-  // retention by the place of the answer in a sitting (a pause of 30 min starts a new one); reviews of learned words only
-  const pos = [[0, 0], [0, 0], [0, 0], [0, 0], [0, 0]]; let k = 0, last = 0;
-  for (const [ms, ease, ty] of ans) { if (ms - last > 30 * 6e4) k = 0; k++; last = ms; if (ty !== 1) continue; const b = k <= 25 ? 0 : k <= 50 ? 1 : k <= 100 ? 2 : k <= 150 ? 3 : 4; pos[b][0]++; if (ease > 1) pos[b][1]++; }
-  return TX.calc[lang] = {key, ev, D, td, d0, N, K, KK, KW: KK ? K.map((x, i) => [x[0] - KK[i][0], x[1] - KK[i][1]]) : K, MT, fc, back, backOver, dr: D.dr || .9, gain, loss, day: dayArr, cur, rb, rb30, hr, pos, ySame};
+  ev.sort((a, b) => a[0] - b[0]);
+  const N = td - d0 + 1, K = [];
+  let v = 0, ei = 0;
+  for (let i = 0; i < N; i++) { const dn = d0 + i, o = v;
+    while (ei < ev.length && dayNo(ev[ei][0]) <= dn) v += ev[ei++][1];
+    K.push([o, v]); }
+  return TX.calc[lang] = {key, ev, D, td, d0, N, K, KK: !!D.kan};   // K = words in memory at the start and at the end of each day
 }
-const stKn = (C, o) => C.KK ? `слова ${txDl(o.wD) || '0'} · кандзи ${txDl(o.kD) || '0'}` : `начато ${txDl(o.kB - o.kA) || '0'}`;   // growth over a span, words and kanji apart
-const txAgg = (C, a, b) => { const o = {n: 0, ms: 0, nw: 0, ry: [0, 0], rm: [0, 0], g: 0, l: 0};
-  for (let dn = Math.max(a, C.d0); dn <= Math.min(b, C.td); dn++) { const j = dn - C.d0, d = C.day[j]; o.n += d.n; o.ms += d.ms; o.nw += d.nw; o.ry[0] += d.ry[0]; o.ry[1] += d.ry[1]; o.rm[0] += d.rm[0]; o.rm[1] += d.rm[1]; }
-  { const A = new Map(), B = new Map(), F = new Set(); for (const e of C.ev) { if (!e[1]) continue; const dn = dayNo(e[0]); if (dn > b) break; if (dn < a) A.set(e[3], e[1] > 0); else if (e[1] < 0) F.add(e[3]); B.set(e[3], e[1] > 0); }
-    for (const [c, on] of B) if (on && !A.get(c)) o.g++; o.l = F.size; }   // each word once: gained = not learned at the start, learned at the end; forgotten = words forgotten at least once in the span
-  o.r = txRet(o.ry[1] + o.rm[1], o.ry[0] + o.rm[0]); o.kA = C.K[Math.max(0, Math.min(C.N - 1, a - C.d0))][0]; o.kB = C.K[Math.max(0, Math.min(C.N - 1, b - C.d0))][1];
-  o.wD = C.KW[Math.max(0, Math.min(C.N - 1, b - C.d0))][1] - C.KW[Math.max(0, Math.min(C.N - 1, a - C.d0))][0]; o.kD = o.kB - o.kA - o.wD; return o; };
+/* ---------- the pages #stats and #hard (22 Dec 2026, the fourth version; the owner: «где удержание? где важная статистика? понадобавлял дерьма, которым я никогда пользоваться не буду») ----------
+   Boards: overview, words, kanji (ja) or hanzi (zh), grammar, time, what he forgets (tones, accent, articles, kinds, similar words: he asked for them back on 23 Dec), hard words. Every board fits the window; ← → go from one to the next. No toys: only what decides what to study next:
+   retention (the same numbers as Anki's true retention), what waits and what comes, strong and young stock, the forgetting curve, weak lessons, level and pace, time by kind.
+   Words and kanji are never mixed (sxRev: w, k). Hard words: difficulty from 0 to 10 (sxDif); from 5 it is hard, from 7 very hard. SVG in real pixels, drawn once and again only when the size or the choice changes. */
+const SXH = 5, SXV = 7, SX = {r: 30, iso: null, sel: null, f: 'all', k: 'd', dir: -1, q: '', pg: 0, t: sessionStorage.getItem('lcm-stt') || 'all', C: null, P: null, key: null, wait: null};
+const sxW = n => pl(n, 'слово', 'слова', 'слов'), sxD = n => pl(n, 'день', 'дня', 'дней'), sxLD = dn => dayDate(dn).toLocaleDateString('ru', {day: 'numeric', month: 'long'}), sxCls = w => /[\u3040-\u30ff\u4e00-\u9fff]/.test(w) ? 'zh' : '';
+const sxFor = n => n <= 0 ? ['учу', ''] : n < 45 ? [n, sxD(n)] : n < 365 ? [txN(n / 30.4), 'мес.'] : [txN(n / 365, 1), pl(Math.floor(n / 365), 'год', 'года', 'лет')], sxTm = ms => ms < 36e5 ? [txN(ms / 6e4), 'мин'] : [txN(ms / 36e5, ms < 36e6 ? 1 : 0), 'ч'], sxU = ([v, u]) => `${v}${u ? `<small>${u}</small>` : ''}`, sxS = ([v, u]) => v + (u ? ' ' + u : '');
+const sxPc = v => v == null ? '—' : `${txN(v)}<small>%</small>`, sxLv = d => d >= SXV ? ['очень трудное', 'var(--bad)'] : d >= SXH ? ['трудное', 'var(--k-back)'] : d >= 2.5 ? ['обычное', 'var(--mute)'] : ['лёгкое', 'var(--mute)'];
 
-/* future load: every card keeps coming back with its interval growing ×2.5; a miss (1 − retention) costs one more answer the next day;
-   a new word costs 3 answers on its first day, then starts at 1 day */
-function stSim(C, perDay, H = 60){
-  const r = (txAgg(C, C.td - 29, C.td).r ?? 85) / 100, load = new Array(H + 1).fill(0);
-  const chain = (d, ivl, w) => { let I = Math.max(1, ivl); while (d <= H) { load[d] += w; if (d + 1 <= H) load[d + 1] += w * (1 - r); I = Math.max(1, Math.round(I * 2.5)); d += I; } };
-  for (const c of C.cur) { if (c.sp || c.due == null) continue; const d = Math.max(0, c.due - C.td); c.ivl > 0 ? chain(d, c.ivl, 1) : (load[d] += 2); }
-  for (let s = 1; s <= H; s++) { load[s] += perDay * 3; chain(s + 1, 1, perDay); }
-  return load;
-}
+/* the difficulty of a word, 0..10: how often he forgets it lately (35%, an answer loses half its weight in 60 days), how many times it fell (30%), the minutes it took (20%), how short it holds (15%) */
+const sxDif = (L, now = Date.now()) => { let a = 0, b = 0, f = 0, t = 0, iv = 0; for (const e of L) { if (!(e[1] > 0) || e[0] > now) continue; t += Math.min(e[5] || 0, 12e4); iv = Math.max(0, e[2]); if (e[6] !== 1) continue; const w = Math.pow(.5, (now - e[0]) / DAYMS / 60); a += w; if (e[1] === 1) { b += w; f++; } }
+  const p = [Math.min(1, (b + .3) / (a + 2) / .6), Math.min(1, Math.log2(1 + f) / Math.log2(13)), Math.min(1, Math.log2(1 + t / 6e4) / Math.log2(17)), 1 - Math.min(1, Math.log2(1 + iv) / Math.log2(91))]; return {d: Math.round((3.5 * p[0] + 3 * p[1] + 2 * p[2] + 1.5 * p[3]) * 10) / 10, p, f, t, iv}; };
+const sxHn = (lang, n) => { try { localStorage.setItem('lcm-hn', JSON.stringify({...JSON.parse(localStorage.getItem('lcm-hn') || '{}'), [lang]: n})); } catch (e) {} };
 
-/* ---------- the page ---------- */
-function stats(){
-  const lang = S.lang, W = wordStats(lang), nL = gTopics(lang).length, nl = learnedN(lang), P = LP()[lang], t = today();
-  const tot = Object.keys(S.time).reduce((a, k) => a + dayT(k), 0), gm = overallMem(lang);
-  const gRows = gBooks().flatMap(b => b.rows.map(r => ({name: r.n + ' · ' + r.name, n: r.ids.length, p: r.ids.filter(id => gMem(lang).cards[id]).length})));
-  // hours of THIS language, every day from the plan's start to today
-  const ds = []; for (let d = P.start; d <= t; d = addDays(d, 1)) ds.push(d);
-  const show21 = ds.slice(-21), mx = Math.max(.5, ...show21.map(d => dayT(d) / 3600)), Wd = 900, H = 170, bw = Math.min(30, (Wd - 40) / Math.max(show21.length, 1) - 6);
-  const KC = [['anki', 'var(--ink)', 'Anki'], ['phon', 'var(--mute)', 'фонетика'], ['gram', 'var(--ok)', 'грамматика'], ['self', 'var(--dim)', 'иероглифы и слова']].filter(([k]) => k !== 'phon' || lang === 'zh');
-  let bars = '';
-  show21.forEach((d, i) => { let y = H - 20; const x = 30 + i * (bw + 6);
-    KC.forEach(([k, c]) => { const hh = sec(d, k) / 3600 / mx * (H - 40); if (hh > .5) { y -= hh; bars += `<rect x="${x}" y="${y}" width="${bw}" height="${hh}" rx="3" fill="${c}"><title>${d.slice(8)}.${d.slice(5, 7)} · ${k} ${Math.round(sec(d, k) / 60)} мин</title></rect>`; } });
-    bars += `<text x="${x + bw / 2}" y="${H - 5}" text-anchor="middle">${d.slice(8)}.${d.slice(5, 7)}</text>`; });
-  // the plan by day: a debt belongs to the day it was owed on
-  noteDays(lang); const dd = S.dd?.[lang] || {}, past = Math.min(P.days, dIdx(P.start, t) + 1); let onT = 0, late = 0, owed = 0;
-  for (let k = 1; k <= past; k++) { const ds1 = addDays(P.start, k - 1); if (dd[k]) dd[k] <= ds1 ? onT++ : late++; else if (ds1 < t) owed++; }
-  show(`<div class="st">${statTabs('main')}
-    <div class="card k"><b class="num">${W.known}<span>/${W.total}</span></b><span class="eye">слова</span></div>
-    <div class="card k"><b class="num">${nl}<span>/${nL}</span></b><span class="eye">темы</span></div>
-    <div class="card k"><b class="num">${h2(tot, 1)}<span> ч</span></b><span class="eye">время</span></div>
-    <div class="card k mem"><b class="num">${gm === null ? '—' : pct(gm)}<span>${gm === null ? '' : '%'}</span></b><span class="eye">память грамматики</span></div>
-    <div class="card wide"><div class="sth"><span class="eye">план по дням · день ${planCur(lang)} из ${P.days}</span><span class="mute">${owed ? `<span class="tbad">долг ${owed} ${pl(owed, 'день', 'дня', 'дней')}</span>` : 'без долгов'}</span></div><div style="margin-top:14px">${calHtml()}</div></div>
-    <div class="card wide"><div class="sth"><span class="eye">часы по дням</span><span class="calg" style="margin:0">${KC.map(([, c, l]) => `<span><i style="background:${c}"></i>${l}</span>`).join('')}</span></div><div class="chart" style="margin-top:12px"><svg viewBox="0 0 ${Wd} ${H}" role="img" aria-label="Часы по дням">${bars}</svg></div></div>
-    <div class="card wide"><span class="eye">грамматика</span><div style="margin-top:10px">${gRows.map((g, i) =>
-      `<div class="gb"><span>${esc(g.name)}</span><span class="t"><i style="width:${g.p / g.n * 100}%;animation-delay:${200 + i * 40}ms"></i></span><span class="num mute">${g.p}/${g.n}</span></div>`).join('')}</div></div>
-  </div>`);
+/* ---------- the numbers ---------- */
+const SXC = [['rep', 'Повторение'], ['new', 'Новые слова'], ['back', 'Забытые заново'], ['kan', 'Кандзи'], ['gram', 'Грамматика'], ['phon', 'Фонетика'], ['self', 'Слова на сайте']];
+function sxPrep(C){
+  if (C.sx) return C.sx; const D = C.D, lang = D.lang || S.lang, sp = new Set((D.susp || []).map(String)), kan = new Set((D.kan || []).map(String)), cs = [], now = Date.now(); let d0 = C.d0;
+  for (const k of Object.keys(S.time)) if (dayT(k, lang) >= 60) d0 = Math.min(d0, isoDn(k)); d0 = Math.max(d0, C.td - 1500); const N = C.td - d0 + 1, days = Array.from({length: N}, () => ({c: {}, ms: 0, n: 0, nw: 0, y: [0, 0], m: [0, 0]})), hrs = [];
+  for (const [id, L0] of Object.entries(D.rl)) { const L = (L0 || []).filter(e => e[1] > 0), n = L.length; if (!n) continue; const kn = kan.has(id); let seen = false;
+    for (const e of L) { const dn = dayNo(e[0]), x = days[dn - d0], t = Math.min(e[5] || 0, 12e4); if (!x) continue; const k = kn ? 'kan' : e[6] === 0 ? 'new' : e[6] === 2 ? 'back' : 'rep'; x.c[k] = (x.c[k] || 0) + t; x.n++; if (e[1] === 1) x.bad = (x.bad || 0) + 1; x.at = (x.at || 0) + t; if (!seen && e[6] === 0) x.nw++; seen = true; const ok = e[1] > 1 ? 1 : 0, rv = e[6] === 1;
+      hrs.push([dn, new Date(e[0]).getHours(), t, rv, ok]); if (rv) { const o = e[3] >= 21 ? x.m : x.y; o[0]++; o[1] += ok; } if (!(x.t0 <= e[0])) x.t0 = e[0]; if (!(x.t1 >= e[0])) x.t1 = e[0]; }
+    if (sp.has(id)) continue; const w = D.w?.[id] || [], rv = L.filter(e => e[6] === 1), last = L[n - 1], iv = Math.max(0, last[2]), ld = dayNo(last[0]); cs.push({id, L, n, w: w[0] || '…', r: w[1] || '', m: w[2] || '', kan: kn, rv: rv.length, ok: rv.filter(e => e[1] > 1).length, lapse: rv.filter(e => e[1] === 1), due: iv > 0 ? ld + iv : ld, ...sxDif(L, now)}); }
+  days.forEach((x, i) => { const k = isoD(dayDate(d0 + i)); for (const c of ['gram', 'phon', 'self']) { const v = sec(k, c, lang) * 1e3; if (v) x.c[c] = v; } x.ms = Object.values(x.c).reduce((a, v) => a + v, 0); });
+  const M = new Array(C.N).fill(0); let v = 0, ei = 0; for (let i = 0; i < C.N; i++) { while (ei < C.ev.length && dayNo(C.ev[ei][0]) <= C.d0 + i) v += C.ev[ei++][2]; M[i] = v; }
+  cs.sort((a, b) => b.d - a.d || b.t - a.t); return C.sx = {C, cs, d0, N, days, hrs, M, by: new Map(cs.map(c => [c.id, c])), hard: cs.filter(c => c.d >= SXH), T: cs.reduce((a, c) => a + c.t, 0)};
 }
+const sxFrom = P => Math.max(P.d0, SX.r ? P.C.td - SX.r + 1 : P.d0);
+function sxSum(P, a, b){ const o = {c: {}, ms: 0, at: 0, n: 0, nw: 0, y: [0, 0], m: [0, 0], act: 0, best: 0, len: b - a + 1}; for (let d = Math.max(a, P.d0); d <= b; d++) { const x = P.days[d - P.d0]; for (const k in x.c) o.c[k] = (o.c[k] || 0) + x.c[k]; o.ms += x.ms; o.at += x.at || 0; o.n += x.n; o.nw += x.nw; for (const k of ['y', 'm']) { o[k][0] += x[k][0]; o[k][1] += x[k][1]; } if (x.ms >= 6e4) { o.act++; if (x.ms > o.best) { o.best = x.ms; o.bd = d; } } } o.r = o.y[0] + o.m[0] >= 20 ? (o.y[1] + o.m[1]) / (o.y[0] + o.m[0]) * 100 : null; return o; }
 
-const statTabs = a => `<div class="stt"><a href="#stats"${a === 'main' ? ' class="on"' : ''}>Обзор</a><a href="#stats-anki"${a === 'anki' ? ' class="on"' : ''}>Анализ Anki</a></div>`;
-function stAnki(){
-  AXS.sig = '';
-  const ld = txLoad();
-  stDraw(true);
-  clearInterval(TX.timer);
-  TX.timer = setInterval(() => { if (location.hash !== '#stats') { clearInterval(TX.timer); TX.timer = null; return; } if (document.visibilityState === 'visible' && !TX.busy) txLoad('auto'); }, 30000);
-  return ld;
+/* ---------- what he knows of the LANGUAGE (not of the cards): words by lesson, characters, topics ---------- */
+const SXRU = Object.fromEntries('口 рот,亻 человек,人 человек,一 один,氵 вода,水 вода,艹 трава,女 женщина,讠 речь,言 речь,日 солнце,木 дерево,大 большой,十 десять,目 глаз,囗 ограда,宀 крыша,子 ребёнок,月 луна,心 сердце,忄 сердце,扌 рука,手 рука,土 земля,辶 путь,饣 еда,食 еда,钅 металл,金 металл,纟 нить,糸 нить,火 огонь,灬 огонь,王 нефрит,玉 нефрит,竹 бамбук,⺮ бамбук,田 поле,石 камень,门 дверь,车 повозка,雨 дождь,见 видеть,贝 деньги,足 нога,⻊ нога,走 идти,衣 одежда,衤 одежда,力 сила,刂 нож,刀 нож,又 рука,阝 холм,广 навес,疒 болезнь,犭 зверь,犬 собака,马 лошадь,鱼 рыба,鸟 птица,米 рис,禾 зерно,山 гора,小 малый,彳 шаг,攵 удар,页 голова,白 белый,黑 чёрный,穴 пещера,立 стоять,八 восемь,儿 ноги,冫 лёд,夕 вечер,尸 тело,巾 ткань,工 работа,弓 лук,戈 копьё,户 дверь,斤 топор,方 сторона,止 стоп,气 воздух,牛 корова,父 отец,生 жизнь,皿 посуда,礻 обряд,示 обряд,耳 ухо,虫 насекомое,行 идти,角 рог,里 деревня,青 синий,音 звук,高 высокий,丶 точка,丿 черта,乙 крючок,二 два,厶 свой,勹 обёртка,匕 ложка,卜 гадание,寸 вершок,夂 шаг,幺 нить,廴 шаг,毛 шерсть,爫 когти,羊 овца,老 старый,舌 язык,西 запад,身 тело,长 длинный,面 лицо,首 голова'.split(',').map(x => x.split(' ')));
+const sxHan = s => [...new Set(String(s || '').match(/[\u3400-\u9fff]/g) || [])], sxNz = w => w.replace(/^\(?(der|die|das)\)?(\/(der|die|das|-?e))?\s+/, '').replace(/,.*$/, '').trim();
+const sxTok = s => String(s).toLowerCase().split(/[^a-zäöüß]+/).filter(Boolean), sxStem = t => t.length > 4 ? t.replace(/(est|sten|ten|en|em|er|es|et|te|st|e|n|t|s)$/, '') : t;
+const SXFN = new Set('der die das den dem des ein eine einen einem einer eines kein keine keinen keinem keiner ich du er sie es wir ihr mich dich sich uns euch mir dir ihm ihnen ihn mein meine meinen meinem meiner meines dein deine deinen deinem deiner sein seine seinen seinem seiner ihre ihren ihrem ihrer unser unsere unseren unserem unserer euer eure ist sind bin bist seid war waren hat habe haben hast habt hatte hatten wird werden wurde wurden im am zum zur vom beim ins ans ja nein nicht und oder aber dass'.split(' '));
+const SXNAME = {ja: 'Кандзи', zh: 'Иероглифы'};   // German has no characters of its own: five sections
+/* the kind of a word, read from its form and translation */
+const SXNO = /^(がくせい|だいがくせい|りゅうがくせい|やさい|とけい|けいざい|たいてい|ごめんなさい|二日酔い|お手洗い|間違い|無駄遣い)$|[〜～~]|ぐらい|ください|こと/;
+const sxKind = (w, lang) => { const h = w.h, e = w.m || ''; if (lang === 'de') return w.a ? 'Существительные' : / /.test(h.replace(/^sich /, '')) || /[.!?]$/.test(h) ? 'Выражения' : /^(sich )?[a-zäöüß]+n$/.test(h) && /(ть|ться|чь|ти|тись)([\s,;(]|$)/.test(e) ? 'Глаголы' : 'Качества и связки';
+  if (lang === 'zh') return /^to /.test(e) ? 'Глаголы' : /^[A-ZĀÁǍÀĒÉĚÈŌÓǑÒ]/.test(w.r) ? 'Имена и места' : /[?!]$/.test(e) || h.length > 3 ? 'Выражения' : /\(MW|^(one|two|three|four|five|six|seven|eight|nine|ten|zero|hundred|thousand|half)\b/.test(e) ? 'Числа и счёт' : 'Предметы и качества';
+  if (/^[\u30a0-\u30ffー・]+$/.test(h)) return 'Катакана'; if (/^(\([^)]*\) )?to /.test(e)) return 'Глаголы'; if (/な[)）]/.test(h) || !SXNO.test(h) && /い$/.test(h) && h.length > 2 && !/^[A-Z].*\.$/.test(e) || /^(好き|嫌い|大好き|大嫌い|元気|静か|暇|大変|親切|便利|上手|下手|有名|簡単|素敵|幸せ|最悪|不思議|安全|変|心配|貧乏|楽|意地悪|大切|不安|無理)$/.test(h)) return 'Прилагательные'; if (/[〜～~]/.test(h)) return 'Счёт и частицы'; if (/^[A-Z].*[.!?]$/.test(e)) return 'Выражения'; return 'Предметы и понятия'; };
+/* every sentence of the course that asks for reading: ja = grammar tables and questions, zh = the example of every word, de = grammar tables and questions */
+const SXS = {};
+function sxSent(lang){ if (SXS[lang]) return SXS[lang]; const L = new Set();
+  if (lang === 'zh') WORDS.forEach(w => w.x && L.add(w.x)); else if (lang === 'ja' ? !JG : !DG) return [];
+  else for (const t of gTopics(lang)) { const add = s => { for (const x of plainJ(s).match(lang === 'ja' ? /[\u3040-\u30ff\u3400-\u9fffー、～〜]+[。？]/g : /[A-ZÄÖÜ][^.!?|·—]{8,90}[.!?]/g) || []) if (lang === 'ja' ? sxHan(x).length : !/[а-яё]/i.test(x)) L.add(x); };
+    (Array.isArray(t.v) ? t.v : [t.v]).forEach(v => v?.r?.forEach(r => r.forEach(add))); (t.q || []).forEach(q => { if (q.k === 'order' && q.t) add(lang === 'ja' ? q.t.join('').replace(/\s/g, '') : q.t.join(' ')); else if (q.ja) add(q.ja.replace(/＿+/, q.o?.[q.a] ?? q.a?.[0] ?? '')); }); }
+  return SXS[lang] = [...L].map(s => ({s, need: lang === 'de' ? [...new Set(sxTok(s))].filter(t => !SXFN.has(t)) : sxHan(s)})); }
+const sxTone = p => String(p || '').normalize('NFD').toLowerCase().split(/[\s'’-]+/).filter(y => /[a-zü]/.test(y)).map(y => /\u0304/.test(y) ? 1 : /\u0301/.test(y) ? 2 : /\u030c/.test(y) ? 3 : /\u0300/.test(y) ? 4 : 5);
+/* characters he KNOWS, day by day: the word is firm (interval of 21 days or more) and was not forgotten since. A card that waits for a repetition still counts: the owner wants one firm number that does not fall by itself (23 Dec).
+   Japanese: only the deck «Kanji A», whose cards are WORDS written in kanji, not single characters. strong = known, young = learned but not firm yet; cards = firm words */
+function sxHeld(P){ if (P.H) return P.H; const N = P.N, d0 = P.d0, td = P.C.td, m = new Map(), now = new Set(), was = new Set(); let cards = 0;
+  for (const c of P.cs) { if (S.lang === 'ja' && !c.kan) continue; const hz = sxHan(c.w), L = c.L; let s = 0; L.forEach((e, i) => { s = e[2] >= 21 ? 2 : e[2] > 0 || s ? 1 : 0; if (!s) return; const a = Math.max(0, dayNo(e[0]) - d0), b = Math.min(N - 1, td - d0, i + 1 < L.length ? dayNo(L[i + 1][0]) - 1 - d0 : 1e9); for (const x of hz) { let r = m.get(x); if (!r) m.set(x, r = new Uint8Array(N)); for (let d = a; d <= b; d++) if (r[d] < s) r[d] = s; } }); if (s) hz.forEach(x => was.add(x)); if (s > 1) { cards++; hz.forEach(x => now.add(x)); } }
+  const young = new Float64Array(N), strong = new Float64Array(N); for (const r of m.values()) for (let d = 0; d < N; d++) if (r[d]) (r[d] > 1 ? strong : young)[d]++; return P.H = {young, strong, now, was, cards}; }
+/* days -> how many by the end of each day */
+const sxCum = (a, d0, td) => { const o = new Array(Math.max(1, td - d0 + 1)).fill(0); for (const d of a) if (d != null && d <= td) o[Math.max(0, d - d0)]++; for (let i = 1; i < o.length; i++) o[i] += o[i - 1]; return o; }, sxIn = (a, x, y) => a.reduce((n, d) => n + (d != null && d >= x && d <= y ? 1 : 0), 0), sxRt = (a, m = 1) => a[0] >= m ? a[1] / a[0] * 100 : null;
+function sxLang(P){
+  const lang = S.lang, gk = (AK?.at || 0) + '|' + Object.values(gMem(lang).cards).reduce((a, c) => Math.max(a, c.last || 0), 0); if (P.G && P.gk === gk) return P.G; P.gk = gk; const td = P.C.td, d0 = P.cs.length ? P.C.d0 : P.C.d0 - 400, by = new Map(), kb = new Map(), mem = gMem(lang).cards;
+  for (const c of P.cs) { const e = c.L.find(e => e[2] > 0); c.fl = e ? dayNo(e[0]) : null; const M = c.kan ? kb : by, k = lang === 'de' ? sxNz(c.w) : c.w; M.has(k) ? M.get(k).push(c) : M.set(k, [c]); }
+  /* two cards may have the same spelling (der See, die See): the article or the translation tells which one is meant */
+  const took = new Set(), eq = s => String(s || '').toLowerCase().replace(/[^\p{L}]/gu, ''), pick = (L, w) => { if (!L) return null; const F = L.filter(c => !took.has(c)), art = c => /^\(?(der|die|das)\)?\s/.exec(c.w)?.[1], ok = c => !w.a || !art(c) || art(c) === w.a, c = F.find(c => ok(c) && eq(c.m) === eq(w.e)) || F.find(c => w.a && art(c) === w.a) || F.find(ok) || null; if (c) took.add(c); return c; };
+  /* German cards written a little differently: «der Liter, - (l)», «die Eltern (Pl.)», «sich bewerben um/bei» */
+  const lk = s => sxNz(s).replace(/\([^)]*\)/g, '').replace(/^sich\s+|\s+sich$/g, '').replace(/^(\S+)\s+(mit|um|an|für|auf|vor|nach|über|bei)(\/\S+)?$/, '$1').replace(/\s*\/.*$/, '').replace(/\.\.\./g, '…').replace(/\s+/g, ' ').trim(), kl = new Map();
+  if (lang === 'de') { const own = new Set((DE?.words || []).map(w => w.h)); for (const [k, L] of by) if (!own.has(k)) for (const c of L) { const q = lk(c.w.replace(/,\s*-\S*/, '')); kl.has(q) ? kl.get(q).push(c) : kl.set(q, [c]); } }
+  const snap = !!AK?.langs?.[lang]?.st;   // the same count as on the home page and in the word list; the answers decide only while the snapshot of Anki is missing
+  const mk = m => w => { const c = pick(m.get(w.h) || (lang === 'de' ? kl.get(lk(w.h)) : null), w), s = !snap && c?.fl != null ? 'known' : (lang === 'zh' ? stZh(w) : w.s) || 'new', o = {h: w.h, r: w.r || w.p || '', m: w.e || '', a: /^(der|die|das)$/.test(w.a || '') ? w.a : '', u: w.l || w.d || 1, s, c, fl: s === 'known' ? Math.max(d0, c?.fl ?? d0) : null}; o.k = sxKind({...o, a: w.a}, lang); return o; };
+  const W = ((lang === 'ja' ? JA : lang === 'de' ? DE : {words: WORDS})?.words || []).map(mk(by)), K = lang === 'ja' ? (JA?.chars || []).map(mk(kb)) : [], kn = W.filter(w => w.fl != null), nU = lang === 'ja' ? 23 : lang === 'de' ? 30 : PLAN.days.length;
+  const U = Array.from({length: nU}, (_, i) => ({n: i + 1, name: lang === 'ja' ? JG?.lessons[i]?.name : lang === 'de' ? DE?.titles?.[i + 1] : PLAN.days[i].theme, w: [], k: [], t: lang === 'ja' ? (JG?.lessons[i]?.topics || []).map(t => t.id) : lang === 'zh' ? PLAN.days[i].lessons.filter(id => ZTT[id]) : []})); W.forEach(w => U[w.u - 1]?.w.push(w)); if (lang === 'ja') K.forEach(w => U[w.u - 1]?.k.push(w));
+  /* characters: the day he met them in a learned word, the words they open, how well those words are remembered */
+  const H = sxHeld(P), ch = new Map(), see = (w, own) => { for (const c of sxHan(w.h)) { let x = ch.get(c); if (!x) ch.set(c, x = {c, w: [], fl: null, kf: null, lr: H.was.has(c), q: [0, 0], own: false}); if (own) x.own = true; if (w.fl != null) { if (!x.w.some(y => y.h === w.h)) x.w.push(w); } if (own && w.c?.fl != null) { x.kf = Math.min(x.kf ?? 1e9, w.c.fl); if (H.now.has(c)) x.fl = Math.min(x.fl ?? 1e9, w.c.fl); } if (w.c) { x.q[0] += w.c.rv; x.q[1] += w.c.ok; } } };
+  if (lang !== 'de') { W.forEach(w => see(w, lang === 'zh')); if (lang === 'ja') K.forEach(w => see(w, true)); } const C = [...ch.values()], CK = C.filter(x => x.own);   // own = asked for by the course itself (ja: the kanji tables)
+  /* sentences: readable from the day the last missing part was learned */
+  const key = new Map(); if (lang === 'de') for (const w of kn) for (const t of sxTok(w.h)) for (const z of [t, sxStem(t)]) key.set(z, Math.min(key.get(z) ?? 1e9, w.fl)); const dn = n => lang === 'de' ? key.get(n) ?? key.get(sxStem(n)) ?? null : ch.get(n)?.fl ?? null;
+  const R = sxSent(lang).map(x => { let d = d0, miss = []; for (const n of x.need) { const v = dn(n); if (v == null) miss.push(n); else d = Math.max(d, v); } return {s: x.s, miss, fl: miss.length ? null : d}; }), one = new Map(); for (const x of R) if (x.miss.length === 1) (one.get(x.miss[0]) || one.set(x.miss[0], []).get(x.miss[0])).push(x); const key1 = [...one].sort((a, b) => b[1].length - a[1].length || a[1][0].s.length - b[1][0].s.length)[0];
+  /* grammar */
+  const T = gTopics(lang).map(t => { const c = mem[t.id]; return {t, c, fl: c ? Math.max(P.d0, c.born ?? dayNo(c.first || c.last)) : null, r: c ? memOf(c) : null}; });
+  /* the way: known words on the ladder of levels, with the day each level was reached and the day the next ones come at the pace of the last 30 days */
+  const n = kn.length, L = WLV[lang], fs = kn.map(w => w.fl).sort((a, b) => a - b), back = Math.min(30, Math.max(7, td - d0 + 1)), pace = sxIn(fs, td - back + 1, td) / back; let a = 0; const LV = L.map(([name, c]) => { const x = {name, n: c, a, b: a + c}; a += c; x.p = Math.max(0, Math.min(1, (n - x.a) / c)); x.on = n >= x.b && P.cs.length ? fs[x.b - 1] : null; x.eta = n < x.b && pace > .05 ? td + Math.ceil((x.b - n) / pace) : null; return x; }), cur = LV.find(x => n < x.b) || LV[LV.length - 1];
+  const kd = CK.map(x => x.kf), kN = kd.length, kP = sxIn(kd, td - back + 1, td) / back, wd = P.days.map((x, i) => [P.d0 + i, x.ms]).filter(x => x[1] >= 6e4).map(x => x[0]);
+  return P.G = {lang, snap, W, K, kn, U, C, CK, ch, R, key1, T, LV, cur, n, pace, back, fs, kd, kN, kK: CK.filter(x => x.fl != null).length, kL: kd.filter(x => x != null).length, kP, wd, gd: T.map(x => x.fl), lrn: W.filter(w => w.s === 'learning' || !snap && w.c && w.fl == null).length};
 }
-function stDraw(first){
-  if (location.hash !== '#stats') return;
-  const C = txCalc(S.lang), el = $('.st.axp');
-  const sig = C ? [S.lang, C.N, Object.keys(C.D.rl).length, C.day[C.N - 1].n, C.K[C.N - 1][1], !!C.KK, C.D.nAll, AXS.simN].join('|') : 'none|' + TX.busy + '|' + TX.ok;
-  if (!first && el && sig === AXS.sig) return;
-  AXS.sig = sig;
-  if (first || !el) return show(stHtml(C), 'axwide', stBind);
-  const sc = el.scrollTop; el.outerHTML = stHtml(C); const n = $('.st.axp'); n.scrollTop = sc; stBind();
-}
+/* a date some time ahead: near = day, far = month or year */
+const sxWhen = dn => { const n = dn - dayNo(), d = dayDate(dn); return n < 45 ? txDay(dn) : n < 900 ? d.toLocaleDateString('ru', {month: 'short', year: 'numeric'}).replace(/\s?г\.?$/, '').replace('.', '') : n < 11000 ? d.getFullYear() + ' год' : 'не скоро'; };
+
+/* ---------- what he REMEMBERS: retention, stock, forgetting, load. Two groups that are never mixed: w = words, k = the kanji deck.
+   Retention = the share of right answers among the real repetitions (type 1), the same as Anki's own «true retention»; strong = holds 21 days and more ---------- */
+const SXB = [[1, '1 день'], [3, '2–3'], [7, '4–7'], [14, '8–14'], [30, '15–30'], [60, '1–2 мес.'], [120, '2–4 мес.'], [1e9, 'дольше']];
+function sxRev(P){ if (P.R) return P.R; const td = P.C.td, N = P.N, d0 = P.d0; return P.R = Object.fromEntries(['w', 'k'].map(g => { const cs = P.cs.filter(c => !!c.kan === (g === 'k')), z = () => new Float64Array(N), G = {cs, y0: z(), y1: z(), m0: z(), m1: z(), young: z(), strong: z(), ev: [], fc: new Array(31).fill(0), over: 0, today: 0};
+  for (const c of cs) { let s = 0; for (const e of c.L) { const i = dayNo(e[0]) - d0; if (i < 0 || i >= N) continue; if (e[6] === 1) { const ok = e[1] > 1 ? 1 : 0; if (e[3] >= 21) { G.m0[i]++; G.m1[i] += ok; } else { G.y0[i]++; G.y1[i] += ok; } G.ev.push([i, e[3], ok, c]); } const n = e[2] >= 21 ? 2 : e[2] > 0 || s ? 1 : 0; if (n !== s) { if (s) G[s === 2 ? 'strong' : 'young'][i]--; if (n) G[n === 2 ? 'strong' : 'young'][i]++; s = n; } } const k = c.due - td; if (k < 0) G.over++; else if (!k) G.today++; else if (k <= 30) G.fc[k]++; }
+  for (const k of ['young', 'strong']) for (let i = 1; i < N; i++) G[k][i] += G[k][i - 1]; return [g, G]; })); }
+/* right answers from day index a to b: which = all, y (young) or m (strong) */
+const sxRs = (G, a, b, w = 'a') => { let n = 0, k = 0; for (let i = Math.max(0, a); i <= b; i++) { if (w !== 'm') { n += G.y0[i]; k += G.y1[i]; } if (w !== 'y') { n += G.m0[i]; k += G.m1[i]; } } return {n, k, p: n ? k / n * 100 : null}; };
+/* the same as a line: every point looks back over `win` days; too few answers = a gap */
+const sxRoll = (G, a, N, win, w, min = 12) => Array.from({length: N - a}, (_, j) => { const r = sxRs(G, a + j - win + 1, a + j, w); return r.n >= min ? r.p : null; });
+
+const sxSvg = (el, inner, label) => { el.innerHTML = `<svg viewBox="0 0 ${el.clientWidth} ${el.clientHeight}" role="img" aria-label="${label}">${inner}</svg>`; }, f1 = v => (+v).toFixed(1);
+const sxTick = (mx, n = 3) => { const s = [1, 2, 5, 10, 15, 20, 25, 30, 40, 60, 120, 180, 240, 300, 600, 900, 1200, 1800].find(x => mx / x <= n + .4) || Math.ceil(mx / n / 600) * 600; return Array.from({length: Math.floor(mx / s) + 1}, (_, i) => i * s); };
+const sxSm = (pts, t = .5) => { let d = `M${f1(pts[0][0])} ${f1(pts[0][1])}`; for (let i = 0; i < pts.length - 1; i++) { const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], m = (x1 - x0) * t; d += `C${f1(x0 + m)} ${f1(y0)} ${f1(x1 - m)} ${f1(y1)} ${f1(x1)} ${f1(y1)}`; } return d; };
+const sxBins = P => { const a = sxFrom(P), b = P.C.td, wk = b - a > 95, o = []; if (!wk) for (let d = a; d <= b; d++) o.push([d, d]); else for (let e = b; e >= a; e -= 7) o.unshift([Math.max(a, e - 6), e]); return {wk, L: o.map(([x, y]) => ({a: x, b: y, s: sxSum(P, x, y)}))}; };
+const SXD = {
+  /* time: one bar = a day or a week, its parts = the kinds of study */
+  time(el, P){ const W = el.clientWidth, H = el.clientHeight, PR = 46, PB = 24, PT = 10, {wk, L} = sxBins(P), ks = SXC.map(c => c[0]).filter(k => !SX.iso || k === SX.iso), val = s => ks.reduce((a, k) => a + (s.c[k] || 0), 0) / 6e4, mx = Math.max(5, ...L.map(x => val(x.s))) * 1.04, y = v => (H - PB - PT) * v / mx, st = (W - PR) / L.length, bw = Math.min(24, Math.max(2, st * (st > 14 ? .6 : .72))), base = H - PB, hrs = mx > 130; let g = '', lx = -99;
+    for (const t of sxTick(mx)) g += `<line class="gln" x1="0" x2="${W - PR}" y1="${f1(base - y(t))}" y2="${f1(base - y(t))}"/>${t ? `<text x="${W}" y="${f1(base - y(t) + 4)}" text-anchor="end">${hrs ? txN(t / 60, t % 60 ? 1 : 0) + ' ч' : t + ' мин'}</text>` : ''}`;
+    L.forEach((x, i) => { const cx = st * (i + .5), X = cx - bw / 2, on = ks.filter(k => x.s.c[k] > 0); let yy = base, s = ''; on.forEach((k, j) => { const h = y(x.s.c[k] / 6e4), top = j === on.length - 1, gap = !top && h > 4 ? 1.5 : 0, r = top ? Math.min(4, bw / 2, h) : 0; s += `<path d="M${f1(X)} ${f1(yy)}V${f1(yy - h + gap + r)}Q${f1(X)} ${f1(yy - h + gap)} ${f1(X + r)} ${f1(yy - h + gap)}H${f1(X + bw - r)}Q${f1(X + bw)} ${f1(yy - h + gap)} ${f1(X + bw)} ${f1(yy - h + gap + r)}V${f1(yy)}Z" fill="var(--k-${k})"/>`; yy -= h; });
+      const d = dayDate(x.b), lb = wk ? (d.getDate() <= 7 ? d.toLocaleDateString('ru', {month: 'short'}).replace('.', '') : '') : (P.C.td - x.a) % (L.length > 45 ? 14 : 7) === 0 ? x.a === P.C.td ? 'сегодня' : txDay(x.a) : ''; if (lb && cx - lx > 46) { lx = cx; g += `<text x="${f1(Math.max(lb === 'сегодня' ? 0 : 16, Math.min(W - PR, cx)))}" y="${H - 5}" text-anchor="${lb === 'сегодня' ? 'end' : 'middle'}" ${lb === 'сегодня' ? `class="b" dx="${f1(bw / 2)}"` : ''}>${lb}</text>`; }
+      g += `<g class="bar" style="animation-delay:${Math.round(i / L.length * 380)}ms">${s}</g><rect class="ht" data-i="${i}" x="${f1(st * i)}" y="0" width="${f1(st)}" height="${base}" fill="transparent"/>`; });
+    sxSvg(el, g, 'Время занятий по видам'); el.tip = i => { const x = L[i], s = x.s; return `<b>${x.a === x.b ? sxLD(x.a) : `${txDay(x.a)} – ${txDay(x.b)}`}</b>${ks.filter(k => s.c[k] >= 3e4).map(k => `<p><i style="background:var(--k-${k})"></i>${SXC.find(c => c[0] === k)[1]}<b>${sxS(sxTm(s.c[k]))}</b></p>`).join('') || '<p>занятий не было</p>'}${ks.filter(k => s.c[k] >= 3e4).length > 1 ? `<p>всего<b>${sxS(sxTm(s.ms))}</b></p>` : ''}`; }; },
+  /* after how many days a hard word falls out */
+  fall(el, P){ const W = el.clientWidth, H = el.clientHeight, B = SX.fb, PB = 22, PT = 20, mx = Math.max(1, ...B.map(b => b[2])), st = W / B.length, bw = Math.min(30, st * .62), all = Math.max(1, B.reduce((a, b) => a + b[2], 0)); sxSvg(el, B.map((b, i) => { const h = Math.max(3, (H - PB - PT) * b[2] / mx), x = st * (i + .5), top = b[2] === mx; return `<g class="bar" style="animation-delay:${i * 50}ms"><rect x="${f1(x - bw / 2)}" y="${f1(H - PB - h)}" width="${f1(bw)}" height="${f1(h)}" rx="${f1(Math.min(8, h / 2))}" fill="${top ? 'var(--k-back)' : 'color-mix(in srgb,var(--ink) 20%,transparent)'}"/></g>${top ? `<text class="b" x="${f1(x)}" y="${f1(H - PB - h - 7)}" text-anchor="middle">${txN(b[2] / all * 100)}%</text>` : ''}<text x="${f1(x)}" y="${H - 5}" text-anchor="middle">${b[0]}</text><rect class="ht" data-i="${i}" x="${f1(st * i)}" y="0" width="${f1(st)}" height="${H}" fill="transparent"/>`; }).join(''), 'Через сколько дней выпадают трудные слова'); el.tip = i => `<b>${B[i][1]}</b><p>выпало<b>${txN(B[i][2])} ${pl(B[i][2], 'раз', 'раза', 'раз')}</b></p>`; },
+  /* which share of the started words was hard, week by week */
+  trend(el, P){ const W = el.clientWidth, H = el.clientHeight, L = SX.tr, PB = 22, PT = 14, mx = Math.max(2, ...L.map(x => x[1])) * 1.08, X = i => 3 + (W - 12) * i / Math.max(1, L.length - 1), Y = v => H - PB - (H - PB - PT) * v / mx, pts = L.map((x, i) => [X(i), Y(x[1])]); if (L.length < 2) return void (el.innerHTML = '<p class="s" style="margin:auto 0">Появится через неделю.</p>'); const d = sxSm(pts); sxSvg(el, `<defs><linearGradient id="sxge" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--k-back)" stop-opacity=".28"/><stop offset="1" stop-color="var(--k-back)" stop-opacity="0"/></linearGradient></defs><path class="fade" d="${d}L${f1(X(L.length - 1))} ${H - PB}L3 ${H - PB}Z" fill="url(#sxge)"/><path class="draw" pathLength="1" d="${d}" fill="none" stroke="var(--k-back)" stroke-width="2.6" stroke-linecap="round"/><circle cx="${f1(X(L.length - 1))}" cy="${f1(pts[L.length - 1][1])}" r="5" fill="var(--k-back)" stroke="var(--c1)" stroke-width="2"/><text x="0" y="${H - 5}">${txDay(L[0][0])}</text><text class="b" x="${W}" y="${H - 5}" text-anchor="end">сегодня</text><rect class="hx" x="0" y="0" width="${W}" height="${H}" fill="transparent"/>`, 'Трудные слова по неделям'); el.at = x => { const i = Math.max(0, Math.min(L.length - 1, Math.round((x - 3) / (W - 12) * (L.length - 1)))); return `<b>${sxLD(L[i][0])}</b><p>трудных<b>${txN(L[i][1])}%</b></p><p>слов<b>${txN(L[i][2])}</b></p>`; }; },
+  /* the way of one word: up = it holds longer, a red drop = forgotten */
+  word(el, P){ const c = SX.sel; if (!c) return; const W = el.clientWidth, H = el.clientHeight, PB = 20, PT = 20, n = c.n, a = c.L[0][0], sp = Math.max(1, Date.now() - a), top = Math.max(1, ...c.L.map(e => Math.log2(1 + Math.max(0, e[2])))), X = i => 5 + (W - 14) * (.3 * (c.L[i][0] - a) / sp + .7 * i / Math.max(1, n)), Y = v => H - PB - (H - PB - PT) * Math.log2(1 + Math.max(0, v)) / top; let d = `M5 ${H - PB}`, f = '', dots = '', y = H - PB, hi = 0;
+    c.L.forEach((e, i) => { const x = X(i), ny = Y(e[2]); if (e[2] > c.L[hi][2]) hi = i; if (e[6] === 1 && e[1] === 1) { d += `H${f1(x)}M${f1(x)} ${f1(ny)}`; f += `M${f1(x)} ${f1(y)}V${f1(ny)}`; dots += `<circle cx="${f1(x)}" cy="${f1(y)}" r="4" fill="var(--bad)" stroke="var(--c1)" stroke-width="1.5"/>`; } else d += `H${f1(x)}V${f1(ny)}`; y = ny; }); d += `H${W - 6}`; const mv = Math.max(0, c.L[hi][2]), hxx = X(hi);
+    sxSvg(el, `<line class="gln" x1="0" x2="${W}" y1="${H - PB}" y2="${H - PB}"/><path d="${f}" stroke="var(--bad)" stroke-width="2" fill="none"/><path d="${d}" fill="none" stroke="var(--ink)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>${dots}<circle cx="${W - 6}" cy="${f1(y)}" r="4.5" fill="var(--ink)" stroke="var(--c1)" stroke-width="2"/>${mv ? `<text class="b" x="${f1(Math.max(0, Math.min(W - 62, hxx)))}" y="${f1(Y(mv) - 8)}">${sxS(sxFor(mv))}</text>` : ''}<text x="0" y="${H - 3}">${txDay(dayNo(a))}</text><text x="${W}" y="${H - 3}" text-anchor="end">сегодня</text>`, 'Путь слова'); }
+};
+const sxPaint = one => { const P = SX.P; if (!P) return; $$('.sx .ch').forEach(el => { if (one && el.dataset.c !== one || !el.clientWidth) return; el.tip = el.at = null; SXD[el.dataset.c]?.(el, P); }); };
+const sxDot = () => { const g = $('.sx .me'), c = SX.sel, v = SX.dv; if (!g || !v) return; if (!c) return void (g.innerHTML = ''); const x = v.X(c.d), y = v.Y(v.V[Math.round(c.d * 10)] || 0), w = c.w.length > 14 ? c.w.slice(0, 13) + '…' : c.w; g.innerHTML = `<circle cx="${f1(x)}" cy="${f1(y)}" r="7" fill="${sxLv(c.d)[1]}" stroke="var(--c1)" stroke-width="3"/><text class="b" x="${f1(x)}" y="${f1(y - 16)}" text-anchor="${c.d > 9 ? 'end' : c.d < 1 ? 'start' : 'middle'}" style="font-size:14px;paint-order:stroke;stroke:var(--c1);stroke-width:5px;stroke-linejoin:round">${esc(w)}</text>`; };
+
+
+/* ---------- the charts of the language ---------- */
+const sxT = (x, y, s, a = 'start', st = '', c = '') => `<text x="${f1(x)}" y="${f1(y)}" text-anchor="${a}"${c ? ` class="${c}"` : ''}${st ? ` style="${st}"` : ''}>${s}</text>`, SXN = 'font:800 15px var(--display);letter-spacing:-.04em;fill:var(--ink)', sxInk = p => `color-mix(in srgb,var(--ink) ${p}%,transparent)`;
+/* an area that grows over the days: a = values by day from d0; o.lv = level lines [[value, name]], o.c = colour, o.u = word in the tooltip */
+function sxArea(el, a, d0, o){ const W = el.clientWidth, H = el.clientHeight, PB = 20, PT = 16, PR = 6, n = a.length, id = 'sxa' + el.dataset.c, top = a[n - 1], lv = (o.lv || []).filter(l => l[0] <= top * 1.35), mx = Math.max(5, top, ...lv.map(l => l[0])) * 1.06, X = i => (W - PR) * i / Math.max(1, n - 1), Y = v => H - PB - (H - PB - PT) * v / mx, bot = H - PB, d = a.map((v, i) => `${i ? 'L' : 'M'}${f1(X(i))} ${f1(Y(v))}`).join(''); let g = '', lx = -99;
+  for (let i = 0; i < n; i++) { const D = dayDate(d0 + i); if (n > 75 ? D.getDate() !== 1 : i % 7) continue; const x = X(i); if (x - lx < 50 || x > W - 30) continue; lx = x; g += sxT(x, H - 4, n > 75 ? D.toLocaleDateString('ru', {month: 'short'}).replace('.', '') : txDay(d0 + i)); }
+  sxSvg(el, `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${o.c}" stop-opacity=".3"/><stop offset="1" stop-color="${o.c}" stop-opacity=".03"/></linearGradient></defs>${lv.map(([v, t, ok]) => `<line x1="0" x2="${W}" y1="${f1(Y(v))}" y2="${f1(Y(v))}" stroke="${ok ? o.c : 'var(--mute)'}" stroke-opacity=".5" stroke-dasharray="2 5"/>${sxT(2, Y(v) - 6, t, 'start', 'font-weight:800')}`).join('')}<line class="gln" x1="0" x2="${W}" y1="${bot}" y2="${bot}"/><path class="fade" d="${d}L${f1(X(n - 1))} ${bot}L0 ${bot}Z" fill="url(#${id})"/><path class="draw" pathLength="1" d="${d}" fill="none" stroke="${o.c}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${f1(X(n - 1))}" cy="${f1(Y(top))}" r="5" fill="${o.c}" stroke="var(--c1)" stroke-width="2"/>${g}<g class="cr" style="display:none"><line y1="${PT}" y2="${bot}" stroke="var(--ink)" stroke-width="1"/><circle r="4.5" fill="${o.c}" stroke="var(--c1)" stroke-width="2"/></g><rect class="hx" x="0" y="0" width="${W}" height="${bot}" fill="transparent"/>`, o.t);
+  el.at = x => { const i = Math.max(0, Math.min(n - 1, Math.round(x / (W - PR) * (n - 1)))), cr = $('.cr', el), w = Math.max(0, i - 7); cr.style.display = ''; cr.children[0].setAttribute('transform', `translate(${f1(X(i))} 0)`); cr.children[1].setAttribute('transform', `translate(${f1(X(i))} ${f1(Y(a[i]))})`); return `<b>${sxLD(d0 + i)}</b><p>${o.u}<b>${txN(a[i])}</b></p><p>за неделю до этого<b>+${txN(a[i] - a[w])}</b></p>`; }; }
+/* columns of unequal height, one per lesson: L = [{n, name, all, on, strong, rt}] */
+function sxCols(el, L, o){ const W = el.clientWidth, H = el.clientHeight, PB = 18, PT = 6, mx = Math.max(1, ...L.map(x => x.all)), st = W / L.length, bw = Math.min(30, st * .74), Y = v => (H - PB - PT) * Math.pow(v / mx, .8), r = Math.min(6, bw / 2.4), ev = st < 17 ? st < 11 ? 5 : 2 : 1;
+  sxSvg(el, `<defs>${L.map((x, i) => `<clipPath id="${o.id}${i}"><rect x="${f1(st * i + (st - bw) / 2)}" y="${f1(H - PB - Math.max(4, Y(x.all)))}" width="${f1(bw)}" height="${f1(Math.max(4, Y(x.all)))}" rx="${f1(r)}"/></clipPath>`).join('')}</defs>${L.map((x, i) => { const X = st * i + (st - bw) / 2, h = Math.max(4, Y(x.all)), b = H - PB, on = h * x.on / Math.max(1, x.all), str = h * x.strong / Math.max(1, x.all); return `<g clip-path="url(#${o.id}${i})"><rect x="${f1(X)}" y="${f1(b - h)}" width="${f1(bw)}" height="${f1(h)}" fill="${`color-mix(in srgb,${o.c} ${o.tint || 9}%,transparent)`}"/><g class="bar" style="animation-delay:${i * 14}ms"><rect x="${f1(X)}" y="${f1(b - on)}" width="${f1(bw)}" height="${f1(on)}" fill="${o.c}" fill-opacity=".42"/><rect x="${f1(X)}" y="${f1(b - str)}" width="${f1(bw)}" height="${f1(str)}" fill="${o.c}"/></g></g>${(i + 1) % ev && ev > 1 || ev === 5 && !i ? '' : sxT(st * (i + .5), H - 3, x.n, 'middle', x === o.bad ? 'fill:var(--k-back);font-weight:800' : '')}<rect class="ht" data-i="${i}" x="${f1(st * i)}" y="0" width="${f1(st)}" height="${H}" fill="transparent"/>`; }).join('')}`, o.t); el.tip = i => o.tip(L[i]); }
+Object.assign(SXD, {
+  /* the way through the levels: a slope that rises, the walked part is filled */
+  path(el, P){ const G = P.G, W = el.clientWidth, H = el.clientHeight, PB = 46, PT = 30, L = G.LV, n = L.length, sg = W / n, ix = L.indexOf(G.cur), me = (ix + G.cur.p) / n, q = u => .07 + .84 * Math.pow(u, 1.25) + .03 * Math.sin(u * 12.5 + .8), X = u => W * u, Y = u => H - PB - (H - PB - PT) * q(u), line = (a, b) => { const o = [], k = Math.max(2, Math.ceil((b - a) * W / 5)); for (let i = 0; i <= k; i++) { const u = a + (b - a) * i / k; o.push(`${i ? 'L' : 'M'}${f1(X(u))} ${f1(Y(u))}`); } return o.join(''); }, bot = H - PB, mx = X(me), my = Y(me), flip = mx > W - 150;
+    sxSvg(el, `<defs><linearGradient id="sxp1" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="var(--ink)" stop-opacity=".55"/><stop offset="1" stop-color="var(--ink)"/></linearGradient><linearGradient id="sxp2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--ink)" stop-opacity=".1"/><stop offset="1" stop-color="var(--ink)" stop-opacity=".03"/></linearGradient></defs>
+      <path d="${line(me, 1)}L${W} ${bot}L${f1(mx)} ${bot}Z" fill="url(#sxp2)"/><path d="${line(me, 1)}" fill="none" stroke="var(--mute)" stroke-width="1.6" stroke-dasharray="1 6" stroke-linecap="round"/><path class="fade" d="${line(0, me)}L${f1(mx)} ${bot}L0 ${bot}Z" fill="url(#sxp1)"/>
+      ${L.map((x, i) => `${i ? `<line x1="${f1(sg * i)}" x2="${f1(sg * i)}" y1="${f1(Y(i / n))}" y2="${H - 2}" stroke="${sxInk(12)}"/>` : ''}${sxT(sg * i + (i ? 10 : 0), H - 22, x.name, 'start', SXN + (i > ix ? ';fill:var(--mute)' : ''))}${sxT(sg * i + (i ? 10 : 0), H - 5, x.on != null ? 'с ' + txDay(x.on) + ' позади' : x === G.cur ? txN(x.p * 100) + '%, до конца ' + txN(x.b - G.n) : x.eta != null && sxWhen(x.eta) !== 'не скоро' ? '≈ ' + sxWhen(x.eta) : txN(x.n) + ' ' + sxW(x.n))}<rect class="ht" data-i="${i}" x="${f1(sg * i)}" y="0" width="${f1(sg)}" height="${H}" fill="transparent"/>`).join('')}
+      <line x1="${f1(mx)}" x2="${f1(mx)}" y1="${f1(my)}" y2="${bot}" stroke="var(--c1)" stroke-width="2"/><circle cx="${f1(mx)}" cy="${f1(my)}" r="15" fill="var(--ink)" fill-opacity=".13"/><circle cx="${f1(mx)}" cy="${f1(my)}" r="7" fill="var(--ink)" stroke="var(--c1)" stroke-width="3"/>${sxT(mx + (flip ? -4 : 0), my - 38, txN(G.n), flip ? 'end' : ix ? 'middle' : 'start', 'font:800 20px var(--display);letter-spacing:-.05em;fill:var(--ink)')}${sxT(mx + (flip ? -4 : 0), my - 22, sxW(G.n), flip ? 'end' : ix ? 'middle' : 'start')}`, 'Путь по уровням');
+    el.tip = i => { const x = L[i]; return `<b>${x.name}</b><p>слов в уровне<b>${txN(x.n)}</b></p><p>уже знаю<b>${txN(x.p * x.n)}</b></p>${x.on != null ? `<p>пройден<b>${sxLD(x.on)}</b></p>` : `<p>в этом темпе<b>${x.eta != null ? sxWhen(x.eta) : '—'}</b></p>`}`; }; },
+  /* how far along the great list of characters */
+  ladder(el, P){ const W = el.clientWidth, H = el.clientHeight, G = P.G, L = G.lang === 'ja' ? [['N5', 80], ['N4', 250], ['N3', 620], ['N2', 1000], ['дзёё', 2136]] : [['1', 300], ['2', 600], ['3', 900], ['4', 1200], ['5', 1500], ['6', 1800], ['7–9', 3000]], b = G.C.filter(x => x.fl != null).length, a = G.lang === 'ja' ? b : G.kK, n = L.length, X = v => { let p = 0; for (let i = 0; i < n; i++) { const [, e] = L[i], s = i ? L[i - 1][1] : 0; if (v <= e) return W * (i + (v - s) / (e - s)) / n; } return W; }, y = H - 42, h = Math.min(130, H - 52);
+    sxSvg(el, `<defs><clipPath id="sxlc"><rect x="0" y="${f1(y - h)}" width="${W}" height="${h}" rx="${f1(Math.min(16, h / 2.4))}"/></clipPath><pattern id="sxlp" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(28)"><rect width="3" height="7" fill="var(--k-kan)" fill-opacity=".45"/></pattern></defs><g clip-path="url(#sxlc)"><rect x="0" y="${f1(y - h)}" width="${W}" height="${h}" fill="${sxInk(7)}"/>${b > a ? `<rect x="0" y="${f1(y - h)}" width="${f1(X(b))}" height="${h}" fill="url(#sxlp)"/>` : ''}<rect class="xgr" x="0" y="${f1(y - h)}" width="${f1(X(a))}" height="${h}" fill="var(--k-kan)"/>${L.slice(0, -1).map((x, i) => `<line x1="${f1(W * (i + 1) / n)}" x2="${f1(W * (i + 1) / n)}" y1="${f1(y - h)}" y2="${f1(y)}" stroke="var(--c1)" stroke-width="2"/>`).join('')}</g>${L.map(([t, v], i) => sxT(W * (i + 1) / n - 2, y + 19, t, 'end', 'font:800 13px var(--display);letter-spacing:-.03em;fill:' + ((b > a ? b : a) >= v ? 'var(--ink)' : 'var(--mute)')) + sxT(W * (i + 1) / n - 2, y + 35, txN(v), 'end')).join('')}`, 'Сколько знаков из большого списка'); },
+  /* grammar: the way to the last day of the plan. Solid = passed, dashed = what is needed */
+  gplan(el, P){ const o = SX.gp, W = el.clientWidth, H = el.clientHeight, PB = 18, PT = 24, a0 = o.a, b0 = Math.max(o.end, P.C.td + 1), X = d => 3 + (W - 9) * (d - a0) / (b0 - a0), Y = v => H - PB - (H - PB - PT) * v / Math.max(1, o.all), bot = H - PB, td = P.C.td; let d = '', v = 0; for (let i = a0; i <= td; i++) { v = sxIn(P.G.gd, 0, i); d += `${i > a0 ? 'L' : 'M'}${f1(X(i))} ${f1(Y(v))}`; } const x = X(td), y = Y(v), g = 'var(--k-gram)'; sxSvg(el, `<path d="M${f1(x)} ${f1(y)}L${f1(X(b0))} ${f1(Y(o.all))}L${f1(X(b0))} ${bot}L${f1(x)} ${bot}Z" fill="${g}" fill-opacity=".09"/><line class="gln" x1="0" x2="${W}" y1="${bot}" y2="${bot}"/><path d="M${f1(x)} ${f1(y)}L${f1(X(b0))} ${f1(Y(o.all))}" stroke="${g}" stroke-width="2.2" stroke-dasharray="1 6" stroke-linecap="round" fill="none"/>${v ? `<path class="fade" d="${d}L${f1(x)} ${bot}L${f1(X(a0))} ${bot}Z" fill="${g}" fill-opacity=".24"/>` : ''}<path class="draw" pathLength="1" d="${d}" fill="none" stroke="${g}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${f1(x)}" cy="${f1(y)}" r="6" fill="${g}" stroke="var(--c1)" stroke-width="2.5"/><circle cx="${f1(X(b0))}" cy="${f1(Y(o.all))}" r="4.5" fill="var(--c1)" stroke="${g}" stroke-width="2.4"/>${sxT(x, H - 3, 'сегодня', x < 40 ? 'start' : 'middle', '', 'b')}${sxT(W, H - 3, txDay(b0), 'end')}${sxT(W, Y(o.all) - 11, txN(o.all) + ' ' + pl(o.all, 'тема', 'темы', 'тем'), 'end', 'font-weight:800;fill:var(--ink)')}`, 'Грамматика до последнего дня плана'); },
+  gunits(el, P){ sxCols(el, SX.ug, {id: 'ug', c: 'var(--k-gram)', tint: 17, t: 'Темы по урокам', tip: x => `<b>${x.n}${x.name ? ' · ' + esc(x.name) : ''}</b><p>пройдено тем<b>${x.on} из ${x.all}</b></p>${x.rt != null ? `<p>помню<b>${txN(x.rt)}%</b></p>` : ''}`}); },
+  kgrow(el, P){ const G = P.G; sxArea(el, sxCum(G.kd, P.C.d0, P.C.td), P.C.d0, {c: 'var(--k-kan)', u: 'знаков', t: 'Рост по дням'}); },
+  /* retention by days: SX.re = {a: first day index, L: [{n, c, v: [per cent or null]}], all: average of the whole history} */
+  ret(el, P){ const o = SX.re, W = el.clientWidth, H = el.clientHeight, PR = 48, PB = 22, PT = 12, n = o.L[0].v.length, V = o.L.flatMap(l => l.v).filter(v => v != null); if (!V.length) return void (el.innerHTML = '<p class="s" style="margin:auto">За это время повторений почти не было.</p>'); const lo = Math.max(0, Math.min(80, Math.floor((Math.min(...V) - 3) / 10) * 10)), X = i => (W - PR) * i / Math.max(1, n - 1), Y = v => H - PB - (H - PB - PT) * (v - lo) / (100 - lo), bot = H - PB; let g = '', lx = -99;
+    for (let v = lo; v <= 100; v += 100 - lo > 50 ? 20 : 10) g += `<line class="gln" x1="0" x2="${W - PR}" y1="${f1(Y(v))}" y2="${f1(Y(v))}"/>${sxT(W, Y(v) + 4, v + '%', 'end')}`;
+    for (let i = 0; i < n; i++) { const D = dayDate(P.d0 + o.a + i), last = i === n - 1; if (!last && (n > 120 ? D.getDate() !== 1 : (n - 1 - i) % (n > 45 ? 14 : 7))) continue; const x = X(i); if (!last && (x - lx < 52 || x > W - PR - 60)) continue; lx = x; g += sxT(last ? W - PR : Math.max(x, 0), H - 4, last ? 'сегодня' : n > 120 ? D.toLocaleDateString('ru', {month: 'short'}).replace('.', '') : txDay(P.d0 + o.a + i), last ? 'end' : i && x > 20 ? 'middle' : 'start', '', last ? 'b' : ''); }
+    const seg = l => { const S = []; let c = null; l.v.forEach((v, i) => { if (v == null) return void (c = null); if (!c) S.push(c = []); c.push([X(i), Y(v)]); }); return S; }, pd = s => s.map((p, i) => `${i ? 'L' : 'M'}${f1(p[0])} ${f1(p[1])}`).join('');
+    sxSvg(el, `<defs><linearGradient id="sxrt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${o.L[0].c}" stop-opacity=".2"/><stop offset="1" stop-color="${o.L[0].c}" stop-opacity="0"/></linearGradient></defs>${g}${o.all != null && o.all > lo ? `<line x1="0" x2="${W - PR}" y1="${f1(Y(o.all))}" y2="${f1(Y(o.all))}" stroke="var(--mute)" stroke-dasharray="2 5"/>` : ''}${seg(o.L[0]).map(s => `<path class="fade" d="${pd(s)}L${f1(s[s.length - 1][0])} ${bot}L${f1(s[0][0])} ${bot}Z" fill="url(#sxrt)"/>`).join('')}${o.L.slice().reverse().map(l => seg(l).map(s => s.length < 2 ? `<circle cx="${f1(s[0][0])}" cy="${f1(s[0][1])}" r="2.5" fill="${l.c}"/>` : `<path class="draw" pathLength="1" d="${pd(s)}" fill="none" stroke="${l.c}" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>`).join('') + (l.v[n - 1] != null ? `<circle cx="${f1(X(n - 1))}" cy="${f1(Y(l.v[n - 1]))}" r="5" fill="${l.c}" stroke="var(--c1)" stroke-width="2"/>` : '')).join('')}<g class="cr" style="display:none"><line y1="${PT}" y2="${bot}" stroke="var(--ink)" stroke-width="1"/>${o.L.map(l => `<circle r="4.5" fill="${l.c}" stroke="var(--c1)" stroke-width="2"/>`).join('')}</g><rect class="hx" x="0" y="0" width="${W - PR}" height="${bot}" fill="transparent"/>`, 'Удержание по дням');
+    el.at = x => { const i = Math.max(0, Math.min(n - 1, Math.round(x / (W - PR) * (n - 1)))), cr = $('.cr', el); cr.style.display = ''; cr.children[0].setAttribute('transform', `translate(${f1(X(i))} 0)`); o.L.forEach((l, k) => { const e = cr.children[k + 1]; e.style.display = l.v[i] == null ? 'none' : ''; if (l.v[i] != null) e.setAttribute('transform', `translate(${f1(X(i))} ${f1(Y(l.v[i]))})`); }); return `<b>${sxLD(P.d0 + o.a + i)}</b>${o.L.map(l => `<p><i style="background:${l.c}"></i>${l.n}<b>${l.v[i] == null ? '—' : txN(l.v[i]) + '%'}</b></p>`).join('')}`; }; },
+  /* the day as a dial: the longer the ray, the better he remembers at that hour. Hours with few answers stay dots */
+  clock(el, P){ const W = el.clientWidth, H = el.clientHeight, c = SX.hr, cx = W / 2, cy = H / 2, R1 = Math.min(W, H) / 2 - 15, R0 = R1 * .3, lo = Math.max(0, Math.floor(((c.wp ?? 60) - 14) / 10) * 10), q = (r, h) => { const a = h / 12 * Math.PI - Math.PI / 2; return `${f1(cx + r * Math.cos(a))} ${f1(cy + r * Math.sin(a))}`; }, w = R0 * .24;
+    sxSvg(el, `<circle cx="${f1(cx)}" cy="${f1(cy)}" r="${f1(R1)}" fill="none" class="gln"/>${c.p.map((p, h) => `<path class="fade" d="M${q(R0, h)}L${q(p == null ? R0 : Math.max(R0 + 1, R0 + (R1 - R0) * (p - lo) / (100 - lo)), h)}" stroke="${p == null ? 'var(--dim)' : h === c.best ? 'var(--ok)' : h === c.bad ? 'var(--bad)' : 'var(--ink)'}" stroke-width="${f1(p == null ? 3 : w)}" stroke-linecap="round"/><path class="ht" data-i="${h}" d="M${q(R0 * .7, h - .5)}L${q(R1 + 6, h - .5)}L${q(R1 + 6, h + .5)}L${q(R0 * .7, h + .5)}Z" fill="transparent"/>`).join('')}${[[0, 0, -R1 - 5], [6, R1 + 5, 4], [12, 0, R1 + 14], [18, -R1 - 5, 4]].map(([t, x, y]) => `<text x="${f1(cx + x)}" y="${f1(cy + y)}" text-anchor="${t === 6 ? 'start' : t === 18 ? 'end' : 'middle'}">${t}</text>`).join('')}`, 'Удержание по часам'); el.tip = h => { const x = c.h[h]; return `<b>${h}:00–${h + 1}:00</b><p>удержание<b>${c.p[h] == null ? '—' : txN(c.p[h]) + '%'}</b></p><p>повторений<b>${txN(x[1])}</b></p><p>занимался<b>${sxS(sxTm(x[0]))}</b></p>`; }; },
+  /* the stock: strong below, young on top, day by day. SX.mt = {G, c} */
+  mat(el, P){ const {G, c, a = 0, k} = SX.mt, W = el.clientWidth, H = el.clientHeight, PB = 20, PT = 8, n = P.N - a, st = i => G.strong[a + i], al = i => st(i) + G.young[a + i], mx = Math.max(5, ...Array.from({length: n}, (_, i) => al(i))) * 1.05, X = i => W * i / Math.max(1, n - 1), Y = v => H - PB - (H - PB - PT) * v / mx, bot = H - PB, p = f => Array.from({length: n}, (_, i) => `${i ? 'L' : 'M'}${f1(X(i))} ${f1(Y(f(i)))}`).join(''), back = f => Array.from({length: n}, (_, k) => { const i = n - 1 - k; return `L${f1(X(i))} ${f1(Y(f(i)))}`; }).join(''); let g = '', lx = -99;
+    for (let i = 0; i < n; i++) { const D = dayDate(P.d0 + a + i); if (n > 75 ? D.getDate() !== 1 : i % 7) continue; const x = X(i); if (x - lx < 46 || x > W - 24) continue; lx = x; g += sxT(x, H - 4, n > 75 ? D.toLocaleDateString('ru', {month: 'short'}).replace('.', '') : txDay(P.d0 + a + i)); }
+    sxSvg(el, `<path class="fade" d="${p(al)}${back(st)}Z" fill="${c}" fill-opacity=".26"/><path class="fade" d="${p(st)}L${W} ${bot}L0 ${bot}Z" fill="${c}" fill-opacity=".92"/><path class="draw" pathLength="1" d="${p(al)}" fill="none" stroke="${c}" stroke-width="2.2" stroke-linejoin="round"/>${g}<g class="cr" style="display:none"><line y1="${PT}" y2="${bot}" stroke="var(--k-new)" stroke-width="1.5"/></g><rect class="hx" x="0" y="0" width="${W}" height="${bot}" fill="transparent"/>`, 'Запас по дням');
+    el.at = x => { const i = Math.max(0, Math.min(n - 1, Math.round(x / W * (n - 1)))), cr = $('.cr', el); cr.style.display = ''; cr.children[0].setAttribute('transform', `translate(${f1(X(i))} 0)`); return `<b>${sxLD(P.d0 + a + i)}</b><p>всего<b>${txN(al(i))}</b></p><p>${k ? 'знаю' : 'крепкие'}<b>${txN(st(i))}</b></p><p>${k ? 'ещё учу' : 'молодые'}<b>${txN(al(i) - st(i))}</b></p>`; }; },
+  /* the forgetting curve: how much is still there after so many days. SX.cv = {c, L: [{l, n, p}]} */
+  forget(el, P){ const {c, L} = SX.cv, W = el.clientWidth, H = el.clientHeight, PB = 22, PT = 26, K = L.filter(x => x.p != null); if (K.length < 2) return void (el.innerHTML = '<p class="s" style="margin:auto">Кривая появится после первых недель повторений.</p>'); const lo = Math.max(0, Math.floor((Math.min(...K.map(x => x.p)) - 12) / 10) * 10), st = W / L.length, X = i => st * (i + .5), Y = v => H - PB - (H - PB - PT) * (v - lo) / (100 - lo), pts = L.map((x, i) => x.p == null ? null : [X(i), Y(x.p)]).filter(Boolean), d = sxSm(pts, .4), bot = H - PB, mn = Math.min(...K.map(x => x.p));
+    sxSvg(el, `<defs><linearGradient id="sxfg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c}" stop-opacity=".24"/><stop offset="1" stop-color="${c}" stop-opacity=".02"/></linearGradient></defs><line class="gln" x1="0" x2="${W}" y1="${bot}" y2="${bot}"/><path class="fade" d="${d}L${f1(pts[pts.length - 1][0])} ${bot}L${f1(pts[0][0])} ${bot}Z" fill="url(#sxfg)"/><path class="draw" pathLength="1" d="${d}" fill="none" stroke="${c}" stroke-width="2.8" stroke-linecap="round"/>${L.map((x, i) => `${x.p == null ? sxT(X(i), bot - 8, '—', 'middle') : `<circle cx="${f1(X(i))}" cy="${f1(Y(x.p))}" r="5" fill="${x.p === mn ? 'var(--k-back)' : c}" stroke="var(--c1)" stroke-width="2"/>${sxT(X(i), Y(x.p) - 13, txN(x.p) + '%', 'middle', `font-weight:800;font-size:12.5px;fill:${x.p === mn ? 'var(--k-back)' : 'var(--ink)'}`)}`}${sxT(X(i), H - 4, x.l, 'middle')}<rect class="ht" data-i="${i}" x="${f1(st * i)}" y="0" width="${f1(st)}" height="${H}" fill="transparent"/>`).join('')}`, 'Кривая забывания'); el.tip = i => `<b>${L[i].t}</b><p>вспоминаю<b>${L[i].p == null ? '—' : txN(L[i].p) + '%'}</b></p><p>ответов<b>${txN(L[i].n)}</b></p>`; },
+  /* what comes in the next 30 days. SX.fc = [{c, n, v: [31 numbers]}] */
+  load(el, P){ const F = SX.fc, W = el.clientWidth, H = el.clientHeight, PB = 20, PT = 18, N = 30, st = W / N, bw = Math.min(15, st * .64), S = Array.from({length: N}, (_, i) => F.reduce((a, f) => a + f.v[i + 1], 0)), mx = Math.max(4, ...S), hi = S.indexOf(Math.max(...S)), td = P.C.td; sxSvg(el, `<line class="gln" x1="0" x2="${W}" y1="${H - PB}" y2="${H - PB}"/>` + S.map((t, i) => { const X = st * (i + .5) - bw / 2; let y = H - PB, g = ''; F.forEach(f => { const v = f.v[i + 1]; if (!v) return; const h = Math.max(2, (H - PB - PT) * v / mx); y -= h; g += `<rect x="${f1(X)}" y="${f1(y)}" width="${f1(bw)}" height="${f1(Math.max(1.5, h - 1))}" rx="${f1(Math.min(3, h / 2))}" fill="${f.c}"/>`; }); return `<g class="bar" style="animation-delay:${i * 12}ms">${g}</g>${i === hi && t ? sxT(X + bw / 2, y - 6, txN(t), 'middle', '', 'b') : ''}${i === 0 || (i + 1) % 7 === 0 ? sxT(i ? X + bw / 2 : 0, H - 4, i ? txDay(td + i + 1) : 'завтра', i ? 'middle' : 'start') : ''}<rect class="ht" data-i="${i}" x="${f1(st * i)}" y="0" width="${f1(st)}" height="${H}" fill="transparent"/>`; }).join(''), 'Сколько придёт повторений'); el.tip = i => `<b>${sxLD(td + i + 1)}</b>${F.map(f => `<p><i style="background:${f.c}"></i>${f.n}<b>${txN(f.v[i + 1])}</b></p>`).join('')}`; },
+  /* retention lesson by lesson. SX.ls = {c, L: [{n, name, p, q, on, all}]} */
+  less(el, P){ const {c, L} = SX.ls, W = el.clientWidth, H = el.clientHeight, PB = 18, PT = 17, K = L.filter(x => x.p != null).map(x => x.p).sort((a, b) => a - b), bad = K[Math.min(2, K.length - 1)], lo = Math.max(0, Math.min(50, Math.floor(((K[0] ?? 50) - 8) / 10) * 10)), st = W / L.length, bw = Math.min(30, st * .72), h = H - PB - PT, r = Math.min(7, bw / 2.5), num = st > 23; sxSvg(el, `<defs>${L.map((x, i) => `<clipPath id="sxl${i}"><rect x="${f1(st * (i + .5) - bw / 2)}" y="${PT}" width="${f1(bw)}" height="${f1(h)}" rx="${f1(r)}"/></clipPath>`).join('')}</defs>` + L.map((x, i) => { const X = st * (i + .5) - bw / 2, w = K.length > 5 && x.p != null && x.p <= bad, q = x.p == null ? 0 : Math.max(3, h * (x.p - lo) / (100 - lo)); return `<g clip-path="url(#sxl${i})"><rect x="${f1(X)}" y="${PT}" width="${f1(bw)}" height="${f1(h)}" fill="${sxInk(7)}"/>${q ? `<g class="bar" style="animation-delay:${i * 14}ms"><rect x="${f1(X)}" y="${f1(PT + h - q)}" width="${f1(bw)}" height="${f1(q)}" fill="${w ? 'var(--k-back)' : c}"/></g>` : ''}</g>${x.p != null && (num || w) ? sxT(X + bw / 2, 11, txN(x.p), 'middle', `font-weight:800;fill:${w ? 'var(--k-back)' : 'var(--ink)'}`) : ''}${sxT(X + bw / 2, H - 3, x.n, 'middle')}<rect class="ht" data-i="${i}" x="${f1(st * i)}" y="0" width="${f1(st)}" height="${H}" fill="transparent"/>`; }).join(''), 'Удержание по урокам'); el.tip = i => { const x = L[i]; return `<b>${x.n}${x.name ? ' · ' + esc(x.name) : ''}</b><p>удержание<b>${x.p == null ? '—' : txN(x.p) + '%'}</b></p><p>повторений<b>${txN(x.q)}</b></p><p>знаю<b>${x.on} из ${x.all}</b></p>`; }; },
+  /* answers day by day: right below, wrong on top */
+  answ(el, P){ const W = el.clientWidth, H = el.clientHeight, {wk, L} = sxBins(P), v = L.map(x => { let n = 0, bad = 0; for (let d = x.a; d <= x.b; d++) { const q = P.days[d - P.d0]; if (q) { n += q.n; bad += q.bad || 0; } } return {n, bad}; }), PB = 20, PT = 16, mx = Math.max(5, ...v.map(x => x.n)), st = W / L.length, bw = Math.min(20, Math.max(2, st * .66)), hi = v.reduce((a, x, i) => x.n > v[a].n ? i : a, 0), Y = n => (H - PB - PT) * n / mx; let lx = -99; sxSvg(el, `<line class="gln" x1="0" x2="${W}" y1="${H - PB}" y2="${H - PB}"/>` + v.map((x, i) => { const X = st * (i + .5) - bw / 2, a = Y(x.n - x.bad), b = Y(x.bad), last = i === L.length - 1, d = dayDate(L[i].b), lb = last ? 'сегодня' : wk ? (d.getDate() <= 7 ? d.toLocaleDateString('ru', {month: 'short'}).replace('.', '') : '') : (P.C.td - L[i].a) % (L.length > 45 ? 14 : 7) === 0 ? txDay(L[i].a) : ''; let t = ''; if (lb && (last || X - lx > 46 && X < W - 90)) { lx = X; t = sxT(last ? W : Math.max(14, X + bw / 2), H - 4, lb, last ? 'end' : 'middle', '', last ? 'b' : ''); } return `<g class="bar" style="animation-delay:${Math.round(i / L.length * 380)}ms">${x.n - x.bad ? `<rect x="${f1(X)}" y="${f1(H - PB - a)}" width="${f1(bw)}" height="${f1(Math.max(1.5, a - .5))}" rx="${f1(Math.min(3, a / 2, bw / 2))}" fill="var(--ink)"/>` : ''}${x.bad ? `<rect x="${f1(X)}" y="${f1(H - PB - a - b)}" width="${f1(bw)}" height="${f1(Math.max(1.5, b - 1))}" rx="${f1(Math.min(3, b / 2, bw / 2))}" fill="var(--bad)"/>` : ''}</g>${i === hi && x.n ? sxT(X + bw / 2, H - PB - a - b - 6, txN(x.n), 'middle', '', 'b') : ''}${t}<rect class="ht" data-i="${i}" x="${f1(st * i)}" y="0" width="${f1(st)}" height="${H}" fill="transparent"/>`; }).join(''), 'Ответы по дням'); el.tip = i => `<b>${L[i].a === L[i].b ? sxLD(L[i].a) : `${txDay(L[i].a)} – ${txDay(L[i].b)}`}</b><p>ответов<b>${txN(v[i].n)}</b></p><p>ошибок<b>${txN(v[i].bad)}</b></p>`; }
+});
+Object.assign(SXD, {
+  /* the melody of a word: Chinese tones, Japanese accent. SX.tn = [{n: name, p, q, on, d: points or path}] */
+  tones(el, P){ const W = el.clientWidth, H = el.clientHeight, T = SX.tn, w = W / T.length, h = H - 64, zh = P.G.lang === 'zh', K = T.filter(t => t.p != null), lo = K.length > 2 ? Math.min(...K.map(t => t.p)) : null, F = zh ? [[.14, .14, .14], [.66, .44, .08], [.42, .95, .28], [.06, .42, .94]] : null, J = [[[0, .78], [.26, .24], [1, .24]], [[0, .12], [.26, .2], [.56, .8], [1, .86]], [[0, .8], [.24, .18], [.56, .18], [.82, .82], [1, .86]], [[0, .8], [.24, .18], [.8, .18], [1, .88]]];
+    sxSvg(el, T.map((t, i) => { const X = w * i, a = X + 12, b = X + w - 26, y = v => 14 + (h - 30) * v, bad = t.p != null && t.p === lo, c = bad ? 'var(--k-back)' : 'var(--ink)', f = zh ? F[i] : null, d = zh ? i === 2 ? `M${f1(a)} ${f1(y(f[0]))}C${f1(a + (b - a) * .25)} ${f1(y(1.02))} ${f1(a + (b - a) * .55)} ${f1(y(1.12))} ${f1(b)} ${f1(y(f[2]))}` : `M${f1(a)} ${f1(y(f[0]))}Q${f1((a + b) / 2)} ${f1(y(f[1]))} ${f1(b)} ${f1(y(f[2]))}` : sxSm(J[i].map(([u, v]) => [a + (b - a) * u, y(v)]), .5);
+      return `<path d="${d}" fill="none" stroke="${c}" stroke-opacity=".13" stroke-width="22" stroke-linecap="round"/><path class="draw" pathLength="1" d="${d}" fill="none" stroke="${c}" stroke-width="6" stroke-linecap="round"/>${sxT(X + 2, H - 26, t.p == null ? '—' : txN(t.p) + '%', 'start', `font:800 25px var(--display);letter-spacing:-.055em;fill:${c}`)}${sxT(X + 2, H - 7, t.n, 'start', 'font-size:12px')}<rect class="ht" data-i="${i}" x="${f1(X)}" y="0" width="${f1(w)}" height="${H}" fill="transparent"/>`; }).join(''), 'Мелодия слова'); el.tip = i => sxGT(T[i]); },
+  /* two tones in a row: the row = the first, the column = the second. The five worst are orange. SX.tp */
+  pairs(el, P){ const W = el.clientWidth, H = el.clientHeight, M = SX.tp, PL = 34, PT = 30, cw = (W - PL) / 5, rh = (H - PT) / 4, mx = Math.max(1, ...M.map(m => m.q)), R = Math.min(cw, rh) / 2 - 3, V = M.filter(m => m.p != null).map(m => m.p).sort((a, b) => a - b), bad = V.length > 8 ? V[4] : -1, sg = (x, y, i) => `<path d="M${f1(x)} ${f1(y)}${['m-8 0h16', 'm-7 6l14 -12', 'm-8 -5l8 9l8 -9', 'm-7 -6l14 12'][i]}" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`; let g = ''; for (let i = 0; i < 5; i++) g += i < 4 ? sg(PL + cw * (i + .5), 12, i) : sxT(PL + cw * 4.5, 16, 'лёгкий', 'middle'); for (let i = 0; i < 4; i++) g += sg(12, PT + rh * (i + .5), i);
+    sxSvg(el, g + M.map((m, i) => { const X = PL + cw * (m.b - .5), Y = PT + rh * (m.a - .5), r = m.p == null ? 3 : Math.max(15, R * Math.sqrt(m.q / mx)), w = m.p != null && m.p <= bad; return `<circle class="xpo" style="animation-delay:${i * 18}ms;transform-origin:${f1(X)}px ${f1(Y)}px" cx="${f1(X)}" cy="${f1(Y)}" r="${f1(r)}" fill="${m.p == null ? sxInk(18) : w ? 'var(--k-back)' : 'var(--ink)'}"${m.p == null || w ? '' : ` fill-opacity="${(.45 + .5 * Math.max(0, Math.min(1, (m.p - 50) / 45))).toFixed(2)}"`}/>${m.p != null ? sxT(X, Y + 5, txN(m.p), 'middle', `font-weight:800;font-size:${r > 24 ? 15 : 12.5}px;fill:var(--c1)`) : ''}<rect class="ht" data-i="${i}" x="${f1(X - cw / 2)}" y="${f1(Y - rh / 2)}" width="${f1(cw)}" height="${f1(rh)}" fill="transparent"/>`; }).join(''), 'Пары тонов'); el.tip = i => sxGT(M[i]); },
+  /* articles: the width = how many such nouns the course has, the height = how many he remembers. SX.ge */
+  genus(el, P){ const W = el.clientWidth, H = el.clientHeight, L = SX.ge, gap = 12, all = Math.max(1, L.reduce((a, x) => a + x.all, 0)), h = H - 46; let x = 0; sxSvg(el, L.map((g, i) => { const w = (W - gap * 2) * g.all / all, X = x, fh = h * (g.p ?? 0) / 100; x += w + gap; return `<defs><clipPath id="sxg${i}"><rect x="${f1(X)}" y="0" width="${f1(w)}" height="${f1(h)}" rx="20"/></clipPath></defs><g clip-path="url(#sxg${i})"><rect x="${f1(X)}" y="0" width="${f1(w)}" height="${f1(h)}" fill="${g.c}" fill-opacity=".16"/><g class="bar"><rect x="${f1(X)}" y="${f1(h - fh)}" width="${f1(w)}" height="${f1(fh)}" fill="${g.c}"/></g></g>${sxT(X + 15, h - 18, g.k, 'start', `font:800 ${w > 130 ? 36 : 28}px var(--display);letter-spacing:-.06em;fill:${fh > 60 ? 'var(--c1)' : 'var(--ink)'}`)}${sxT(X + 2, H - 22, g.p == null ? '—' : txN(g.p) + '%', 'start', 'font:800 19px var(--display);letter-spacing:-.05em;fill:var(--ink)')}${sxT(X + 2, H - 4, `знаю ${txN(g.on)} из ${txN(g.all)}`)}<rect class="ht" data-i="${i}" x="${f1(X)}" y="0" width="${f1(w)}" height="${H}" fill="transparent"/>`; }).join(''), 'Артикли'); el.tip = i => sxGT(L[i]); },
+  /* kinds of words: how well each is remembered, the dashed line = the average. SX.kn = {avg, L} */
+  kinds(el, P){ const {avg, L} = SX.kn, W = el.clientWidth, H = el.clientHeight, n = L.length, LW = 158, RW = 66, w = W - LW - RW, st = H / n, bh = Math.min(16, st * .44), K = L.filter(x => x.p != null), lo = Math.min(...K.map(x => x.p)); sxSvg(el, L.map((x, i) => { const y = st * (i + .5), bad = K.length > 2 && x.p === lo; return `${sxT(0, y + 4.5, x.k, 'start', 'font-size:13px;font-weight:700;fill:var(--ink)')}<rect x="${LW}" y="${f1(y - bh / 2)}" width="${f1(w)}" height="${f1(bh)}" rx="${f1(bh / 2)}" fill="${sxInk(8)}"/>${x.p == null ? '' : `<rect class="xgr" style="transform-origin:${LW}px 0" x="${LW}" y="${f1(y - bh / 2)}" width="${f1(Math.max(bh, w * x.p / 100))}" height="${f1(bh)}" rx="${f1(bh / 2)}" fill="${bad ? 'var(--k-back)' : 'var(--ink)'}"/>`}${sxT(W, y + 5.5, x.p == null ? '—' : txN(x.p) + '%', 'end', `font:800 16px var(--display);letter-spacing:-.05em;fill:${bad ? 'var(--k-back)' : 'var(--ink)'}`)}<rect class="ht" data-i="${i}" x="0" y="${f1(st * i)}" width="${W}" height="${f1(st)}" fill="transparent"/>`; }).join('') + (avg == null ? '' : `<line x1="${f1(LW + w * avg / 100)}" x2="${f1(LW + w * avg / 100)}" y1="0" y2="${H}" stroke="var(--c1)" stroke-width="3"/><line x1="${f1(LW + w * avg / 100)}" x2="${f1(LW + w * avg / 100)}" y1="0" y2="${H}" stroke="var(--mute)" stroke-dasharray="2 4"/>`), 'Виды слов'); el.tip = i => sxGT(L[i]); },
+  /* better or worse than his average: to the left = forgotten more often. SX.lo = {avg, L} */
+  loll(el, P){ const {avg, L} = SX.lo, W = el.clientWidth, H = el.clientHeight, n = L.length, LW = 122, st = (H - 4) / n, K = L.filter(x => x.p != null); if (avg == null || !K.length) return void (el.innerHTML = '<p class="s" style="margin:auto">Пока мало повторений.</p>'); const mx = Math.max(4, ...K.map(x => Math.abs(x.p - avg))), cx = LW + (W - LW) / 2, hw = (W - LW) / 2 - 46; sxSvg(el, `<line class="gln" x1="${f1(cx)}" x2="${f1(cx)}" y1="0" y2="${H}"/>` + L.map((x, i) => { const y = st * (i + .5) + 2, d = x.p == null ? 0 : x.p - avg, X = cx + hw * d / mx, c = d < -.5 ? 'var(--k-back)' : 'var(--ink)'; return `${sxT(0, y + 4.5, x.k, 'start', 'font-size:12.5px;font-weight:700;fill:var(--ink)')}${x.p == null ? sxT(cx, y + 4, '—', 'middle') : `<line class="fade" x1="${f1(cx)}" x2="${f1(X)}" y1="${f1(y)}" y2="${f1(y)}" stroke="${c}" stroke-width="4" stroke-linecap="round"/><circle cx="${f1(X)}" cy="${f1(y)}" r="6.5" fill="${c}" stroke="var(--c1)" stroke-width="2"/>${sxT(X + (d < 0 ? -12 : 12), y + 4.5, txN(x.p) + '%', d < 0 ? 'end' : 'start', `font-size:12.5px;font-weight:800;fill:${c}`)}`}<rect class="ht" data-i="${i}" x="0" y="${f1(st * i + 2)}" width="${W}" height="${f1(st)}" fill="transparent"/>`; }).join(''), 'Лучше и хуже среднего'); el.tip = i => sxGT(L[i]); },
+  /* a few big groups side by side. SX.gc = [{k, s, p, q}] */
+  gcol(el, P){ const L = SX.gc, W = el.clientWidth, H = el.clientHeight, gap = 14, w = (W - gap * (L.length - 1)) / L.length, h = H - 40, K = L.filter(x => x.p != null), lo = K.length > 1 ? Math.min(...K.map(x => x.p)) : null; sxSvg(el, L.map((x, i) => { const X = (w + gap) * i, bad = x.p != null && x.p === lo, fh = x.p == null ? 0 : h * x.p / 100, c = bad ? 'var(--k-back)' : 'var(--ink)'; return `<defs><clipPath id="sxq${i}"><rect x="${f1(X)}" y="0" width="${f1(w)}" height="${f1(h)}" rx="16"/></clipPath></defs><g clip-path="url(#sxq${i})"><rect x="${f1(X)}" y="0" width="${f1(w)}" height="${f1(h)}" fill="${sxInk(7)}"/><g class="bar"><rect x="${f1(X)}" y="${f1(h - fh)}" width="${f1(w)}" height="${f1(fh)}" fill="${c}"/></g></g>${sxT(X + w / 2, h - 14, x.p == null ? '—' : txN(x.p) + '%', 'middle', `font:800 ${w > 84 ? 22 : 17}px var(--display);letter-spacing:-.055em;fill:${fh > 40 ? 'var(--c1)' : 'var(--ink)'}`)}${sxT(X + w / 2, H - 22, x.k, 'middle', 'font-size:13px;font-weight:800;fill:var(--ink)')}${sxT(X + w / 2, H - 5, x.s, 'middle', 'font-size:12px')}<rect class="ht" data-i="${i}" x="${f1(X)}" y="0" width="${f1(w)}" height="${H}" fill="transparent"/>`; }).join(''), 'Группы'); el.tip = i => sxGT(L[i]); }
+});
+
 const stStatus = () => { const D = TX.data[S.lang];
-  const t = TX.busy ? (TX.msg || 'смотрю, что нового в Anki…') : TX.msg ? TX.msg : TX.ok === false ? `Anki закрыт${D?.at ? ' · данные на ' + new Date(D.at).toLocaleString('ru', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}) : ''}` : TX.live ? 'Anki · обновлено в ' + txHM(TX.live) + (TX.stale ? ' · есть новые ответы' : '') : '';
-  return `<span class="akdot ${TX.ok ? 'on' : ''}"></span>${esc(t)}${TX.busy ? '' : ` <button class="mini" data-a="live">обновить</button>`}`; };
+  const t = TX.busy ? (TX.msg || 'смотрю, что нового в Anki…') : TX.msg ? TX.msg : TX.ok === false ? `Anki закрыт${!D?.at ? '' : dayNo(D.at) === dayNo(Date.now()) ? ', данные на ' + txHM(D.at) : ', данные от ' + txDay(dayNo(D.at))}` : TX.live ? (TX.stale ? 'есть новые ответы' : 'обновлено в ' + txHM(TX.live)) : '';
+  return `<span class="akdot ${TX.ok ? 'on' : ''}"></span><span class="tx">${esc(t)}</span>${TX.busy ? '' : ` <button class="sxup" data-a="live" aria-label="Обновить из Anki" title="Обновить из Anki"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9L20 8.5"/><path d="M20 3.5v5h-5"/></svg></button>`}`; };
 function txStatus(){ const el = $('#axst'); if (el) el.innerHTML = stStatus(); }
-const stCard = (q, answer, body, cls = '') => `<section class="card wide stq ${cls}"><span class="eye">${q}</span><p class="sta">${answer}</p>${body}</section>`;
-function stHtml(C){
-  const head = `<p class="axst" id="axst">${stStatus()}</p>`;
-  if (!C) return `<div class="st axp">${head}<div class="card wide"><p class="mute">${TX.busy ? 'Загружаю историю из Anki — в первый раз это до полуминуты…' : 'Пока нет данных. Открой Anki на этом компьютере и нажми «обновить».'}</p></div></div>`;
-  return `<div class="st axp">${head}${stTiles(C)}${stChart(C)}${stForecast(C)}${stRetention(C)}${stDeadline(C)}${stLoad(C)}${stCost(C)}${stLeak(C)}${stWhere(C)}</div>`;
-}
+/* ---------- the pages: boards that fit the window, nothing scrolls (version 7: retention and load first, no toys) ---------- */
+const SXP = () => [['all', 'Обзор'], ['w', 'Слова'], ...(SXNAME[S.lang] ? [['k', SXNAME[S.lang]]] : []), ['g', 'Грамматика'], ['t', 'Время'], ['z', 'Забываю'], ['h', 'Трудные']];
+const sxHead = (seg = '') => `<div class="sxhd"><div class="xtb" role="tablist" aria-label="Разделы статистики">${SXP().map(([k, n]) => `<button role="tab" data-t="${k}" aria-selected="${SX.t === k}">${n}</button>`).join('')}</div><div class="rt">${seg}<span id="axst">${stStatus()}</span></div></div>`;
+const sxC = (area, title, body, o = {}) => `<section class="card ${o.c || ''}" style="grid-area:${area}">${title ? `<div class="xh"><h2>${title}</h2>${o.r ? `<span>${o.r}</span>` : ''}</div>` : ''}${body}</section>`;
+const sxCh = (k, st = '') => `<div class="ch" data-c="${k}"${st ? ` style="${st}"` : ''}></div>`, sxB = (v, u = '') => `<div class="v">${v}${u ? `<small>${u}</small>` : ''}</div>`, sxSig = (n, d = 0) => n > 0 ? '+' + txN(n, d) : n < 0 ? '−' + txN(-n, d) : '0';
+const sxN1 = v => v < .05 ? '0' : txN(v, 1), sxF = (v, t, c = '') => `<div${c ? ` class="${c}"` : ''}><b>${v}</b><span>${t}</span></div>`, sxZ = w => S.lang === 'de' ? '' : ' class="zh"', sxKey1 = (c, t) => `<i style="background:${c}"></i>${t}`;
+const sxPer = () => SX.r ? `за ${SX.r} дней` : 'за всё время';
+/* retention of the chosen period with the change against the period before */
+function sxRh(P, gs){ const e = P.N - 1, a = sxFrom(P) - P.d0, sum = (x, y) => gs.reduce((o, g) => { const r = sxRs(P.R[g], x, y); o.n += r.n; o.k += r.k; return o; }, {n: 0, k: 0}), now = sum(a, e), was = SX.r ? sum(a - SX.r, a - 1) : {n: 0}, p = now.n ? now.k / now.n * 100 : null, d = p != null && was.n >= 30 ? p - was.k / was.n * 100 : null; return {p, n: now.n, d}; }
+const sxDl = (d, w) => d == null || Math.abs(d) < .5 ? '' : `<span class="${d > 0 ? 'up' : 'dn'}" title="к прошлым ${SX.r} дням">${sxSig(d)}%</span>${w ? ` к прошлым ${SX.r} дням` : ''}`;
+const sxWin = () => SX.r === 30 ? 7 : SX.r === 90 ? 14 : 28;
+function sxLines(P, L){ const a = Math.max(0, sxFrom(P) - P.d0), win = sxWin(); const line = (g, w) => { let v; for (const k of [win, 14, 28]) { if (k < win) continue; v = sxRoll(P.R[g], a, P.N, k, w, w === 'm' ? 8 : 12); if (v.filter(x => x != null).length > v.length * .92) break; } return v; }; SX.re = {a, L: L.map(([g, w, n, c]) => ({n, c, v: line(g, w)}))}; const r = sxRs(P.R[L[0][0]], 0, P.N - 1, L[0][1]); SX.re.all = r.n > 50 ? r.p : null; }
+/* the table of retention by term, like Anki's own */
+const sxRT = (P, g) => { const G = P.R[g], e = P.N - 1, q = r => r.p == null ? '—' : txN(r.p) + '%'; return `<table class="xrt"><thead><tr><th></th><th>всего</th><th>молодые</th><th>крепкие</th><th>ответов</th></tr></thead><tbody>${[['сегодня', 0], ['7 дней', 6], ['30 дней', 29], ['90 дней', 89], ['всё время', 1e6]].map(([t, k]) => { const [a, y, m] = ['a', 'y', 'm'].map(w => sxRs(G, e - k, e, w)); return `<tr><td>${t}</td><td><b>${q(a)}</b><u><i class="xgr" style="width:${a.p == null ? 0 : a.p.toFixed(1)}%;background:${g === 'k' ? 'var(--k-kan)' : 'var(--ink)'}"></i></u></td><td>${q(y)}</td><td>${q(m)}</td><td>${txN(a.n)}</td></tr>`; }).join('')}</tbody></table>`; };
+const sxForget = (P, g) => { const B = SXB.map(([m, l], i) => ({m, l, t: i ? i === SXB.length - 1 ? 'дольше 4 месяцев' : 'через ' + l.replace('мес.', 'месяца') + (/мес/.test(l) ? '' : ' дней') : 'через 1 день', n: 0, k: 0})); for (const [, iv, ok] of P.R[g].ev) { if (iv < 1) continue; const b = B.find(b => iv <= b.m); b.n++; b.k += ok; } B.forEach(b => b.p = b.n >= 12 ? b.k / b.n * 100 : null); SX.cv = {c: g === 'k' ? 'var(--k-kan)' : 'var(--ink)', L: B}; };
+const sxLoadC = (P, gs) => { SX.fc = gs.map(g => ({c: g === 'k' ? 'var(--k-kan)' : 'var(--ink)', n: g === 'k' ? 'кандзи' : 'слова', v: P.R[g].fc})); const s = k => gs.reduce((a, g) => a + P.R[g][k], 0), wk = gs.reduce((a, g) => a + P.R[g].fc.reduce((x, v) => x + v, 0), 0); return {over: s('over'), today: s('today'), now: s('over') + s('today'), avg: wk / 30}; };
+const sxLessR = (P, g) => { const a = P.N - 90, m = new Map(); for (const [i, , ok, c] of P.R[g].ev) { let x = m.get(c); if (!x) m.set(c, x = [0, 0, 0, 0]); x[2]++; x[3] += ok; if (i >= a) { x[0]++; x[1] += ok; } } const L = P.G.U.filter(u => u[g].length).map(u => { const q = [0, 0, 0, 0]; u[g].forEach(w => { const x = w.c && m.get(w.c); if (x) x.forEach((v, i) => q[i] += v); }); const o = q[0] >= 12 ? [q[0], q[1]] : [q[2], q[3]]; return {n: u.n, name: u.name, all: u[g].length, on: u[g].filter(w => w.s === 'known').length, q: o[0], p: o[0] >= 8 ? o[1] / o[0] * 100 : null}; }), K = L.filter(x => x.p != null).sort((x, y) => x.p - y.p); SX.ls = {c: g === 'k' ? 'var(--k-kan)' : 'var(--ink)', L}; return K.length > 5 ? K.slice(0, 3) : []; };
+const sxUn = () => S.lang === 'zh' ? 'день' : 'урок', sxCap = (P, g, o = '') => { const G = P.R[g], e = P.N - 1, c = g === 'k' ? 'var(--k-kan)' : 'var(--ink)'; SX.mt = {G, c, a: Math.max(0, P.C.d0 - P.d0)}; return `<div class="xs">${sxF(txN(G.strong[e]), sxKey1(c, 'крепкие'))}${sxF(txN(G.young[e]), sxKey1(`color-mix(in srgb,${c} 30%,transparent)`, 'молодые'))}${o}</div>`; };
+const sxDy = s => { const v = s.ms / s.len; return v > 0 && v < 6e4 ? ['&lt;1', 'мин'] : sxTm(v); };
+const sxEm = P => P.cs.length ? '' : '<p class="s" style="margin:auto">Появится, когда откроется Anki.</p>';
 
-/* 1 · do I make it */
-function stDeadline(C){
-  const lang = S.lang, D = C.D, i = C.N - 1, known = C.K[i][1], t = C.td;
-  const target = lang === 'zh' ? WORDS.length : Math.max(1, (D.nAll || 0) - (D.nSusp || 0));
-  const endIso = lang === 'zh' ? addDays(PLAN_START, 39) : lang === 'ja' ? JA_END : DE_END, end = isoDn(endIso), left = Math.max(1, end - t);
-  const span = Math.min(14, C.N - 1), pace = span > 0 ? (known - C.K[i - span][1]) / span : 0, paceP = C.N > 28 ? (C.K[i - 14][1] - C.K[i - 28][1]) / 14 : null;
-  const proj = Math.round(known + pace * left), need = Math.max(0, (target - known) / left), exam = isoDn(AX_EXAM), projE = Math.round(known + pace * Math.max(0, exam - t));
-  const ok = proj >= target;
-  const answer = known >= target ? `Всё уже начато: ${txN(known)} из ${txN(target)}.`
-    : ok ? `Успеваешь. При темпе <b>+${txN(pace, 1)}</b> в день к ${txDay(end)} будет около <b>${txN(Math.min(proj, target))}</b> из ${txN(target)}.`
-    : `Не успеваешь. При темпе <b>+${txN(pace, 1)}</b> в день к ${txDay(end)} будет около <b>${txN(Math.max(known, proj))}</b> из ${txN(target)} — не хватит <b class="tbad">${txN(target - Math.max(known, proj))}</b>. Нужно <b>+${txN(Math.ceil(need))}</b> в день.`;
-  // chart: the line so far, my pace to the deadline (dashed), what is needed (green dashed), the target
-  const from = Math.max(C.d0, t - 60), Wd = 900, H = 230, PL = 6, PR = 60, PT = 16, PB = 24, X = dn => PL + (dn - from) / Math.max(1, end - from) * (Wd - PL - PR);
-  const vals = []; for (let dn = from; dn <= t; dn++) vals.push(C.K[dn - C.d0][1]);
-  const lo = 0, hi = Math.max(target, proj, ...vals) * 1.05, Y = v => PT + (H - PT - PB) * (1 - (v - lo) / (hi - lo));
-  let g = ''; [0, .25, .5, .75, 1].forEach(f => { const v = Math.round(hi * f); g += `<line class="g" x1="${PL}" x2="${Wd - PR}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}"/><text x="${Wd - PR + 6}" y="${(Y(v) + 3.5).toFixed(1)}">${txN(v)}</text>`; });
-  const every = Math.max(1, Math.round((end - from) / 8)); for (let dn = from; dn <= end; dn += every) g += `<text x="${X(dn).toFixed(1)}" y="${H - 6}" text-anchor="middle">${txDay(dn)}</text>`;
-  const line = vals.map((v, k) => (k ? 'L' : 'M') + X(from + k).toFixed(1) + ' ' + Y(v).toFixed(1)).join('');
-  const body = `<div class="chart axc"><svg viewBox="0 0 ${Wd} ${H}" role="img" aria-label="Прогноз к сроку">${g}
-      <line class="tgt" x1="${PL}" x2="${Wd - PR}" y1="${Y(target)}" y2="${Y(target)}"/><text class="tgtt" x="${PL + 4}" y="${Y(target) - 6}">цель ${txN(target)}</text>
-      <line class="now" x1="${X(t)}" x2="${X(t)}" y1="${PT}" y2="${H - PB}"/>
-      <path class="area" d="${line}L${X(t).toFixed(1)} ${Y(0)}L${X(from).toFixed(1)} ${Y(0)}Z"/><path class="ln" d="${line}"/>
-      <line class="${ok ? 'pace' : 'pace bad'}" x1="${X(t)}" y1="${Y(known)}" x2="${X(end)}" y2="${Y(Math.max(0, proj))}"/>
-      ${!ok && known < target ? `<line class="need" x1="${X(t)}" y1="${Y(known)}" x2="${X(end)}" y2="${Y(target)}"/>` : ''}
-      <circle cx="${X(t)}" cy="${Y(known)}" r="4"/></svg></div>
-    <div class="stkv">${[['начато сейчас', txN(known), C.KK ? `из ${txN(target)}: слова ${txN(C.KW[i][1])}, кандзи ${txN(C.KK[i][1])}` : `из ${txN(target)}`], ['темп за 2 недели', (pace >= 0 ? '+' : '') + txN(pace, 1) + ' / день', paceP != null ? txDl(pace - paceP, 1, false, ' к прошлым 2 нед.') : ''],
-      ['нужно до ' + txDay(end), '+' + txN(need, 1) + ' / день', `осталось ${left} ${pl(left, 'день', 'дня', 'дней')}`], ['к экзамену 1 июня', '≈ ' + txN(Math.min(target, Math.max(known, projE))), projE >= target ? (C.KK ? 'все слова и кандзи' : 'все слова') : `при этом темпе`]]
-      .map(([l, v, s]) => `<div><span class="eye">${l}</span><b class="num">${v}</b><small>${s}</small></div>`).join('')}</div>
-    <div class="calg"><span><i style="background:var(--ink)"></i>начато</span><span><i style="background:${ok ? 'var(--ok)' : 'var(--bad)'}"></i>если учить как сейчас</span>${!ok && known < target ? '<span><i style="background:var(--warn)"></i>как нужно, чтобы успеть</span>' : ''}</div>`;
-  return stCard('успеваю ли к сроку', answer, body);
+function sxAll(P){
+  const G = P.G, td = P.C.td, ja = G.lang === 'ja', gs = ja ? ['w', 'k'] : ['w'], h = sxRh(P, gs), q = sxLoadC(P, gs), s = SX.s = sxSum(P, sxFrom(P), td), tn = G.T.filter(x => x.c).length, cur = G.cur, no = !P.cs.length; let st = 0; for (let i = P.N - 1; i >= 0; i--) { if (P.days[i].ms >= 6e4) st++; else if (i < P.N - 1) break; }
+  sxLines(P, ja ? [['w', 'a', 'слова', 'var(--ink)'], ['k', 'a', 'кандзи', 'var(--k-kan)']] : [['w', 'a', 'слова', 'var(--ink)']]); const hw = sxRh(P, ['w']), hk = ja ? sxRh(P, ['k']) : null; const fact = (v, t, u) => `<div><b>${v}</b><span>${t}</span><em>${u}</em></div>`;
+  return `<div class="sxb" style="grid-template-rows:minmax(0,.46fr) minmax(0,1.38fr) minmax(0,1.14fr)">
+    ${sxC('1/1/2/25', '', fact(txN(G.n), 'слов знаю', `из ${txN(G.W.length)}`) + (ja ? fact(no ? '—' : txN(G.kK), 'кандзи знаю', `из ${txN(G.kN)}`) : G.lang === 'zh' ? fact(no ? '—' : txN(G.kK), 'иероглифов знаю', `из ${txN(G.kN)}`) : '') + fact(tn, pl(tn, 'тема пройдена', 'темы пройдены', 'тем пройдено'), `из ${G.T.length}`) + fact(no ? '—' : txN(P.R.w.strong[P.N - 1]), 'слов крепко', 'держатся от 21 дня') + fact(no ? '—' : txN(P.hard.length), 'трудных', no ? 'сложность от 5' : `из ${txN(P.cs.length)}`) + fact(no ? '—' : sxU(sxDy(s)), 'в день', no ? 'времени' : sxPer()) + fact(no ? '—' : txN(st), `${sxD(st)} подряд`, no ? 'без пропуска' : st ? 'без пропуска' : 'сегодня ещё не занимался'), {c: 'sxfa xf7'})}
+    ${sxC('2/1/3/16', '', `<div class="xp"><div><h2>Удержание</h2>${sxB(h.p == null ? '—' : txN(h.p), h.p == null ? '' : `% ${sxDl(h.d, 1)}`)}</div><div class="xs">${hk ? sxF(sxPc(hw.p), sxKey1('var(--ink)', 'слова')) + sxF(sxPc(hk.p), sxKey1('var(--k-kan)', 'кандзи')) : ''}${sxF(txN(h.n), 'повторений')}</div></div>${sxEm(P) || sxCh('ret', 'margin-top:12px')}`)}
+    ${sxC('2/16/3/25', '', `<div class="xp"><div><h2>Ждут сейчас</h2>${sxB(P.cs.length ? txN(q.now) : '—')}</div><div class="xs">${sxF(txN(q.over), 'просрочено', q.over ? 'bad' : '')}${sxF('≈ ' + txN(q.avg), 'в день дальше')}</div></div>${sxEm(P) || sxCh('load', 'margin-top:12px')}`)}
+    ${sxC('3/1/4/14', '', `<div class="xp"><div><h2>Уровень</h2>${sxB(cur.name, `${txN(cur.p * 100)}%`)}</div><div class="xs">${sxF(txN(cur.b - G.n), `слов до конца ${cur.name}`)}${sxF(sxN1(G.pace), 'новых в день')}${cur.eta != null ? sxF('≈ ' + sxWhen(cur.eta), 'в этом темпе') : ''}</div></div>${sxCh('path')}`)}
+    ${sxC('3/14/4/25', '', `<div class="xp"><div><h2>Время</h2>${sxB(...sxTm(s.ms))}</div><div class="xkl">${SXC.filter(([k]) => s.c[k] > 3e4).map(([k, n]) => `<p><i style="background:var(--k-${k})"></i>${n}<b>${sxS(sxTm(s.c[k]))}</b></p>`).join('')}</div></div>${sxCh('time', 'margin-top:10px')}`)}</div>`;
 }
+/* words and kanji: the same questions, two pages, never mixed */
+function sxWords(P){
+  const G = P.G, h = sxRh(P, ['w']), q = sxLoadC(P, ['w']), bad = sxLessR(P, 'w'), td = P.C.td; sxLines(P, [['w', 'a', 'все слова', 'var(--ink)'], ['w', 'm', 'крепкие', 'var(--k-new)']]); sxForget(P, 'w');
+  return `<div class="sxb" style="grid-template-rows:minmax(0,1.2fr) minmax(0,1.12fr) minmax(0,.76fr)">
+    ${sxC('1/1/2/15', '', `<div class="xp"><div><h2>Удержание слов</h2>${sxB(h.p == null ? '—' : txN(h.p), h.p == null ? '' : `% ${sxDl(h.d, 1)}`)}</div><div class="xs">${sxF(txN(h.n), 'повторений')}<div class="lg"><p>${sxKey1('var(--ink)', 'все слова')}</p><p>${sxKey1('var(--k-new)', 'крепкие')}</p></div></div></div>${sxEm(P) || sxCh('ret', 'margin-top:12px')}`)}
+    ${sxC('1/15/2/25', 'По срокам', sxRT(P, 'w'), {r: 'крепкие держатся от 21 дня'})}
+    ${sxC('2/1/3/10', '', `<div class="xp"><div><h2>Знаю слов</h2>${sxB(txN(G.n), `из ${txN(G.W.length)}`)}</div>${sxCap(P, 'w', sxF(sxSig(sxIn(G.fs, td - 29, td)), 'за 30 дней'))}</div>${sxEm(P) || sxCh('mat', 'margin-top:12px')}`)}
+    ${sxC('2/10/3/18', 'Кривая забывания', sxCh('forget', 'margin-top:8px'), {r: 'вспоминаю через … дней'})}
+    ${sxC('2/18/3/25', '', `<div class="xp"><div><h2>Ждут сейчас</h2>${sxB(P.cs.length ? txN(q.now) : '—')}</div><div class="xs">${sxF(txN(q.over), 'просрочено', q.over ? 'bad' : '')}${sxF('≈ ' + txN(q.avg), 'в день')}</div></div>${sxEm(P) || sxCh('load', 'margin-top:10px')}`)}
+    ${sxC('3/1/4/25', `Удержание по ${sxUn() === 'день' ? 'дням курса' : 'урокам'}`, sxCh('less', 'margin-top:8px'), {r: bad.length ? `повторить в первую очередь: ${sxUn()} <b class="or">${bad.map(x => x.n).join(', ')}</b>` : ''})}</div>`;
+}
+const sxHsk = n => { const L = [300, 600, 900, 1200, 1500, 1800, 3000], i = L.findIndex(v => n < v), a = i ? L[i - 1] : 0; return i < 0 ? ['HSK 9', 'все знаки'] : ['HSK ' + (i > 5 ? '7–9' : i + 1), `${txN((n - a) / (L[i] - a) * 100)}%`]; };
+function sxKan(P){
+  const G = P.G, td = P.C.td, H = sxHeld(P), e = P.N - 1, off = !P.cs.length, ja = G.lang === 'ja', stock = `<div class="xs">${ja ? sxF(off ? '—' : txN(H.cards), 'слов с ними') : ''}${sxF(off ? '—' : txN(H.young[e]), sxKey1('color-mix(in srgb,var(--k-kan) 30%,transparent)', 'ещё учу'))}</div>`, wk = G.W.filter(w => sxHan(w.h).length), wr = wk.filter(w => sxHan(w.h).every(c => G.ch.get(c)?.fl != null)).length; SX.mt = {G: H, k: 1, c: 'var(--k-kan)', a: Math.max(0, P.C.d0 - P.d0)};
+  if (G.lang === 'ja') { const h = sxRh(P, ['k']), q = sxLoadC(P, ['k']), bad = sxLessR(P, 'k'); sxLines(P, [['k', 'a', 'кандзи', 'var(--k-kan)']]); sxForget(P, 'k'); const hard = P.R.k.cs.filter(c => c.f).sort((a, b) => b.f - a.f || b.d - a.d).slice(0, 12);
+    return `<div class="sxb" style="grid-template-rows:minmax(0,1.16fr) minmax(0,1.02fr) minmax(0,.84fr)">
+    ${sxC('1/1/2/9', '', `<div class="xp"><div><h2>Знаю кандзи</h2>${sxB(off ? '—' : txN(G.kK), `из ${txN(G.kN)}`)}</div>${stock}</div>${sxEm(P) || sxCh('mat', 'margin-top:12px')}`)}
+    ${sxC('1/9/2/17', '', `<div class="xp"><div><h2>Удержание</h2>${sxB(h.p == null ? '—' : txN(h.p), h.p == null ? '' : `% ${sxDl(h.d)}`)}</div><div class="xs">${sxF(txN(h.n), 'повторений')}</div></div>${sxEm(P) || sxCh('ret', 'margin-top:12px')}`)}
+    ${sxC('1/17/2/25', 'По срокам', sxRT(P, 'k'))}
+    ${sxC('2/1/3/9', '', `<div class="xp"><div><h2>Ждут сейчас</h2>${sxB(P.cs.length ? txN(q.now) : '—')}</div><div class="xs">${sxF(txN(q.over), 'просрочено', q.over ? 'bad' : '')}${sxF('≈ ' + txN(q.avg), 'в день')}</div></div>${sxEm(P) || sxCh('load', 'margin-top:10px')}`)}
+    ${sxC('2/9/3/17', 'Кривая забывания', sxCh('forget', 'margin-top:8px'))}
+    ${sxC('2/17/3/25', 'Сколько нужно для JLPT', `<div class="xl">${sxB(...(off ? ['—'] : G.kK < 80 ? ['N5', txN(G.kK / .8) + '%'] : G.kK < 250 ? ['N4', txN((G.kK - 80) / 1.7) + '%'] : G.kK < 620 ? ['N3', txN((G.kK - 250) / 3.7) + '%'] : ['N2', txN(Math.min(100, (G.kK - 620) / 3.8)) + '%']))}<p class="s">знаков<br>по уровням</p></div>${sxCh('ladder')}`)}
+    ${sxC('3/1/4/14', 'Удержание по урокам', sxCh('less', 'margin-top:8px'), {r: bad.length ? `повторить: урок <b class="or">${bad.map(x => x.n).join(', ')}</b>` : ''})}
+    ${sxC('3/14/4/25', 'Забываю чаще всего', hard.length ? `<div class="xhk x6">${hard.map(c => `<p title="${esc(c.r)}, ${esc(c.m)}"><b class="say zh${c.w.length > 3 ? ' sm' : ''}">${esc(c.w)}</b><span>${c.f} ${pl(c.f, 'раз', 'раза', 'раз')}</span></p>`).join('')}</div>` : '<p class="s" style="margin:auto">Пока ничего.</p>', {r: '<a href="#hard">все трудные</a>'})}</div>`; }
+  const weak = G.C.filter(x => x.q[0] >= 8 && x.w.length).map(x => ({...x, r: x.q[1] / x.q[0] * 100})).sort((a, b) => a.r - b.r).slice(0, 16), nx = []; for (const w of G.W) for (const c of sxHan(w.h)) if (!G.ch.get(c)?.lr && !nx.some(x => x.c === c) && nx.length < 12) nx.push({c, w}); const need = G.kP > .03 ? Math.ceil((G.kN - G.kL) / G.kP) : null;
+  return `<div class="sxb" style="grid-template-rows:minmax(0,1fr) minmax(0,1fr)">
+    ${sxC('1/1/2/14', '', `<div class="xp"><div><h2>Знаю иероглифов</h2>${sxB(off ? '—' : txN(G.kK), `из ${txN(G.kN)} в курсе`)}</div>${stock}</div>${sxEm(P) || sxCh('mat', 'margin-top:12px')}`)}
+    ${sxC('1/14/2/25', 'Сколько нужно для HSK', `<div class="xl">${sxB(...sxHsk(G.kK))}<p class="s">знаков по уровням<br>нового HSK</p></div>${sxCh('ladder')}`)}
+    ${sxC('2/1/3/14', 'Забываю чаще всего', `<div class="xhk xbg">${weak.map(x => `<p title="${esc(x.w.slice(0, 5).map(w => w.h).join(', '))}"><b class="say zh">${x.c}</b><span>${txN(x.r)}%</span></p>`).join('') || '<p class="s">Пока мало повторений.</p>'}</div>`, {r: 'удержание слов с этим знаком'})}
+    ${sxC('2/14/3/25', 'Следующие по курсу', `<div class="xhk xbg x6 xfw">${nx.map(({c, w}) => `<p title="${esc(w.h)}, ${esc(w.m)}"><b class="say zh">${c}</b><span>${esc(CH?.[c]?.py?.[0] || '')}</span></p>`).join('')}</div>`, {r: nx.length ? `день ${[...new Set([nx[0].w.u, nx[nx.length - 1].w.u])].join('–')}` : ''})}</div>`;
+}
+function sxGram(P){
+  const G = P.G, td = P.C.td, lang = G.lang, T = G.T, on = T.filter(x => x.c), tid = new Map(T.map(x => [x.t.id, x])), mem = on.length ? on.reduce((a, x) => a + x.r, 0) / on.length * 100 : null, grp = lang === 'de' ? (DG?.sections || []).map((s, i) => ({n: i + 1, name: s.name, t: s.topics.map(t => t.id)})) : G.U.filter(u => u.t.length); SX.ug = grp.map(u => { const L = u.t.map(i => tid.get(i)).filter(Boolean), o = L.filter(x => x.c); return {n: u.n, name: u.name, all: L.length, on: o.length, strong: o.filter(x => x.r >= .8).length, rt: o.length ? o.reduce((a, x) => a + x.r, 0) / o.length * 100 : null}; });
+  const end = isoDn(LP()[lang].end || (lang === 'zh' ? addDays(PLAN_START, 39) : lang === 'ja' ? JA_END : DE_END)), left = Math.max(0, end - td), rest = T.length - on.length, w14 = sxIn(G.gd, td - 13, td) / 14, nxt = T.filter(x => !x.c).slice(0, on.length ? 4 : 5), weak = on.slice().sort((a, b) => a.r - b.r).slice(0, 5), due = on.filter(x => x.c.relearn || x.c.due <= td).length, ex = t => { if (t.ex) return t.ex; const L = (Array.isArray(t.v) ? t.v : [t.v]).flatMap(v => v?.r || []).flat().map(x => plainJ(String(x))).filter(x => /[\u3040-\u9fff]/.test(x)); return L.find(x => /[。？！]/.test(x) && x.length < 26) || (t.q || []).map(q => q.k === 'order' && q.t ? q.t.join('').replace(/\s/g, '') : q.ja && q.o ? plainJ(q.ja.replace(/＿+/, q.o[q.a] ?? '')) : '').find(x => x && x.length < 26) || L.sort((a, b) => b.length - a.length)[0] || ''; }, lvl = lang === 'de' ? ['A1', 'A2', 'B1'].map(l => { const L = T.filter(x => x.t.lv === l); return {l, all: L.length, on: L.filter(x => x.c).length}; }).filter(x => x.all) : null;
+  const okS = G.R.filter(x => x.fl != null).length, near = G.R.filter(x => x.miss.length === 1 && x.s.length < (lang === 'de' ? 46 : 17)).sort((a, b) => a.s.length - b.s.length).filter((x, i, L) => L.findIndex(y => y.miss[0] === x.miss[0]) === i).slice(0, 5), sxMiss = x => lang === 'de' ? esc(x.s).replace(new RegExp('(^|[^A-Za-zÄÖÜäöüß])(' + x.miss[0] + ')(?![A-Za-zÄÖÜäöüß])', 'i'), '$1<b>$2</b>') : esc(x.s).replaceAll(x.miss[0], `<b>${x.miss[0]}</b>`);
+  SX.gp = {a: Math.min(td - 6, ...G.gd.filter(x => x != null)), end, all: T.length};
+  { const v = new Array(31).fill(0); for (const x of on) { const d = x.c.due - td; if (d > 0 && d <= 30) v[d]++; } SX.fc = [{c: 'var(--k-gram)', n: 'темы', v}]; }
+  const rp = on.reduce((a, x) => a + (x.c.reps || 0), 0), lp = on.reduce((a, x) => a + (x.c.lapses || 0), 0), li = (x, b) => { const t = tTitle(x.t), g = plainJ(x.t.g || ''); return `<a href="#t-${x.t.id}"><b>${t}</b>${g && g.replace(/\s/g, '') !== t.replace(/<[^>]+>|\s/g, '') ? `<span>${esc(g)}</span>` : ''}${b}</a>`; };
+  return `<div class="sxb" style="grid-template-rows:minmax(0,1fr) minmax(0,1.06fr)">
+    ${sxC(on.length ? '1/1/2/9' : '1/1/3/9', 'Пройдено тем', `${sxB(txN(on.length), `из ${txN(T.length)}`)}<div class="xpl">${rest ? `<p class="s">${left ? `до ${sxLD(end)} <b>${left} ${sxD(left)}</b>` : `срок был ${sxLD(end)}`}</p>` : '<p class="s">Вся грамматика пройдена.</p>'}</div>${rest && left ? sxCh('gplan', 'margin:14px 0 18px') : ''}<div class="x2">${sxF(sxN1(w14), 'тем в день сейчас')}${sxF(rest && left ? txN(Math.ceil(rest / left)) : '—', 'нужно в день')}</div>`, {c: 'xgh'})}
+    ${sxC(G.R.length ? '1/9/2/18' : '1/9/2/25', lang === 'de' ? 'По разделам' : lang === 'zh' ? 'По дням курса' : 'По урокам', sxCh('gunits', 'margin-top:12px'), {r: lvl ? lvl.map(x => `${x.l} <b>${x.on} из ${x.all}</b>`).join(', ') : ''})}
+    ${G.R.length ? sxC('1/18/2/25', '', `<div class="xp"><div><h2>Читаю без словаря</h2>${sxB(txN(okS), `из ${txN(G.R.length)} фраз`)}</div></div>${near.length ? `<p class="s xnr">Не хватает одного ${lang === 'de' ? 'слова' : 'знака'}:</p><div class="xrd">${near.map(x => `<p class="${lang === 'de' ? '' : 'zh'}">${sxMiss(x)}</p>`).join('')}</div>` : ''}`) : ''}
+    ${!on.length ? '' : sxC('2/1/3/9', '', `<div class="xp"><div><h2>Удержание</h2>${sxB(mem == null ? '—' : txN(mem), mem == null ? '' : '%')}</div><div class="xs">${sxF(txN(due), 'пора повторить', due ? 'bad' : '')}${sxF(rp ? txN(100 - lp / rp * 100) + '%' : '—', 'верных ответов')}</div></div>${sxCh('load', 'margin-top:12px')}`)}
+    ${sxC(weak.length ? '2/9/3/17' : '2/9/3/25', on.length ? 'Дальше' : 'С чего начать', `<div class="xnx${weak.length ? '' : ' w'}">${nxt.map(x => li(x, ex(x.t) ? `<em class="${lang === 'de' ? '' : 'zh'}">${esc(plainJ(ex(x.t)))}</em>` : '')).join('') || '<p class="s">Новых тем нет.</p>'}</div>`)}
+    ${weak.length ? sxC('2/17/3/25', 'Помню хуже всего', `<div class="xnx bad">${weak.map(x => li(x, `<i>${txN(x.r * 100)}%</i>`)).join('')}</div>`) : ''}</div>`;
+}
+const sxCats = P => { const lang = S.lang, s = SX.s; return SXC.filter(([k]) => P.days.some(d => d.c[k]) || k === 'rep' || k === 'new' || k === 'gram').map(([k, n]) => { const v = s.c[k] || 0; return `<button data-k="${k}" class="${v ? '' : 'z'}${SX.iso === k ? ' on' : ''}" aria-pressed="${SX.iso === k}"><i style="background:var(--k-${k})"></i>${n}<b>${v ? sxU(sxTm(v)) : '—'}</b></button>`; }).join(''); };
+function sxTime(P){
+  const td = P.C.td, a = sxFrom(P), n = td - a + 1, s = SX.s = sxSum(P, a, td), A = sxSum(P, P.d0, td), s0 = SX.r && a - SX.r >= P.d0 ? sxSum(P, a - SX.r, a - 1) : null, dt = s0 && s0.ms > 36e5 ? (s.ms / s0.ms - 1) * 100 : null;
+  { let ha = a; if (P.hrs.reduce((k, x) => k + (x[0] >= a ? x[3] : 0), 0) < 200) ha = 0; SX.hall = !ha && a > P.d0; const h = Array.from({length: 24}, () => [0, 0, 0]); for (const [dn, H, t, rv, ok] of P.hrs) { if (dn < ha) continue; h[H][0] += t; if (rv) { h[H][1]++; h[H][2] += ok; } } const lim = Math.max(20, h.reduce((x, v) => x + v[1], 0) * .03), L = h.map((v, i) => [i, v[1] >= lim ? v[2] / v[1] * 100 : null]).filter(v => v[1] != null).sort((x, y) => y[1] - x[1]); SX.hr = {h, p: h.map(v => v[1] >= lim ? v[2] / v[1] * 100 : null), best: L.length > 2 ? L[0][0] : null, bad: L.length > 2 ? L[L.length - 1][0] : null, bp: L[0]?.[1], wp: L[L.length - 1]?.[1]}; }
+  let st = 0, mxs = 0, run = 0; for (let i = P.N - 1; i >= 0; i--) { if (P.days[i].ms >= 6e4) st++; else if (i < P.N - 1) break; } for (const x of P.days) { run = x.ms >= 6e4 ? run + 1 : 0; mxs = Math.max(mxs, run); }
+  const h = SX.hr, fact = (v, t) => `<div><b>${v}</b><span>${t}</span></div>`, T = [0, 6, 29, 1e6].map(k => sxSum(P, Math.max(P.d0, td - k), td)), ks = SXC.filter(([k]) => T[3].c[k] || k === 'rep' || k === 'new' || k === 'gram'), cell = v => v >= 3e4 ? sxS(sxTm(v)) : '—', bad = P.days.slice(a - P.d0).reduce((x, d) => x + (d.bad || 0), 0);
+  return `<div class="sxb" style="grid-template-rows:minmax(0,1.3fr) minmax(0,.4fr) minmax(0,1.04fr)">
+    ${sxC('1/1/2/18', '', `<div class="l"><h2>Время</h2>${sxB(...sxTm(s.ms))}<p class="s">${SX.r ? `за ${n} ${sxD(n)}` : `с ${sxLD(a)}`}${dt != null && Math.abs(dt) >= 1 ? `<br><span class="${dt > 0 ? 'up' : 'dn'}">${sxSig(dt)}%</span> к прошлым ${SX.r} дням` : ''}</p><div class="sxct${SX.iso ? ' iso' : ''}">${sxCats(P)}</div></div>${sxCh('time')}`, {c: 'sxtm'})}
+    ${sxC('1/18/2/25', 'Удержание по часам', `<div class="xl">${sxB(h.best == null ? '—' : h.best + ':00')}<p class="s">${h.best == null ? 'пока мало<br>повторений' : `лучше всего, <span class="up">${txN(h.bp)}%</span>,<br>а в ${h.bad}:00 <span class="dn">${txN(h.wp)}%</span>`}</p></div>${sxCh('clock', 'margin-top:10px')}`, {r: SX.hall ? 'за всё время' : ''})}
+    ${sxC('2/1/3/25', '', fact(sxU(sxTm(A.ms)), 'за всё время') + fact(sxU(sxDy(s)), 'в среднем за день') + fact(`${txN(s.act)}<small>из ${n}</small>`, 'дней занимался') + fact(txN(st), `${sxD(st)} подряд`) + fact(txN(mxs), `${sxD(mxs)}, рекорд`) + fact(sxU(sxTm(A.best)), A.bd ? `лучший день, ${txDay(A.bd)}` : 'лучший день') + fact(P.G.n && P.cs.length ? sxU([txN(['new', 'rep', 'back'].reduce((x, k) => x + (A.c[k] || 0), 0) / 6e4 / P.G.n, 1), 'мин']) : '—', 'стоит одно слово'), {c: 'sxfa'})}
+    ${sxC('3/1/4/13', '', `<table class="xrt k7"><thead><tr><th><h2>По видам</h2></th><th>сегодня</th><th>7 дней</th><th>30 дней</th><th>всё время</th></tr></thead><tbody>${ks.map(([k, nm]) => `<tr><td><i style="background:var(--k-${k})"></i>${nm}</td>${T.map((x, i) => `<td${i === 3 ? ' class="b"' : ''}>${cell(x.c[k])}</td>`).join('')}</tr>`).join('')}<tr class="sum"><td>Всего</td>${T.map(x => `<td>${cell(x.ms)}</td>`).join('')}</tr></tbody></table>`)}
+    ${sxC('3/13/4/25', '', `<div class="xp"><div><h2>Ответы</h2>${sxB(txN(s.n), sxPer())}</div><div class="xs">${sxF(txN(s.n / s.len), 'в день')}${sxF(s.n ? txN(s.at / s.n / 1e3, 1) + '<small>сек</small>' : '—', 'на ответ')}${sxF(s.n ? txN(bad / s.n * 100) + '%' : '—', sxKey1('var(--bad)', 'ошибок'))}</div></div>${sxCh('answ', 'margin-top:10px')}`)}</div>`;
+}
+/* ---- the hard words */
+function sxHard(P){
+  const C = P.C, hs = P.hard, td = C.td, ht = hs.reduce((x, c) => x + c.t, 0), avg = P.cs.reduce((x, c) => x + c.d, 0) / Math.max(1, P.cs.length); SX.hs = {n: hs.length / Math.max(1, P.cs.length) * 100, t: ht / Math.max(1, P.T) * 100};
+  const B = SX.fb = [['1', 'через 1 день', 0, 1], ['2–3', 'через 2–3 дня', 0, 3], ['4–7', 'через 4–7 дней', 0, 7], ['2 нед.', 'через 1–2 недели', 0, 15], ['мес.', 'через 2–4 недели', 0, 31], ['дольше', 'больше чем через месяц', 0, 1e9]], all = []; for (const c of hs) for (const e of c.lapse) if (e[3] > 0) { all.push(e[3]); B.find(b => e[3] <= b[3])[2]++; } all.sort((a, b) => a - b); const md = all[all.length >> 1];
+  if (!P.tr) { const n = Math.min(26, Math.floor((C.N - 1) / 7)), o = []; for (let k = n; k >= 1; k--) { const dn = td - k * 7, t = +dayDate(dn + 1); let m = 0, h = 0; for (const c of P.cs) if (c.L[0][0] < t) { m++; if (c.lapse.length && c.lapse[0][0] < t && sxDif(c.L, t).d >= SXH) h++; } if (m) o.push([dn, h / m * 100, h]); } o.push([td, SX.hs.n, hs.length]); P.tr = o; } SX.tr = P.tr;
+  const back = SX.tr[Math.max(0, SX.tr.length - 5)], dd = Math.round(SX.hs.n) - Math.round(back[1]), wks = td - back[0]; if (SX.sel) SX.sel = P.by.get(SX.sel.id) || null; SX.sel ||= P.cs[0] || null;
+  return `<div class="sxb" style="grid-template-rows:minmax(0,1.24fr) minmax(0,1fr) minmax(0,1fr)">
+    <section class="card ls" style="grid-area:1/1/4/12"><div class="hd"><h2>Все по порядку</h2><input id="sxsr" placeholder="найти слово" autocomplete="off" spellcheck="false" value="${esc(SX.q)}"></div><div class="hd two"><div class="seg" id="sxfl"></div><div class="pg" id="sxpg"></div></div><div class="tb"><table id="sxt"></table></div></section>
+    ${sxC('1/12/2/18', '', `<div class="xp"><div><h2>Трудных слов</h2>${sxB(txN(hs.length), `${txN(SX.hs.t)}% времени`)}</div><div class="xs">${sxF(txN(avg, 1), 'средняя сложность')}</div></div>${sxCh('dens', 'margin-top:2px')}`)}
+    ${sxC('2/12/3/18', 'Когда выпадают', `<div class="xl">${sxB(md ? txN(md) : '—', md ? sxD(md) : '')}<p class="s">${md ? 'и слово<br>снова забыто' : 'ещё ни разу'}</p></div>${sxCh('fall', 'margin-top:4px')}`)}
+    ${sxC('3/12/4/18', 'Становится легче?', `<div class="xl">${sxB(sxSig(dd), '%')}<p class="s">${wks ? `<span class="${dd > 0 ? 'dn' : dd < 0 ? 'up' : ''}">${dd > 0 ? 'трудных больше' : dd < 0 ? 'трудных меньше' : 'без изменений'}</span><br>было ${txN(back[1])}%` : 'история только<br>начинается'}</p></div>${sxCh('trend', 'margin-top:4px')}`)}
+    <section class="card sxw1" id="sxw1" style="grid-area:1/18/4/25">${SX.sel ? '' : '<p class="s" style="margin:auto;text-align:center;font-size:13px;line-height:1.6">Слова появятся здесь,<br>когда откроется Anki.</p>'}</section></div>`;
+}
+const SXF = {all: ['трудные', c => c.d >= SXH], very: ['очень', c => c.d >= SXV], due: ['ждут сегодня', (c, t) => c.d >= SXH && c.due <= t]};
+function sxTable(){ const P = SX.P, el = $('#sxt'), td = P?.C.td; if (!el) return; const q = SX.q.trim().toLowerCase(), val = {d: c => c.d, w: c => c.w, f: c => c.f, t: c => c.t, due: c => c.due}[SX.k], RH = 48;
+  $('#sxfl').innerHTML = Object.entries(SXF).map(([k, [n, f]]) => `<button data-f="${k}" aria-pressed="${!q && SX.f === k}">${n}<span>${P.cs.filter(c => f(c, td)).length}</span></button>`).join('');
+  const rows = Math.max(3, Math.floor((el.parentNode.clientHeight - 44) / RH)), L = P.cs.filter(c => q ? (c.w + ' ' + c.r + ' ' + c.m).toLowerCase().includes(q) : SXF[SX.f][1](c, td)).sort((x, y) => { const a = val(x), z = val(y); return (a < z ? -1 : a > z ? 1 : 0) * SX.dir || y.d - x.d; }), pn = Math.max(1, Math.ceil(L.length / rows)), cols = [['d', 'сложность', 'l'], ['w', 'слово', 'l'], ['f', 'забыто'], ['t', 'время'], ['due', 'снова']]; SX.pg = Math.max(0, Math.min(pn - 1, SX.pg));
+  el.innerHTML = `<thead><tr>${cols.map(([k, n, c]) => `<th data-s="${k}" class="${c || ''}${SX.k === k ? ' on' : ''}">${n}${SX.k === k ? SX.dir < 0 ? ' ↓' : ' ↑' : ''}</th>`).join('')}</tr></thead><tbody>${L.slice(SX.pg * rows, (SX.pg + 1) * rows).map(c => `<tr data-w="${c.id}" class="${SX.sel === c ? 'on' : ''}"><td class="l"><div class="kf"><b>${txN(c.d, 1)}</b><u><i style="width:${c.d * 10}%;background:${sxLv(c.d)[1]}"></i></u></div></td><td class="l"><b class="w ${sxCls(c.w)}">${esc(c.w)}</b><span class="rr">${esc(c.m)}</span></td><td>${c.f ? c.f + ' ' + pl(c.f, 'раз', 'раза', 'раз') : '—'}</td><td>${txN(c.t / 6e4, 1)} мин</td><td>${sxNext(c, td)}</td></tr>`).join('')}</tbody>`;
+  $('#sxpg').innerHTML = pn > 1 ? `<button data-g="-1" aria-label="Назад"${SX.pg ? '' : ' disabled'}>←</button><span>${SX.pg + 1} из ${pn}</span><button data-g="1" aria-label="Дальше"${SX.pg < pn - 1 ? '' : ' disabled'}>→</button>` : ''; if (!L.length) el.innerHTML = `<tbody><tr style="pointer-events:none"><td style="width:auto;text-align:center;color:var(--mute)">${q ? 'Такого слова среди начатых нет.' : 'Здесь пусто.'}</td></tr></tbody>`; }
+/* ---------- «Забываю»: WHAT exactly he forgets. The same retention, but by tone, accent, article, ending, sound, kind of word; and similar words that are forgotten together ---------- */
+/* card -> [repetitions, right] inside the chosen period */
+const sxQs = P => { if (P.qr === SX.r && P.qm) return P.qm; const a = sxFrom(P) - P.d0, m = new Map(); for (const [i, , ok, c] of P.R.w.ev) { if (i < a) continue; const x = m.get(c) || m.set(c, [0, 0]).get(c); x[0]++; x[1] += ok; } P.qr = SX.r; return P.qm = m; };
+/* groups of words: key(w) gives one or several names; the worst words of a group go into its tip */
+function sxGrp(P, L, key, min = 12){ const Q = sxQs(P), M = new Map(); for (const w of L) for (const k of [].concat(key(w) ?? [])) { const x = M.get(k) || M.set(k, {k, all: 0, on: 0, q: 0, ok: 0, w: []}).get(k), q = w.c && Q.get(w.c); x.all++; if (w.fl != null) x.on++; if (q) { x.q += q[0]; x.ok += q[1]; if (q[0] > q[1]) x.w.push([q[0] - q[1], w]); } } for (const x of M.values()) { x.p = x.q >= min ? x.ok / x.q * 100 : null; x.w = x.w.sort((a, b) => b[0] - a[0] || b[1].c.f - a[1].c.f).map(y => y[1]); } return M; }
+const sxGT = x => `<b>${x.t || x.n || x.k}</b><p>удержание<b>${x.p == null ? '—' : txN(x.p) + '%'}</b></p><p>повторений<b>${txN(x.q)}</b></p><p>знаю слов<b>${txN(x.on)} из ${txN(x.all)}</b></p>${x.w?.length ? `<p style="color:var(--ink);max-width:280px;white-space:normal"${sxZ()}>${x.w.slice(0, 5).map(w => esc(w.h)).join(', ')}</p>` : ''}`;
+const sxAvg = P => { let n = 0, k = 0; for (const [a, b] of sxQs(P).values()) { n += a; k += b; } return n >= 20 ? k / n * 100 : null; }, sxNo = {all: 0, on: 0, q: 0, ok: 0, w: [], p: null};
+const sxPick2 = (M, K) => K.map(([k, n, t]) => ({...(M.get(k) || sxNo), k: n, t: t || n}));
+/* similar words forgotten on the same day: they are easily taken one for the other */
+const sxLev = (a, b, m) => { if (Math.abs(a.length - b.length) > m) return m + 1; let p = Array.from({length: b.length + 1}, (_, i) => i); for (let i = 1; i <= a.length; i++) { const q = [i]; let lo = i; for (let j = 1; j <= b.length; j++) { q[j] = Math.min(p[j] + 1, q[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); lo = Math.min(lo, q[j]); } if (lo > m) return m + 1; p = q; } return p[b.length]; };
+function sxTwins(P, max){ const l = P.G.lang; if (P.tw) return P.tw.slice(0, max); const nk = s => s.replace(/[（(][^)）]*[)）]|[〜～~\s]/g, '').replace(/(する|な)$/, ''), flat = s => s.normalize('NFD').replace(/[\u0300-\u036f\s'’-]/g, '').toLowerCase(), pre = s => s.replace(/^sich /, '').replace(/^(ver|be|er|ent|zer|an|auf|aus|ein|ab|zu|vor|mit|nach|um|über|unter|hin|her|los|weg|bei|dar)(?=.{4})/, '');
+  const L = P.G.W.filter(w => w.c && w.c.f && !(l === 'de' && / /.test(w.h.replace(/^sich /, '')))).map(w => ({w, f: w.c.f, d: new Set(w.c.L.filter(e => e[1] === 1).map(e => dayNo(e[0]))), z: l === 'de' ? [] : sxHan(nk(w.h)), r: l === 'ja' ? nk(w.r || w.h) : l === 'zh' ? flat(w.r) : w.h.toLowerCase()})), o = [];
+  for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j]; if (a.w.h === b.w.h) continue; let c = 0; for (const d of a.d) if (b.d.has(d)) c++; if (!c) continue; const n = Math.min(a.r.length, b.r.length), s = a.z.some(x => b.z.includes(x)) ? 'z' : l === 'zh' ? a.r === b.r ? 'r' : '' : l === 'ja' ? n >= 3 && sxLev(a.r, b.r, 1) <= 1 ? 'r' : '' : n >= 5 && (sxLev(a.r, b.r, n > 6 ? 2 : 1) <= (n > 6 ? 2 : 1) || pre(a.r) === pre(b.r)) ? 'r' : ''; if (s) o.push({a: a.w, b: b.w, c, v: c * 3 + Math.min(a.f, b.f)}); }
+  o.sort((x, y) => y.v - x.v); const used = new Set(); P.tw = o.filter(x => !used.has(x.a) && !used.has(x.b) && used.add(x.a) && used.add(x.b)); return P.tw.slice(0, max); }
+const sxTwC = (P, area, n, cols) => { const T = sxTwins(P, n); if (cols > 3 && T.length < 7) cols = 3; const z = S.lang === 'de' ? '' : ' zh', one = w => `<span title="${esc(w.r)}"><b class="say${z}${w.h.length > (z ? 5 : 13) ? ' sm' : ''}">${esc(w.h)}</b><em>${esc(w.m)}</em></span>`; return sxC(area, 'Похожие, забываю вместе', T.length ? `<div class="xtw" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${T.map(x => `<div>${one(x.a)}${one(x.b)}<u title="столько дней забыты оба">${x.c} ${pl(x.c, 'раз', 'раза', 'раз')}</u></div>`).join('')}</div>` : '<p class="s" style="margin:auto">Таких пар пока нет.</p>', {r: 'сколько раз в один день'}); };
+const sxAvT = v => v == null ? '' : `среднее <b>${txN(v)}%</b>`;
+/* the ends of nouns that give the article away */
+const SXGC = {der: 'var(--k-new)', die: 'var(--k-back)', das: 'var(--k-gram)'};
+const SXGO = /(帰|入|走|知|切|要|減|滑|蹴|限|散|握|参|照|焦|しゃべ|すべ)る$/, sxVb = w => { if (w.k !== 'Глаголы') return null; const h = w.h.replace(/[（(][^)）]*[)）]/g, ''), r = (w.r || w.h).replace(/[（(][^)）]*[)）]/g, ''); return /(する|くる|来る)$/.test(h) ? 's' : !/[うくぐすつぬぶむる]$/.test(r) ? null : /[いきぎしじちにひびみりえけげせぜてでねへべめれ]る$/.test(r) && !SXGO.test(h) ? 'r' : 'u'; };
+const sxSnd = w => { const r = (w.r || w.h).replace(/[（(][^)）]*[)）]/g, ''), o = []; if (/[っッ]/.test(r)) o.push('q'); if (/ー|[おこそとのほもよろごぞどぼぽょゅうくすつぬふむゆるぐずぶぷ]う|[えけせてねへめれげぜでべぺ]い|[ああかさたなはまやらわ]あ/.test(r)) o.push('l'); if (/[ゃゅょャュョ]/.test(r)) o.push('y'); if (/[んン]/.test(r)) o.push('n'); if (/[がぎぐげござじずぜぞだでどばびぶべぼガギグゲゴザジズゼゾダデドバビブベボ]/.test(r)) o.push('g'); return o.length ? o : ['0']; };
+const sxIni = w => { const o = new Set(); for (const y of String(w.r || '').normalize('NFD').replace(/[\u0300-\u0307\u0309-\u036f]/g, '').toLowerCase().split(/[\s'’-]+/)) { const m = /^(zh|ch|sh|[bpmfdtnlgkhjqxrzcsyw])/.exec(y)?.[1]; if (!m && !/^[aoe]/.test(y)) continue; o.add(!m || /[yw]/.test(m) ? '0' : /^[bpmf]$/.test(m) ? 'b' : /^[dtnl]$/.test(m) ? 'd' : /^[gkh]$/.test(m) ? 'g' : /^[jqx]$/.test(m) ? 'j' : /^(zh|ch|sh|r)$/.test(m) ? 'r' : 'z'); if (/ng$/.test(y)) o.add('ng'); else if (/n$/.test(y)) o.add('n'); } return [...o]; };
+const SXPF = ['ver', 'be', 'er', 'ent', 'an', 'auf', 'aus', 'ein', 'ab', 'zu', 'vor', 'mit'], sxPf = w => w.k !== 'Глаголы' ? null : SXPF.find(p => w.h.startsWith(p) && w.h.length > p.length + 3) || '0';
+function sxWeak(P){
+  const G = P.G, l = G.lang, avg = sxAvg(P), kn = [...sxGrp(P, G.W, w => w.k).values()].sort((a, b) => b.all - a.all).slice(0, 7); kn.sort((a, b) => (b.p ?? -1) - (a.p ?? -1)); SX.kn = {avg, L: kn}; const kinds = a => sxC(a, 'Виды слов', sxCh('kinds', 'margin-top:10px'), {r: sxAvT(avg)});
+  if (!P.cs.length) return `<div class="sxb" style="grid-template-rows:1fr">${sxC('1/1/2/25', '', sxEm(P))}</div>`;
+  if (l === 'zh') { const T = sxGrp(P, G.W, w => [...new Set(sxTone(w.r).filter(t => t < 5))]), M = sxGrp(P, G.W, w => { const t = sxTone(w.r); return t.length === 2 && t[0] < 5 ? t.join('') : null; }, 6); SX.tn = [1, 2, 3, 4].map(k => ({...(T.get(k) || sxNo), n: `${k}-й тон`})); SX.tp = []; for (let a = 1; a < 5; a++) for (let b = 1; b < 6; b++) SX.tp.push({...(M.get(`${a}${b}`) || sxNo), a, b, t: `${a}-й тон, потом ${b < 5 ? b + '-й' : 'лёгкий'}`});
+    const I = sxGrp(P, G.W, sxIni); SX.lo = {avg, L: sxPick2(I, [['b', 'b p m f'], ['d', 'd t n l'], ['g', 'g k h'], ['j', 'j q x'], ['r', 'zh ch sh r'], ['z', 'z c s'], ['0', 'y w, гласная'], ['n', 'в конце -n'], ['ng', 'в конце -ng']])};
+    const R = [...sxGrp(P, G.W.filter(w => w.c), w => [...new Set(sxHan(w.h).map(c => CH?.[c]?.rad).filter(Boolean))], 15).values()].filter(x => x.p != null && SXRU[x.k] && new Set(x.w.flatMap(w => sxHan(w.h)).filter(c => CH[c]?.rad === x.k)).size > 2).sort((a, b) => a.p - b.p).slice(0, 6);
+    return `<div class="sxb" style="grid-template-rows:minmax(0,1.02fr) minmax(0,1.06fr) minmax(0,.8fr)">
+    ${sxC('1/1/2/14', 'Тоны', sxCh('tones', 'margin-top:8px'), {r: 'удержание слов с этим тоном'})}
+    ${sxC('1/14/3/25', 'Пары тонов', sxCh('pairs', 'margin-top:12px'), {r: 'первый тон слева, второй сверху'})}
+    ${kinds('2/1/3/8')}
+    ${sxC('2/8/3/14', 'Звуки', sxCh('loll', 'margin-top:8px'), {r: sxAvT(avg)})}
+    ${sxTwC(P, '3/1/4/14', 6, 2)}
+    ${sxC('3/14/4/25', 'Ключи, которые забываю', `<div class="xfm">${R.map(f => { const cs = [...new Set(f.w.flatMap(w => sxHan(w.h)).filter(c => CH?.[c]?.rad === f.k))].slice(0, 6); return `<div><b class="zh">${f.k}</b><p>${SXRU[f.k] || ''}<em>${txN(f.p)}%</em></p><span class="zh">${cs.join('')}</span></div>`; }).join('') || '<p class="s">Пока мало повторений.</p>'}</div>`, {r: 'удержание'})}</div>`; }
+  if (l === 'ja') { const A = sxGrp(P, G.W, w => JP?.[w.h] ?? null); SX.tn = [['ровное', 'ударение ровное, без падения'], ['падает сразу', 'падает после первого слога'], ['падает внутри', 'падает в середине слова'], ['падает в конце', 'падает после последнего слога']].map(([n, t], i) => ({...(A.get(i) || sxNo), n, t}));
+    const V = sxGrp(P, G.W, sxVb), N = sxGrp(P, G.W, w => { const n = (w.h.match(/[\u3400-\u9fff々]/g) || []).length; return /^[\u30a0-\u30ffー・]+$/.test(w.h) ? null : Math.min(3, n); }), Z = sxGrp(P, G.W, sxSnd); SX.gc = sxPick2(V, [['r', 'ru', 'ru-глаголы'], ['u', 'u', 'u-глаголы'], ['s', 'する くる', 'する и くる']]).map((x, i) => ({...x, s: ['食べる', '書く', '勉強する'][i]})); SX.cv = {c: 'var(--ink)', L: [0, 1, 2, 3].map(k => { const x = N.get(k) || sxNo; return {l: k === 3 ? '3 и больше' : k ? k + ' кандзи' : 'без кандзи', t: k === 3 ? 'три кандзи и больше' : k ? `${k} кандзи в слове` : 'слова без кандзи', n: x.q, p: x.p}; })};
+    SX.lo = {avg, L: sxPick2(Z, [['q', 'двойная っ'], ['l', 'долгий гласный'], ['y', 'ゃ ゅ ょ'], ['n', 'звук ん'], ['g', 'звонкие が だ'], ['0', 'простые']])};
+    return `<div class="sxb" style="grid-template-rows:minmax(0,1.06fr) minmax(0,1.02fr) minmax(0,.86fr)">
+    ${sxC('1/1/2/14', 'Ударение', sxCh('tones', 'margin-top:8px'), {r: '<i title="Kanjium, CC BY-SA 4.0">удержание слов с такой мелодией</i>'})}
+    ${kinds('1/14/2/25')}
+    ${sxC('2/1/3/8', 'Глаголы', sxCh('gcol', 'margin-top:12px'), {r: 'удержание'})}
+    ${sxC('2/8/3/16', 'Сколько кандзи в слове', sxCh('forget', 'margin-top:8px'), {r: 'удержание'})}
+    ${sxC('2/16/3/25', 'Звуки в слове', sxCh('loll', 'margin-top:8px'), {r: sxAvT(avg)})}
+    ${sxTwC(P, '3/1/4/25', 8, 4)}</div>`; }
+  const N = G.W.filter(w => w.a), GG = sxGrp(P, N, w => w.a); SX.ge = ['der', 'die', 'das'].map(a => ({...(GG.get(a) || sxNo), k: a, c: SXGC[a]})); const F = sxGrp(P, G.W, sxPf); SX.lo = {avg, L: [...SXPF.map(p => ({...(F.get(p) || sxNo), k: p + '-'})).filter(x => x.p != null).sort((a, b) => b.q - a.q).slice(0, 7), {...(F.get('0') || sxNo), k: 'без приставки'}].sort((a, b) => a.p - b.p)};
+  const EN = ['ung', 'heit', 'keit', 'schaft', 'ion', 'tät', 'chen', 'ment', 'um', 'ik', 'er', 'e'].map(s => { const L = N.filter(w => w.h.toLowerCase().endsWith(s) && w.h.length > s.length + 1), c = {der: 0, die: 0, das: 0}; L.forEach(w => c[w.a]++); const t = Object.entries(c).sort((a, b) => b[1] - a[1])[0]; return {s, n: L.length, c, t: t[0], p: L.length ? t[1] / L.length * 100 : 0}; }).filter(x => x.n >= 5).sort((a, b) => b.p - a.p || b.n - a.n).slice(0, 10), Q = sxQs(P), wk = N.filter(w => (w.c && Q.get(w.c)?.[0] || 0) >= 3).map(w => ({w, r: Q.get(w.c)[1] / Q.get(w.c)[0] * 100})).filter(x => x.r < 100).sort((a, b) => a.r - b.r || b.w.c.f - a.w.c.f).slice(0, 6);
+  return `<div class="sxb" style="grid-template-rows:minmax(0,1.06fr) minmax(0,1fr) minmax(0,.84fr)">
+    ${sxC('1/1/2/10', 'Артикли', sxCh('genus', 'margin-top:12px'), {r: 'удержание слов'})}
+    ${sxC('1/10/3/17', 'Окончание подсказывает артикль', `<div class="xen">${EN.map(x => `<div><b>-${x.s}</b><u>${['der', 'die', 'das'].map(a => x.c[a] ? `<i class="xgr" style="width:${f1(x.c[a] / x.n * 100)}%;background:${SXGC[a]}"></i>` : '').join('')}</u><em>${x.t}</em><span>${txN(x.p)}%</span></div>`).join('')}</div>`)}
+    ${kinds('1/17/2/25')}
+    ${sxC('2/1/3/10', 'Существительные, которые забываю', `<div class="xnn">${wk.map(({w, r}) => `<p><b class="say"><i style="color:${SXGC[w.a]}">${w.a}</i> ${esc(w.h)}</b><span>${esc(w.m)}</span><em>${txN(r)}%</em></p>`).join('') || '<p class="s">Пока мало повторений.</p>'}</div>`)}
+    ${sxC('2/17/3/25', 'Приставки глаголов', sxCh('loll', 'margin-top:8px'), {r: sxAvT(avg)})}
+    ${sxTwC(P, '3/1/4/25', 8, 4)}</div>`;
+}
+const sxNext = (c, t) => c.due <= t ? '<span style="color:var(--bad)">пора</span>' : c.due === t + 1 ? 'завтра' : `через ${c.due - t} дн.`;
+function sxCard(){ const c = SX.sel, el = $('#sxw1'), P = SX.P; if (!el || !c) return; const [ln, lc] = sxLv(c.d), w = c.w, z = sxCls(w), sz = z ? w.length > 6 ? w.length > 10 ? 'zh md' : 'zh lg' : 'zh' : w.length > 22 ? 'sm' : w.length > 12 ? 'md' : '', med = P.md ??= (() => { const a = P.cs.filter(x => x.d < SXH).map(x => x.t).sort((x, y) => x - y); return a[a.length >> 1] || 0; })(), k = med ? c.t / med : 0;
+  const part = (n, p, t) => `<div title="${t}">${n}<u><i style="width:${f1(p * 100)}%;background:${p > .66 ? 'var(--bad)' : p > .4 ? 'var(--k-back)' : 'var(--mute)'}"></i></u></div>`, fx = (v, n) => `<div><b>${v}</b>${n}</div>`;
+  el.innerHTML = `<div class="wd say ${sz}" title="Послушать">${esc(w)}</div>${c.r ? `<p class="rd">${esc(c.r)}</p>` : ''}<p class="mn">${esc(c.m)}</p>
+    <div class="co"><b style="color:${c.d >= SXH ? lc : 'var(--ink)'}">${txN(c.d, 1)}</b><span><em style="color:${c.d >= SXH ? lc : 'var(--ink)'}">${ln}</em><br>сложность из 10</span></div>
+    <div class="sxpt">${part('часто забываю', c.p[0], 'как часто забывал в последнее время, до 3,5 балла')}${part('много раз выпадало', c.p[1], 'сколько раз забыто всего, до 3 баллов')}${part('долго учил', c.p[2], 'сколько минут забрало, до 2 баллов')}${part('держится мало', c.p[3], 'на сколько дней хватает сейчас, до 1,5 балла')}</div>
+    <div class="ch" data-c="word"></div>
+    <div class="fx">${fx(sxU(sxFor(c.iv)), c.iv ? 'держится' : 'ещё не выучено')}${fx(c.f ? `${c.f}<small>${pl(c.f, 'раз', 'раза', 'раз')}</small>` : '0', 'забыто')}${fx(c.rv ? sxPc(c.ok / c.rv * 100) : '—', 'вспоминаю')}${fx(txN(c.n), pl(c.n, 'показ', 'показа', 'показов'))}${fx(`${txN(c.t / 6e4, 1)}<small>мин</small>`, k >= 1.5 ? `как ${txN(k)} ${pl(Math.round(k), 'обычное', 'обычных', 'обычных')}` : 'времени')}${fx(sxNext(c, P.C.td), 'снова')}</div>`; const wd = $('.wd', el); if (!z) { wd.style.overflowWrap = 'normal'; for (let f = parseFloat(getComputedStyle(wd).fontSize); f > 15 && (wd.scrollWidth > wd.clientWidth + 1 || wd.offsetHeight > f * 2.4); f -= 1) wd.style.fontSize = f - 1 + 'px'; } sxPaint('word'); sxDot(); }
+function sxPick(c){ if (!c) return; SX.sel = c; sxCard(); $$('.ls tr.on').forEach(x => x.classList.remove('on')); $(`.ls tr[data-w="${c.id}"]`)?.classList.add('on'); }
 
-/* 2 · what the pace will cost */
-function stLoad(C){
-  const i = C.N - 1, a14 = txAgg(C, C.td - 13, C.td), spa = a14.n ? a14.ms / a14.n / 1e3 : 10, newNow = Math.round(a14.nw / 14);
-  const known = C.K[i][1], lang = S.lang, D = C.D, target = lang === 'zh' ? WORDS.length : Math.max(1, (D.nAll || 0) - (D.nSusp || 0)), end = isoDn(lang === 'zh' ? addDays(PLAN_START, 39) : lang === 'ja' ? JA_END : DE_END);
-  const need = Math.max(0, Math.ceil((target - known) / Math.max(1, end - C.td)));
-  const om = new Map(); [[10, ''], [20, ''], [30, ''], [need, 'чтобы успеть'], [newNow, 'как сейчас']].forEach(([n, l]) => om.set(n, om.get(n) ? om.get(n) + (l ? ', ' + l : '') : l)); const opts = [...om].sort((a, b) => a[0] - b[0]);
-  const sel = AXS.simN ?? need;
-  const sims = opts.map(([n, l]) => ({n, l, L: stSim(C, n)})), min = v => v * spa / 60;
-  const at = (L, d) => L[d], peak = L => Math.max(...L.slice(1));
-  const cur = sims.find(s => s.n === sel) || sims[0];
-  const answer = `Если брать <b>${cur.n}</b> ${pl(cur.n, 'новое слово', 'новых слова', 'новых слов')} в день, через неделю будет около <b>${txN(min(at(cur.L, 7)))} мин</b> Anki в день, через месяц — <b>${txN(min(at(cur.L, 30)))} мин</b>.`;
-  const Wd = 900, H = 210, PL = 6, PR = 60, PT = 14, PB = 24, mx = Math.max(10, ...sims.map(s => min(peak(s.L)))) * 1.08, X = d => PL + (d - 1) / 59 * (Wd - PL - PR), Y = v => PT + (H - PT - PB) * (1 - v / mx);
-  let g = ''; [0, .25, .5, .75, 1].forEach(f => { const v = mx * f; g += `<line class="g" x1="${PL}" x2="${Wd - PR}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}"/><text x="${Wd - PR + 6}" y="${(Y(v) + 3.5).toFixed(1)}">${txN(v)} мин</text>`; });
-  [1, 7, 14, 21, 30, 40, 50, 60].forEach(d => g += `<text x="${X(d).toFixed(1)}" y="${H - 6}" text-anchor="middle">${txDay(C.td + d)}</text>`);
-  const lines = sims.map(s => `<path class="${s.n === cur.n ? 'ln' : 'ln2'}" d="${s.L.slice(1).map((v, k) => (k ? 'L' : 'M') + X(k + 1).toFixed(1) + ' ' + Y(min(v)).toFixed(1)).join('')}"/>`).join('');
-  const body = `<div class="seg stseg">${sims.map(s => `<button data-n="${s.n}" aria-pressed="${s.n === cur.n}">${s.n} в день${s.l ? ` <span>${s.l}</span>` : ''}</button>`).join('')}</div>
-    <div class="chart axc"><svg viewBox="0 0 ${Wd} ${H}" role="img" aria-label="Нагрузка">${g}${lines}</svg></div>
-    <table class="axt"><tr><th>новых в день</th><th>через неделю</th><th>через 2 недели</th><th>через месяц</th><th>самый тяжёлый день</th></tr>
-      ${sims.map(s => `<tr class="${s.n === cur.n ? 'on' : ''}"><td>${s.n}${s.l ? ` <span class="mute">· ${s.l}</span>` : ''}</td>${[7, 14, 30].map(d => `<td class="num">${txN(min(at(s.L, d)))} мин <span class="mute">· ${txN(at(s.L, d))} отв.</span></td>`).join('')}<td class="num">${txN(min(peak(s.L)))} мин</td></tr>`).join('')}</table>
-    <p class="axfoot">Считается по твоим цифрам: ${txN(spa, 1)} с на ответ, удержание за месяц, каждое слово возвращается с интервалом в 2,5 раза длиннее прошлого. Это оценка, не точный прогноз Anki.</p>`;
-  return stCard('во что обойдётся темп', answer, body);
-}
-
-/* 3 · what one learned word costs */
-function stCost(C){
-  const t = C.td, W = []; for (let w = 0; w < 8; w++) { const b = t - w * 7, a = b - 6; if (b < C.d0) break; const o = txAgg(C, a, b); W.push({a, b, o, net: o.kB - o.kA, min: o.ms / 6e4}); }
-  const cost = w => w.net > 0 ? w.min / w.net : null, perH = w => w.min > 0 ? w.net / (w.min / 60) : null;
-  const w0 = W[0], w1 = W[1], c0 = cost(w0), c1 = w1 ? cost(w1) : null;
-  const answer = c0 == null ? `За эту неделю начатых слов не прибавилось — потрачено ${txN(w0.min)} мин.`
-    : `Одно начатое слово стоит <b>${txN(c0, 1)} мин</b>${c1 != null ? `, неделю назад стоило ${txN(c1, 1)} мин — ${c0 < c1 ? '<span class="tok">дешевле</span>' : c0 > c1 ? '<span class="tbad">дороже</span>' : 'так же'}` : ''}. За час Anki прибавляется ${txN(perH(w0), 1)} слова.`;
-  const body = `<table class="axt"><tr><th>неделя</th><th>время</th><th>новых</th><th>начато</th><th>мин/слово</th><th>слов/час</th></tr>
-    ${W.map((w, k) => `<tr class="${k ? '' : 'on'}"><td>${k ? `${txDay(w.a)} — ${txDay(w.b)}` : '7 дней'}</td><td class="num">${txN(w.min)} мин</td><td class="num">${txN(w.o.nw)}</td><td class="num ${w.net < 0 ? 'tbad' : ''}">${w.net > 0 ? '+' : ''}${txN(w.net)}</td><td class="num"><b>${cost(w) == null ? '—' : txN(cost(w), 1)}</b></td><td class="num">${perH(w) == null ? '—' : txN(perH(w), 1)}</td></tr>`).join('')}</table>`;
-  return stCard('сколько стоит одно слово', answer, body, 'half');
-}
-
-/* 4 · learn vs forget */
-function stLeak(C){
-  const t = C.td, W = []; for (let w = 7; w >= 0; w--) { const b = t - w * 7, a = b - 6; if (b < C.d0) continue; const o = txAgg(C, a, b); W.push({a, b, g: o.g, l: o.l}); }
-  const w0 = W[W.length - 1], share = w0.g ? w0.l / w0.g * 100 : null;
-  const answer = !w0.g && !w0.l ? 'За неделю ничего не начато и не забыто.' : `За неделю начато <b class="tok">+${txN(w0.g)}</b>, забыто <b class="tbad">−${txN(w0.l)}</b>${share != null ? ` — на каждые 10 новых ${txN(share / 10, 1)} старых теряется` : ''}.`;
-  const Wd = 440, H = 200, PT = 14, PB = 24, mid = PT + (H - PT - PB) * .6, mx = Math.max(1, ...W.map(w => Math.max(w.g, w.l))), st = Wd / W.length, bw = st * .5, sc = v => v / mx * (mid - PT);
-  const bars = W.map((w, k) => { const x = k * st + (st - bw) / 2; return `<g><title>${txDay(w.a)} — ${txDay(w.b)}: начато +${w.g}, забыто −${w.l}</title><rect class="up" x="${x}" y="${(mid - sc(w.g)).toFixed(1)}" width="${bw}" height="${sc(w.g).toFixed(1)}" rx="2"/><rect class="dn" x="${x}" y="${mid}" width="${bw}" height="${(sc(w.l) * .66).toFixed(1)}" rx="2"/>
-    ${w.g ? `<text x="${x + bw / 2}" y="${(mid - sc(w.g) - 4).toFixed(1)}" text-anchor="middle">+${w.g}</text>` : ''}${w.l ? `<text x="${x + bw / 2}" y="${(mid + sc(w.l) * .66 + 11).toFixed(1)}" text-anchor="middle">−${w.l}</text>` : ''}<text x="${x + bw / 2}" y="${H - 5}" text-anchor="middle">${txDay(w.a)}</text></g>`; }).join('');
-  return stCard('сколько забываю', answer, `<div class="chart axc"><svg viewBox="0 0 ${Wd} ${H}" role="img" aria-label="Начато и забыто по неделям"><line class="g" x1="0" x2="${Wd}" y1="${mid}" y2="${mid}"/>${bars}</svg></div><div class="calg"><span><i style="background:var(--ok)"></i>стало начатым</span><span><i style="background:var(--bad)"></i>было начато и забыто</span></div>`, 'half');
-}
-
-/* 5 · where memory is lost */
-function stWhere(C){
-  const row = (l, ok, n) => { const p = txRet(ok, n); return `<div class="gb"><span>${l}</span><span class="t"><i style="width:${p ?? 0}%;background:${p == null ? 'var(--line)' : p >= 85 ? 'var(--ok)' : p >= 70 ? 'var(--warn)' : 'var(--bad)'}"></i></span><span class="num">${p == null ? '—' : txN(p) + '%'}</span></div>`; };
-  const AGE = ['через 1–2 дня', 'через 3–7 дней', 'через 1–3 недели', 'через 3 недели и больше'], POS = ['ответы 1–25', '26–50', '51–100', '101–150', 'после 150'];
-  const pick = (arr, lab) => arr.map((x, k) => [lab[k], txRet(x[1], x[0]), x[0]]).filter(x => x[2] >= 15);
-  const ages = pick(C.rb, AGE), pos = pick(C.pos, POS), hrs = C.hr.map((x, h) => [h, txRet(x[1], x[0]), x[0]]).filter(x => x[2] >= 15);
-  const worst = [...ages.map(x => ['age', ...x]), ...pos.map(x => ['pos', ...x])].sort((a, b) => a[2] - b[2])[0];
-  const bestH = hrs.slice().sort((a, b) => b[1] - a[1])[0], worstH = hrs.slice().sort((a, b) => a[1] - b[1])[0];
-  const posDrop = pos.length > 1 ? pos[0][1] - pos[pos.length - 1][1] : null;
-  const parts = [];
-  if (posDrop != null && posDrop >= 5) parts.push(`к концу длинной сессии (${pos[pos.length - 1][0]}) удержание падает с ${txN(pos[0][1])}% до <b class="tbad">${txN(pos[pos.length - 1][1])}%</b>`);
-  if (worst && worst[0] === 'age') parts.push(`хуже всего вспоминаешь слова ${worst[1]} — <b class="tbad">${txN(worst[2])}%</b>`);
-  if (bestH && worstH && bestH[1] - worstH[1] >= 8) parts.push(`лучшее время — ${bestH[0]}:00 (${txN(bestH[1])}%), худшее — ${worstH[0]}:00 (${txN(worstH[1])}%)`);
-  const answer = parts.length ? parts.join('; ').replace(/^./, c => c.toUpperCase()) + '.' : 'Пока ответов мало, чтобы увидеть, где теряется память.';
-  const hrSvg = (() => { if (!hrs.length) return ''; const Wd = 900, H = 160, PT = 14, PB = 22, st = Wd / 24, bw = st * .62, Y = p => PT + (H - PT - PB) * (1 - (Math.max(40, p) - 40) / 60);
-    return `<div class="chart axc"><svg viewBox="0 0 ${Wd} ${H}" role="img" aria-label="Удержание по часам">${[50, 70, 90].map(p => `<line class="g" x1="0" x2="${Wd}" y1="${Y(p)}" y2="${Y(p)}"/>`).join('')}${C.hr.map((x, h) => { const p = txRet(x[1], x[0]), xx = h * st + (st - bw) / 2;
-      return `<g><title>${h}:00 — удержание ${p == null ? '—' : txN(p, 1) + '%'}, ответов ${x[0]}</title>${x[0] >= 15 ? `<rect class="${p >= 85 ? 'up' : p >= 70 ? 'mid' : 'dn'}" x="${xx}" y="${Y(p).toFixed(1)}" width="${bw}" height="${(H - PB - Y(p)).toFixed(1)}" rx="2"/><text x="${xx + bw / 2}" y="${(Y(p) - 4).toFixed(1)}" text-anchor="middle">${txN(p)}</text>` : ''}<text x="${xx + bw / 2}" y="${H - 5}" text-anchor="middle">${h}</text></g>`; }).join('')}</svg></div>`; })();
-  const body = `<div class="stw"><div><span class="eye">по тому, когда слово было повторено</span>${C.rb.map((x, k) => row(AGE[k], x[1], x[0])).join('')}</div>
-      <div><span class="eye">по месту в сессии</span>${C.pos.map((x, k) => row(POS[k], x[1], x[0])).join('')}</div></div>
-    ${hrSvg ? `<span class="eye sth2">по часам · последние 60 дней</span>${hrSvg}` : ''}<p class="axfoot">Удержание — сколько начатых слов вспомнил на повторении. Показаны только группы, где хотя бы 15 ответов.</p>`;
-  return stCard('где теряется память', answer, body);
-}
-/* the parts of the earlier Anki tab that stay: four numbers, one chart by day, the forecast, the retention table */
-function stTiles(C){
-  const i = C.N - 1, x = C.day[i], K = C.K[i], M = C.MT[i], t = C.td, dr = C.dr * 100, w7 = txAgg(C, t - 6, t), p7 = txAgg(C, t - 13, t - 7);
-  const tile = (v, unit, label, sub, cls = '') => `<div class="card k ${cls}"><b class="num">${v}${unit ? `<span>${unit}</span>` : ''}</b><span class="eye">${label}</span><small class="axk">${sub}</small></div>`;
-  const dayCh = d => d ? `${txDl(d)} за сегодня` : '<span class="mute">за сегодня без изменений</span>';
-  return `<div class="sttiles">${(C.KK ? tile(txN(C.KW[i][1]), '/' + txN(C.D.nAll - C.D.kan.length), 'начато слов', `${C.KW[i][1] !== C.KW[i][0] ? txDl(C.KW[i][1] - C.KW[i][0]) + ' · ' : ''}кандзи ${txN(C.KK[i][1])} из ${txN(C.D.kan.length)}${C.KK[i][1] !== C.KK[i][0] ? ' ' + txDl(C.KK[i][1] - C.KK[i][0]) : ''}`) : tile(txN(K[1]), '', 'начато', dayCh(K[1] - K[0]))) + tile(txN(M[1]), '', 'зрелые · от 21 дня', dayCh(M[1] - M[0]))
-    + tile(w7.r == null ? '—' : txN(w7.r, 1), w7.r == null ? '' : '%', 'удержание · 7 дней', w7.r != null && p7.r != null ? `${txDl(w7.r - p7.r, 1, false, ' п.п.')} к прошлой неделе` : `цель ${txN(dr)}%`, w7.r == null ? '' : w7.r >= dr ? 'kgood' : w7.r < dr - 10 ? 'kbad' : 'kmid')
-    + tile(txN(x.n), '', 'ответов сегодня', `${txDl(x.n - C.ySame)} к этому часу вчера`)}</div>`;
-}
-function stChart(C){
-  const m = AXS.m || 'known', P = AXS.p ?? 30, n = P ? Math.min(P, C.N) : C.N, s = C.N - n, Wd = 900, H = 210, PL = 6, PR = 50, PT = 14, PB = 24, pw = Wd - PL - PR, ph = H - PT - PB, st = pw / n, cx = j => PL + st * (j + .5), dr = C.dr * 100;
-  const val = j => { const d = C.day[s + j]; return m === 'known' ? C.KW[s + j][1] : m === 'ans' ? d.n : m === 'min' ? Math.round(d.ms / 6e4) : txRet(d.ry[1] + d.rm[1], d.ry[0] + d.rm[0]); };
-  const vals = Array.from({length: n}, (_, j) => val(j)), nn = vals.filter(v => v != null);
-  let lo = m === 'ret' ? Math.min(dr - 10, ...nn) : 0, hi = m === 'ret' ? 100 : Math.max(1, ...nn); if (m === 'known' && nn.length) { lo = Math.max(0, Math.min(...nn) - (Math.max(...nn) - Math.min(...nn)) * .15 - 1); hi = Math.max(...nn) + (Math.max(...nn) - lo) * .08 + 1; }
-  const Y = v => PT + ph * (1 - (v - lo) / (hi - lo || 1));
-  let g = ''; for (let k = 0; k <= 4; k++) { const v = lo + (hi - lo) * k / 4; g += `<line class="g" x1="${PL}" x2="${Wd - PR}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}"/><text x="${Wd - PR + 6}" y="${(Y(v) + 3.5).toFixed(1)}">${txN(v)}${m === 'ret' ? '%' : m === 'min' ? ' мин' : ''}</text>`; }
-  const every = Math.max(1, Math.ceil(n / 12)); for (let j = 0; j < n; j++) if ((n - 1 - j) % every === 0) g += `<text x="${cx(j).toFixed(1)}" y="${H - 6}" text-anchor="middle">${txDay(C.d0 + s + j)}</text>`;
-  let body = '';
-  if (m === 'min') { const bw = Math.max(1, Math.min(26, st * .66));
-    vals.forEach((v, j) => { if (!v) return; const hT = v / (hi - lo) * ph; body += `<rect class="bar" x="${(cx(j) - bw / 2).toFixed(1)}" y="${(PT + ph - hT).toFixed(1)}" width="${bw.toFixed(1)}" height="${hT.toFixed(1)}" rx="2"/><text x="${cx(j).toFixed(1)}" y="${(PT + ph - hT - 4).toFixed(1)}" text-anchor="middle">${n <= 31 ? v : ''}</text>`; }); }
-  else if (m === 'ans') { const bw = Math.max(1, Math.min(26, st * .66));
-    vals.forEach((v, j) => { if (!v) return; const d = C.day[s + j], hA = d.again / (hi - lo) * ph, hT = v / (hi - lo) * ph, x0 = cx(j) - bw / 2;
-      body += `<rect class="bar" x="${x0.toFixed(1)}" y="${(PT + ph - hT).toFixed(1)}" width="${bw.toFixed(1)}" height="${(hT - hA).toFixed(1)}" rx="2"/>${hA ? `<rect class="dn" x="${x0.toFixed(1)}" y="${(PT + ph - hA).toFixed(1)}" width="${bw.toFixed(1)}" height="${hA.toFixed(1)}"/>` : ''}`; }); }
-  else { if (m === 'ret') body += `<line class="tgt" x1="${PL}" x2="${Wd - PR}" y1="${Y(dr)}" y2="${Y(dr)}"/><text class="tgtt" x="${PL + 4}" y="${Y(dr) - 5}">цель ${txN(dr)}%</text>`;
-    let d = '', pen = false; vals.forEach((v, j) => { if (v == null) { pen = false; return; } d += (pen ? 'L' : 'M') + cx(j).toFixed(1) + ' ' + Y(v).toFixed(1); pen = true; });
-    if (m === 'known' && nn.length) body += `<path class="area" d="${d}L${cx(n - 1).toFixed(1)} ${PT + ph}L${cx(vals.findIndex(v => v != null)).toFixed(1)} ${PT + ph}Z"/>`;
-    body += `<path class="ln" d="${d}"/>`;
-    if (n <= 62) vals.forEach((v, j) => { if (v == null) return; const up = m === 'known' ? C.KW[s + j][1] - C.KW[s + j][0] : 0; body += `<circle class="${up > 0 ? 'cu' : up < 0 ? 'cd' : ''}" cx="${cx(j).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="${up ? 3.4 : 2.4}"/>`; }); }
-  const sel = AXS.sel && AXS.sel[1] >= C.d0 + s ? [Math.max(AXS.sel[0], C.d0 + s), AXS.sel[1]] : null;
-  const band = sel ? `<rect class="selb" x="${(PL + st * (sel[0] - C.d0 - s)).toFixed(1)}" y="${PT}" width="${(st * (sel[1] - sel[0] + 1)).toFixed(1)}" height="${ph}"/>` : '';
-  const hit = `<rect class="hitall" x="${PL}" y="${PT}" width="${pw}" height="${ph}"/>`;
-  STG = {PL, st, n, s, Wd, H, PT, ph};
-  const lastV = vals[n - 1];
-  if (sel) { const o = txAgg(C, sel[0], sel[1]), nd = sel[1] - sel[0] + 1;
-    var selTot = `<span class="stsel">${txDay(sel[0])} — ${txDay(sel[1])} · ${nd} ${pl(nd, 'день', 'дня', 'дней')}: <span class="mute">${stKn(C, o)} · ответов</span> ${txN(o.n)} <span class="mute">· удержание</span> ${o.r == null ? '—' : txN(o.r, 1) + '%'} <span class="mute">· время</span> ${txN(o.ms / 6e4)} мин <button class="mini" data-a="unsel">сбросить</button></span>`; }
-  const tot = sel ? selTot : m === 'known' ? `${txN(lastV)} <span class="mute">${C.KK ? pl(lastV, 'слово', 'слова', 'слов') + ' ' : ''}${txDl(lastV - vals[0])} за ${n} ${pl(n, 'день', 'дня', 'дней')}${C.KK ? ` · кандзи ${txN(C.KK[C.N - 1][1])} ${txDl(C.KK[C.N - 1][1] - C.KK[s][1])}` : ''}</span>`   : m === 'min' ? (() => { const t = nn.reduce((a, v) => a + v, 0), act = nn.filter(v => v > 0).length; return `${txN(t)} мин <span class="mute">за ${n} ${pl(n, 'день', 'дня', 'дней')} · в среднем ${txN(act ? t / act : 0)} мин в день занятий</span>`; })() : m === 'ans' ? `${txN(nn.reduce((a, v) => a + v, 0))} <span class="mute">ответов за ${n} ${pl(n, 'день', 'дня', 'дней')}</span>` : (() => { const o = txAgg(C, C.d0 + s, C.td); return `${o.r == null ? '—' : txN(o.r, 1) + '%'} <span class="mute">за ${n} ${pl(n, 'день', 'дня', 'дней')}</span>`; })();
-  return `<section class="card wide stq"><div class="sth"><span class="eye">по дням</span><div class="stctl"><div class="seg">${[['known', 'Начато'], ['min', 'Время'], ['ans', 'Ответы'], ['ret', 'Удержание']].map(([k, l]) => `<button data-m="${k}" aria-pressed="${m === k}">${l}</button>`).join('')}</div>
-      <div class="seg">${[[7, 'Неделя'], [30, 'Месяц'], [0, 'Всё']].map(([k, l]) => `<button data-p="${k}" aria-pressed="${P === k}">${l}</button>`).join('')}</div></div></div>
-    <p class="axtot num">${tot}</p><div class="chart axc stday"><svg viewBox="0 0 ${Wd} ${H}" role="img" aria-label="По дням">${band}${g}${body}${hit}</svg><div class="stro" hidden></div><div class="stvl" hidden></div></div>
-    <p class="axfoot">Наведи на день — его цифры. Протяни мышью по графику — итоги за выделенные дни.</p></section>`;
-}
-function stForecast(C){
-  const R = Array.from({length: 14}, (_, k) => k ? C.fc[k] || 0 : C.back), top = Math.max(4, ...R.slice(1)) * 1.25, W = 440, H = 170, PB = 22, PT = 16, st = W / 14, bw = st * .62;
-  const bars = R.map((v, k) => { const h = Math.min(v, top) / top * (H - PB - PT), x = k * st + (st - bw) / 2;
-    return `<g><title>${k ? txDay(C.td + k) : 'сегодня'}: ${v}${k ? '' : `, из них просрочено ${C.backOver}`}</title><rect class="${k ? 'bar' : 'mid'}" x="${x.toFixed(1)}" y="${(H - PB - h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="2"/>${v ? `<text x="${(x + bw / 2).toFixed(1)}" y="${(H - PB - h - 4).toFixed(1)}" text-anchor="middle">${v}</text>` : ''}${k % 2 === 0 ? `<text x="${(x + bw / 2).toFixed(1)}" y="${H - 5}" text-anchor="middle">${k ? txDay(C.td + k) : 'сег.'}</text>` : ''}</g>`; }).join('');
-  const s7 = R.slice(1, 8).reduce((a, v) => a + v, 0);
-  return `<section class="card stq half"><div class="sth"><span class="eye">прогноз повторений</span><span class="mute">сейчас ${txN(C.back)}${C.backOver ? ` · <span class="tbad">просрочено ${txN(C.backOver)}</span>` : ''} · за неделю ${txN(s7)}</span></div><div class="chart axc"><svg viewBox="0 0 ${W} ${H}">${bars}</svg></div></section>`;
-}
-function stRetention(C){
-  const t = C.td, dr = C.dr * 100, rc = p => p == null ? '' : p >= dr ? 'tok' : p < dr - 10 ? 'tbad' : 'twarn';
-  const rows = [['сегодня', t, t], ['вчера', t - 1, t - 1], ['7 дней', t - 6, t], ['30 дней', t - 29, t], ['всё время', C.d0, t]].map(([n, a, b]) => { const o = txAgg(C, a, b), y = txRet(o.ry[1], o.ry[0]), m = txRet(o.rm[1], o.rm[0]);
-    return `<tr class="on"><td>${n}</td><td class="num">${txN(o.n)}</td><td class="num ${rc(y)}">${y == null ? '—' : txN(y) + '%'}</td><td class="num ${rc(m)}">${m == null ? '—' : txN(m) + '%'}</td><td class="num ${rc(o.r)}"><b>${o.r == null ? '—' : txN(o.r) + '%'}</b></td></tr>`; }).join('');
-  return `<section class="card stq half"><div class="sth"><span class="eye">удержание</span><span class="mute">цель ${txN(dr)}%</span></div><table class="axt"><tr><th></th><th>ответов</th><th>молодые</th><th>зрелые</th><th>всего</th></tr>${rows}</table><p class="axfoot">молодые — слова с интервалом до 21 дня, зрелые — от 21</p></section>`;
-}
-let STG = null;
-function stDayHtml(C, dn){ const j = dn - C.d0, d = C.day[j], k = C.K[j], r = txRet(d.ry[1] + d.rm[1], d.ry[0] + d.rm[0]);
-  return `<b>${dayDate(dn).toLocaleDateString('ru', {weekday: 'short', day: 'numeric', month: 'long'})}</b>${C.KK ? `<span>слов <b>${txN(C.KW[j][1])}</b> ${txDl(C.KW[j][1] - C.KW[j][0])}</span><span>кандзи <b>${txN(C.KK[j][1])}</b> ${txDl(C.KK[j][1] - C.KK[j][0])}</span>` : `<span>начато <b>${txN(k[1])}</b> ${txDl(k[1] - k[0]) || ''}</span>`}<span>ответов <b>${d.n}</b>${d.again ? ` · «снова» ${d.again}` : ''}</span><span>удержание <b>${r == null ? '—' : txN(r, 1) + '%'}</b></span><span>новых ${d.nw} · ${txN(d.ms / 6e4)} мин</span>`; }
-function stChartBind(){
-  const box = $('.stday'), sv = box && $('svg', box), ro = box && $('.stro', box), vl = box && $('.stvl', box), C = txCalc(S.lang); if (!sv || !C || !STG) return;
-  const at = e => { const r = sv.getBoundingClientRect(), k = r.width / STG.Wd, x = (e.clientX - r.left) / k; return {k, j: Math.max(0, Math.min(STG.n - 1, Math.floor((x - STG.PL) / STG.st))), x}; };
-  let drag = null;
-  box.onmousemove = e => { const {k: kv, j} = at(e), k = kv / ((box.getBoundingClientRect().width / box.offsetWidth) || 1), dn = C.d0 + STG.s + j, cx = (STG.PL + STG.st * (j + .5)) * k;   // k in the page's own pixels (it is drawn at --z)
-    vl.hidden = ro.hidden = false; vl.style.left = cx + 'px'; vl.style.top = STG.PT * k + 'px'; vl.style.height = STG.ph * k + 'px';
-    ro.innerHTML = drag ? (() => { const a = Math.min(drag, dn), b = Math.max(drag, dn), o = txAgg(C, a, b); return `<b>${txDay(a)} — ${txDay(b)}</b><span>${stKn(C, o)}</span><span>ответов <b>${txN(o.n)}</b></span><span>удержание <b>${o.r == null ? '—' : txN(o.r, 1) + '%'}</b></span>`; })() : stDayHtml(C, dn);
-    const w = ro.offsetWidth, bw = box.clientWidth; ro.style.left = Math.min(bw - w - 4, Math.max(4, cx + 14 + w > bw ? cx - w - 14 : cx + 14)) + 'px'; ro.style.top = STG.PT * k + 'px'; };
-  box.onmouseleave = () => { if (!drag) vl.hidden = ro.hidden = true; };
-  box.onmousedown = e => { if (e.button) return; e.preventDefault(); drag = C.d0 + STG.s + at(e).j;
-    const up = ev => { removeEventListener('mouseup', up); const b = C.d0 + STG.s + at(ev).j, a = drag; drag = null; AXS.sel = a === b ? null : [Math.min(a, b), Math.max(a, b)]; AXS.sig = ''; stDraw(); };
-    addEventListener('mouseup', up); };
-}
-function stBind(){
-  const el = $('.st.axp'); if (!el) return; stChartBind();
-  el.onclick = e => { const b = e.target.closest('[data-n],[data-a],[data-m],[data-p]'); if (!b) return;
-    if (b.dataset.n != null) { AXS.simN = +b.dataset.n; return stDraw(); }
-    if (b.dataset.m != null) { AXS.m = b.dataset.m; AXS.sig = ''; return stDraw(); }
-    if (b.dataset.a === 'unsel') { AXS.sel = null; AXS.sig = ''; return stDraw(); }
-    if (b.dataset.p != null) { AXS.p = +b.dataset.p; AXS.sel = null; AXS.sig = ''; return stDraw(); }
-    if (!TX.busy) txLoad(b.dataset.a === 'full' ? 'full' : 'live'); };
-}
+let JP = null;   // pitch pattern of every Japanese word (tools/ja_pitch_list.py)
+const sxHash = () => /^#(stats|hard)$/.test(location.hash), sxKey = () => location.hash.slice(1) + '-' + S.lang, SXNUL = {};
+/* the history of the answers, or (never read yet) an empty one: words, topics and hours are known without it */
+const sxData = () => { const C = txCalc(S.lang); return C && Object.keys(C.D.rl).length ? C : SXNUL[S.lang] ??= {D: {rl: {}, lang: S.lang}, td: dayNo(), d0: dayNo(), N: 1, K: [[0, 0]], ev: []}; };
+const sxNeed = () => Promise.all(S.lang === 'ja' ? [loadJa(), loadJg(), JP ? 0 : fetch('/l/data/ja_pitch.json').then(r => r.json()).then(x => { JP = x.a; }).catch(() => {})] : S.lang === 'de' ? [loadDe(), loadDg()] : [loadChars()]).catch(() => {});
+const SXPG = {all: sxAll, w: sxWords, k: sxKan, g: sxGram, t: sxTime, z: sxWeak, h: sxHard};
+/* fill the page with the newest numbers; anim = the charts grow once */
+function sxFill(anim){ const el = $('.sx'), C = sxData(); if (!el || !C) return; if (location.hash === '#hard') SX.t = 'h'; else if (SX.t === 'h' || !SXP().some(x => x[0] === SX.t)) SX.t = 'all'; const P = SX.P = sxPrep(C); SX.C = C; SX.key = sxKey(); sxLang(P); sxRev(P); if (P.cs.length) sxHn(S.lang, P.hard.length); if (SX.iso && !P.days.some(d => d.c[SX.iso])) SX.iso = null; if (SX.r0 == null) { const n = k => P.days.slice(-k).reduce((a, x) => a + x.y[0] + x.m[0], 0); SX.r = [30, 90].find(k => k < P.N && n(k) >= (SX.t === 'z' ? 600 : 60)) || 0; } else if (SX.r >= P.N) SX.r = 0;
+  const opt = [[30, '30 дней'], [90, '90 дней'], [0, 'всё время']].filter(o => !o[0] || o[0] < P.N), seg = /^(all|w|k|t|z)$/.test(SX.t) && !(SX.t === 'k' && S.lang === 'zh') && opt.length > 1 ? `<div class="seg">${opt.map(o => `<button data-r="${o[0]}" aria-pressed="${o[0] === SX.r}">${o[1]}</button>`).join('')}</div>` : '';
+  clearTimeout(SX.go); el.classList.toggle('go', !!anim && !QUIET); if (anim) SX.go = setTimeout(() => el.classList.remove('go'), 1700); el.innerHTML = sxHead(seg) + SXPG[SX.t](P) + '<div class="sxq"></div>';
+  if (SX.t === 'h') { sxTable(); sxCard(); const i = $('#sxsr'); i.oninput = () => { SX.q = i.value; SX.pg = 0; sxTable(); }; i.onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); if (SX.q) { SX.q = i.value = ''; sxTable(); } else i.blur(); } }; } sxPaint(); if (anim) el.scrollTop = 0; }
+const sxGo = k => { if (!SXP().some(x => x[0] === k) || k === SX.t) return; SX.t = k; try { sessionStorage.setItem('lcm-stt', k === 'h' ? 'all' : k); } catch (e) {} history.replaceState(history.state, '', k === 'h' ? '#hard' : '#stats'); sxFill(true); $(`.xtb [data-t="${k}"]`)?.focus({preventScroll: true}); };
+document.addEventListener('click', e => { const a = e.target.closest?.('a[data-st]'); if (a) SX.t = a.dataset.st; }, true);
+function stDraw(){ if (!sxHash()) return; const C = sxData(), key = sxKey();
+  if ($('.sx.ok') && SX.key === key) { if (SX.C !== C && (TX.fresh || SX.C.td !== C.td || !Object.keys(SX.C.D.rl).length)) sxFill(); return; }
+  if (SX.wait === key) return; SX.wait = key; if (!SX.key?.endsWith('-' + S.lang)) { SX.sel = null; SX.iso = null; } SX.q = ''; SX.pg = 0;
+  show(`<div class="sx ok" data-p="${key}"></div>`, 'sxm', () => { SX.wait = null; sxBind(); sxFill(true); }); }
+async function stAnki(){ const l = S.lang, had = TX.data[l]; TX.stale = false;
+  if (!TX.data[l]) { const c = await txDB.get('tx:' + l).catch(() => null); if (c?.v === 1) TX.data[l] ??= c; } await sxNeed(); if (S.lang !== l || !sxHash()) return;
+  stDraw(); if (!had || Date.now() - TX.live > 2e4) txLoad(); clearInterval(TX.timer);
+  TX.timer = setInterval(() => { if (!sxHash()) { clearInterval(TX.timer); TX.timer = null; return; } if (document.visibilityState === 'visible' && !TX.busy) txLoad('auto'); }, 30000); }
+function sxBind(){ const el = $('.sx'); if (!el) return; bindSay(el);
+  keys(e => { if (e.ctrlKey || e.altKey || e.metaKey || e.target.closest?.('input,textarea') || !/^Arrow(Left|Right)$/.test(e.key)) return; const L = SXP().map(x => x[0]), i = L.indexOf(SX.t) + (e.key === 'ArrowRight' ? 1 : -1); if (L[i]) { e.preventDefault(); sxGo(L[i]); } });
+  el.addEventListener('click', e => { const q = s => e.target.closest(s), P = SX.P; let b;
+    if (b = q('[data-a]')) { if (!TX.busy) txLoad('live'); return; }
+    if (b = q('.xtb [data-t]')) return sxGo(b.dataset.t);
+    if (b = q('.sxhd [data-r]')) { const r = +b.dataset.r; if (r === SX.r) return; SX.r = r; SX.r0 = 1; return sxFill(true); }
+    if (b = q('[data-k]')) { SX.iso = SX.iso === b.dataset.k ? null : b.dataset.k; const c = $('.sxct', el); c.classList.toggle('iso', !!SX.iso); c.innerHTML = sxCats(P); el.classList.remove('go'); void el.offsetWidth; el.classList.add('go'); clearTimeout(SX.go); SX.go = setTimeout(() => el.classList.remove('go'), 1200); return sxPaint('time'); }
+    if (b = q('[data-f]')) { SX.f = b.dataset.f; SX.q = ''; $('#sxsr').value = ''; SX.pg = 0; return sxTable(); }
+    if (b = q('[data-g]')) { SX.pg += +b.dataset.g; return sxTable(); }
+    if (b = q('[data-s]')) { const k = b.dataset.s; SX.pg = 0; if (SX.k === k) SX.dir = -SX.dir; else { SX.k = k; SX.dir = /^(w|due)$/.test(k) ? 1 : -1; } return sxTable(); }
+    if (b = q('tr[data-w]')) return sxPick(P.by.get(b.dataset.w)); });
+  const tip = () => $('.sxq', el), hide = () => { tip()?.classList.remove('on'); $$('.cr', el).forEach(c => c.style.display = 'none'); $$('.on[d]', el).forEach(c => c.removeAttribute('d')); };
+  el.addEventListener('pointermove', e => { const h = e.target.closest?.('.ht,.hx'), ch = h && h.closest('.ch'), t = tip(); if (!ch || !t || !(ch.tip || ch.at)) return hide(); $$('.cr', el).forEach(c => { if (!ch.contains(c)) c.style.display = 'none'; }); const r = ch.getBoundingClientRect(); t.innerHTML = h.classList.contains('hx') ? ch.at(e.clientX - r.left) : ch.tip(+h.dataset.i); t.classList.add('on'); const w = t.offsetWidth, hh = t.offsetHeight; t.style.transform = `translate(${Math.max(8, e.clientX + 18 + w > innerWidth - 24 ? e.clientX - w - 16 : e.clientX + 18)}px,${e.clientY - hh - 14 < 8 ? e.clientY + 20 : e.clientY - hh - 14}px)`; });
+  el.addEventListener('pointerleave', hide); el.addEventListener('scroll', hide, {passive: true});
+  let t, w = 0; new ResizeObserver(() => { const n = el.clientWidth + 'x' + el.clientHeight; if (!w) return void (w = n); if (n === w) return; w = n; clearTimeout(t); t = setTimeout(() => { sxPaint(); if (SX.t === 'h') sxTable(); }, 80); }).observe(el); }
+const sxEsc = () => { if (!$('.sx.ok')) return false; if (SX.t === 'h' && SX.q) { SX.q = ''; $('#sxsr').value = ''; sxTable(); return true; } if (SX.t === 't' && SX.iso) { $(`.sxct [data-k="${SX.iso}"]`)?.click(); return true; } return false; };   // Esc first clears the search or the chosen kind of study, then leaves the page
 
 /* ---------- other languages ---------- */
 { const m = $('.menu'), hl = $('.menu .hl');
@@ -1901,7 +1961,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
     const open = !pop.classList.contains('hide') || fly.classList.contains('on'); pop.classList.add('hide'); hideFly(true); if (open || e.defaultPrevented) return;
     if (inp?.id === 'fq') { if (inp.value) { inp.value = ''; inp.oninput({target: inp}); } else inp.blur(); return; }
-    if (inp) return; if (/^(words|lessons|stats|hard)/.test(h)) location.hash = 'home'; else if (/^(jsheet|jmap|pinyin)/.test(h)) location.hash = 'lessons'; return; }
+    if (inp) return; if (/^(stats|hard)$/.test(h) && sxEsc()) return; if (/^(words|lessons|stats|hard)/.test(h)) location.hash = 'home'; else if (/^(jsheet|jmap|pinyin)/.test(h)) location.hash = 'lessons'; return; }
   if (h.startsWith('words') && !inp && !e.ctrlKey && !e.metaKey && !e.altKey && !e.code.startsWith('Numpad') && (e.key === '/' || e.key.length === 1 && /\p{L}/u.test(e.key))) { const q = $('#fq'); if (!q) return; if (e.key === '/') e.preventDefault(); q.focus({preventScroll: true}); q.select(); }
 });
 
@@ -2011,7 +2071,7 @@ function route(silent){
   if (silent && Date.now() < swUntil) return;   // the switch has just drawn this language with its data: a second redraw would only restart the animations
   const h = decodeURIComponent(location.hash.slice(1)) || 'home';
   if (h !== routeCur) { routeLast = routeCur; routeCur = h; }   // Esc on the прописи goes back where you came from
-  const tab = /^(lesson|pinyin|review|start|s$|t-|jsheet|jmap)/.test(h) ? 'lessons' : h.startsWith('words') ? 'words' : h.startsWith('stats') ? 'stats' : h;
+  const tab = /^(lesson|pinyin|review|start|s$|t-|jsheet|jmap)/.test(h) ? 'lessons' : h.startsWith('words') ? 'words' : /^(stats|hard)/.test(h) ? 'stats' : h;
   tabs(tab); if (h === 'home' && routeLast === 'map' && !silent && $('#wslot')) return;   // the map closed: the home page is still there
   keys(null); busy = false; hideFly(true);
   if (silent) { first = true; curSec = ''; }
@@ -2024,11 +2084,10 @@ function route(silent){
   if (h === 'jsheet') return jgSheet();
   if (h === 'jmap') return jgMap();
   if (h === 'pinyin') return pinyin();
-  if (h === 'stats') return stAnki();
+  if (h === 'stats' || h === 'hard') return stAnki();
   if (h === 'stats-anki') { location.replace('#stats'); return; }
   if (h === 'lq') return lqPage();
   if (h === 'map') return silent ? home() : mapPage();
-  if (h === 'hard') return hardPage();
   if (h === 'write') return writePage();
   home();
 }
