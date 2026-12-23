@@ -30,7 +30,7 @@ p{margin:0}
 @keyframes pop{from{transform:scale(0)}to{transform:none}}
 @keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
 .in{animation:rise .55s var(--ease) both}
-:root{--navh:52px;--z:.9}   /* the top row with cave's panel; --z: the page a little smaller, to cave's scale (the owner) */
+:root{--soft:cubic-bezier(.25,.1,.25,1);--navh:52px;--z:.9}   /* the top row with cave's panel; --z: the page a little smaller, to cave's scale (the owner) */
 main{zoom:var(--z);max-width:1240px;margin:0 auto;height:calc((100vh - var(--navh) - env(safe-area-inset-top,0px)) / var(--z));padding-block:20px;display:flex;flex-direction:column}
 main>*{flex:1;min-height:0}
 /* page transitions: one calm crossfade, the nav stays put */
@@ -95,10 +95,9 @@ nav .lang{padding:0 14px 0 6px;font-size:12.5px;justify-self:auto}
 /* one head size for all: the heads take 24.8% (zh), 22.7% (de), 25.7% (ja) of their pictures */
 .peek.de img{height:109.3%}
 .peek.ja img{height:96.5%;top:2.9%}
-/* quick, even unblur on appear; even blur-out on hide */
-.pk{position:absolute;inset:0;opacity:0;filter:blur(14px);transition:filter .6s linear,opacity .6s linear}
-.pk.up{opacity:1;filter:blur(0)}
-.pk.out{opacity:0;filter:blur(14px);transition:filter .45s linear,opacity .45s linear}
+.pk{position:absolute;inset:0;opacity:0;transform:translateY(14px);transition:transform 1.5s var(--soft),opacity 1.5s var(--soft);will-change:transform,opacity}   /* exactly like the calendar beside her. Rejected by the owner on 23 Dec: the blur («устарели») and coming up from behind the edge («крайне странные») */
+.pk.up{opacity:1;transform:none}
+.pk.out{opacity:0;transform:translateY(14px);transition:transform .6s var(--soft),opacity .6s var(--soft)}
 .top{overflow:visible}
 .top>:not(.peek){position:relative;z-index:1}
 @media (max-width:1000px){.peek{display:none}}
@@ -131,7 +130,8 @@ main.home>.stack{flex:none;margin:auto}
 .ring{position:relative;width:156px;height:156px}
 .ring svg{width:100%;height:100%;transform:rotate(-90deg)}
 .ring circle{fill:none;stroke-width:3}
-.ring .tr{stroke:var(--line)} .ring .pr{stroke:var(--ink);stroke-linecap:round;transition:stroke-dashoffset 1.4s var(--ease)}
+.ring .tr{stroke:var(--line)} .ring .pr{stroke:var(--ink);stroke-linecap:round;transition:stroke-dashoffset 1.5s var(--soft)}
+main.wait *{animation-play-state:paused!important} main.wait .lqk :is(.ld,.lm){opacity:0} main.wait .lqk .la{clip-path:inset(0 100% 0 0)}   /* home: all stand at their beginning until everything is here, then start in the same frame */
 .ring .c{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
 .ring b{font-family:var(--display);font-size:42px;font-weight:800;letter-spacing:-.04em;line-height:1}
 .ring small{font-size:12px;font-weight:700;color:var(--mute);margin-top:6px}
@@ -152,9 +152,8 @@ main.home>.stack{flex:none;margin:auto}
 .plan{position:relative;margin-top:-48px;padding:80px 36px 32px;display:grid;grid-template-columns:.8fr 1.5fr;gap:40px;align-items:center;border-radius:26px}
 /* the board stands as cave's board (cave/index.html .board), 40% : 60% (the owner; 300px was too narrow): on the left a card with the rings laid over the day and its lists;
    on the right, wider, the time, the calendar and the figure, and under them the world of words on its own */
-@media (min-width:861px){body.athome .v2sw{bottom:3px;transform:scale(.7);transform-origin:100% 100%}}   /* under the board, never on the map */
-.stack.jah{width:min(1408px,100%)} main.home{max-width:none;--gut:max(16px,calc((100vw - 1408px) / 2))}   /* cave's 1160px and the narrow column of statistics */
-.board{--th:224px;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr) 264px;grid-template-rows:var(--th) minmax(0,1fr);gap:16px;height:clamp(500px,100vh - 142px,720px)}
+.stack.jah{width:min(1323px,100%)} main.home{max-width:none;--gut:max(16px,calc((100vw - 1323px) / 2))}   /* the owner, 23 Dec: narrower ONLY through the left column (445 -> 360px); the map 667px and the right column 264px stay */   /* cave's 1160px and the narrow column of statistics */
+.board{--th:224px;display:grid;grid-template-columns:360px minmax(0,1fr) 264px;grid-template-rows:var(--th) minmax(0,1fr);gap:16px;height:clamp(500px,100vh - 142px,720px)}
 .jah:has(.sybar:not([hidden])) .board{height:clamp(500px,100vh - 196px,720px)}
 .me,.board .top,.wslot,.tcol>.card,.lqk{border-radius:24px;box-shadow:0 24px 50px -38px rgba(0,0,0,.32)}
 /* the narrow column on the right: his LQ on the curve of all people (site40/lq), under it three equal panels of plain numbers, all in the same three columns: the week with today (no titles, the main one), the words, everything */
@@ -168,8 +167,8 @@ main.home>.stack{flex:none;margin:auto}
 .tcol>.card{display:flex;flex-direction:column;justify-content:space-between;min-height:0;padding:15px 20px 14px;overflow:hidden;transition:border-color .2s}
 .tcol .hd{display:flex;justify-content:space-between;align-items:baseline;line-height:1} .tcol .hd>*{line-height:1!important} .tcol .hd b,.lqs .hd b{font:800 13px var(--display);letter-spacing:-.02em} .tcol .hd span,.lqs .hd span{font-size:11px;font-weight:700;color:var(--mute)}
 .tcol .n3{display:grid;grid-template-columns:repeat(3,1fr);gap:9px 8px} .tcol .n3 b{display:block;font:800 18px/1 var(--display);letter-spacing:-.045em;font-variant-numeric:tabular-nums;white-space:nowrap} .tcol .n3 b small{font:700 11px/0 var(--ui);letter-spacing:0;color:var(--mute);margin-left:1px} .tcol .n3 span{display:block;font-size:10.5px;font-weight:700;color:var(--mute);margin-top:3px;line-height:1.2;white-space:nowrap}
-.tcol .sp{display:flex;gap:2px;height:7px} .tcol .sp i{flex:var(--v) 1 0;min-width:3px;border-radius:3px;background:var(--c);transform-origin:left;animation:grow .9s var(--ease) both .2s}
-.tcol .wk .n3 b{font-size:22px} .tcol .bs{flex:1;min-height:0;position:relative;display:grid;grid-template:100%/repeat(7,1fr);gap:7px;align-items:end;margin-top:6px;padding-top:15px} .tcol .bs em{position:absolute;right:0;min-width:26px;text-align:center;bottom:calc((100% - 15px)*var(--h)/100 + 3px);font:800 10px/1 var(--ui);white-space:nowrap} .tcol .bs i{border-radius:4px;background:var(--dim);transform-origin:bottom;animation:gup .7s var(--ease) both} .tcol .bs i.z{opacity:.45} .tcol .bs i.t{background:var(--ink)}
+.tcol .sp{display:flex;gap:2px;height:7px} .tcol .sp i{flex:var(--v) 1 0;min-width:3px;border-radius:3px;background:var(--c);transform-origin:left;animation:grow 1.5s var(--soft) both}
+.tcol .wk .n3 b{font-size:22px} .tcol .bs{flex:1;min-height:0;position:relative;display:grid;grid-template:100%/repeat(7,1fr);gap:7px;align-items:end;margin-top:6px;padding-top:15px} .tcol .bs em{position:absolute;right:0;min-width:26px;text-align:center;bottom:calc((100% - 15px)*var(--h)/100 + 3px);font:800 10px/1 var(--ui);white-space:nowrap} .tcol .bs i{border-radius:4px;background:var(--dim);transform-origin:bottom;animation:gup 1.5s var(--soft) both} .tcol .bs i.z{opacity:.45} .tcol .bs i.t{background:var(--ink)}
 @keyframes gup{from{transform:scaleY(0)}}
 .tcol .ds{display:grid;grid-template-columns:repeat(7,1fr);gap:7px;margin:4px 0 0;font-size:9.5px;font-weight:800;color:var(--dim);text-align:center} .tcol .ds .t{color:var(--ink)}
 main.still .tcol i{animation:none}
@@ -188,10 +187,10 @@ main.still .tcol i{animation:none}
 .lqs .nt{margin:12px 0 0;font-size:12.5px;font-weight:600;line-height:1.5;color:var(--mute)} .lqh>div:last-child{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 30px} .lqh p{margin:0;font-size:13.5px;font-weight:500;line-height:1.6;color:var(--mute)} .lqh .src{grid-column:1/-1;font-size:12.5px} .lqh a{color:var(--ink);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--dim)}
 @media (max-width:900px){.lqg,.lqh>div:last-child{grid-template-columns:1fr}}
 .me{grid-row:1/3;display:flex;flex-direction:column;min-height:0}
-.rtile{position:relative;z-index:2;flex:none;height:var(--th);margin:-1px -1px 0;display:flex;align-items:center;justify-content:center;gap:34px;border-radius:24px;border:1px solid var(--line);background:var(--c1);box-shadow:0 18px 34px -24px rgba(0,0,0,.35)}
+.rtile{position:relative;z-index:2;flex:none;height:var(--th);margin:-1px -1px 0;display:flex;align-items:center;justify-content:center;gap:20px;border-radius:24px;border:1px solid var(--line);background:var(--c1);box-shadow:0 18px 34px -24px rgba(0,0,0,.35)}
 :root[data-theme="dark"] .rtile{box-shadow:0 18px 34px -18px rgba(0,0,0,.9)}
-.rtile .ring{width:158px;height:158px} .rtile .ring circle{stroke-width:7} .rtile .ring .tr{opacity:.7}
-.rtile .ring b{font-size:36px} .rtile .ring small{font-size:12px;margin-top:5px}
+.rtile .ring{width:144px;height:144px} .rtile .ring circle{stroke-width:7} .rtile .ring .tr{opacity:.7}
+.rtile .ring b{font-size:33px} .rtile .ring small{font-size:12px;margin-top:5px}
 .board .top{padding:20px 24px;gap:0;grid-template-columns:minmax(0,1fr) 200px}
 .board .top.nogirl{grid-template-columns:1fr}
 .board .top .nums,.board .top.nogirl .nums{width:auto;display:flex;flex-direction:column;align-items:stretch;gap:18px}
@@ -205,7 +204,7 @@ main.still .tcol i{animation:none}
 .board .peek{right:2px;width:212px;height:calc(100% + 19px)}   /* the head comes up to the panel, never under it */
 .wslot{display:block;background:#207fb2;overflow:hidden;position:relative;min-height:0;grid-column:2;grid-row:2}
 /* coming from cave the page stands complete at once (script #boot): under the map lies its last picture until the map itself is drawn */
-.mshot{grid-column:2;grid-row:2;width:100%;height:100%;min-height:0;object-fit:cover;border-radius:24px;display:block} .wslot.cover,.wslot.cover .jw{background:none} .wslot.cover canvas{opacity:0} .wslot.lit canvas{opacity:1;transition:opacity .6s linear}
+.mshot{grid-column:2;grid-row:2;width:100%;height:100%;min-height:0;object-fit:cover;border-radius:24px;display:block} .wslot.cover,.wslot.cover .jw{background:none} .wslot.cover canvas{opacity:0} .wslot.lit canvas{opacity:1;transition:opacity 1.2s linear}
 /* cave's panel stretches into lang's: two ends and a middle, moved and stretched by the graphics card only */
 /* the way in from cave: a picture of cave (the browser's own, .vtc) goes out over the bodies of its cards (.bfly), they glide to lang's places, lang's content comes up in them */
 @view-transition{navigation:auto}
@@ -220,7 +219,7 @@ html.mo #app{position:relative;z-index:1} html.mo .hello h1 small,html.mo .hello
 .pfly div{position:absolute;display:flex;gap:2px;padding:4px;width:max-content} .pfly span{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 12px 0 10px;border-radius:11px;font:800 12px var(--ui);color:var(--mute);white-space:nowrap} .pfly svg{width:15px;height:15px;flex:none} .pfly .gold{background:#14110c;color:#e2cd9c} .pfly .gold svg{color:#c9ab6a}
 .me .plan{margin:0;padding:24px 28px 0;display:flex;flex-direction:column;align-items:stretch;gap:14px;flex:1;min-height:0;border-radius:0}
 .me .day{flex:none} .me .day h1{font-size:36px;letter-spacing:-.045em} .me .day p{font-size:13px;font-weight:600;margin-top:6px!important}
-.me .day .hardb,.me .day .hardb.wrb{display:inline-flex;margin:10px 4px 0 0}
+.me .day .hbs{display:flex;gap:6px;margin-top:10px;white-space:nowrap} .me .day .hardb,.me .day .hardb.wrb{display:inline-flex;margin:0} .me .day .hardb:nth-last-child(2),.me .day .hardb:nth-child(2){gap:5px;padding:0 8px 0 7px;font-size:11.5px;letter-spacing:-.015em}   /* never two rows */
 .me .tasks{flex:1;min-height:0;overflow:auto;scrollbar-width:none;gap:12px;margin:0 -10px;padding-bottom:14px;border-top:1px solid var(--line);padding-top:12px}
 .me .tasks::-webkit-scrollbar{display:none}
 .me .grp{gap:2px} .me .grp .gh{min-height:22px;padding:0 10px}
@@ -557,7 +556,7 @@ main.sxm{--z:1;--gut:max(16px,calc((100vw - 1408px) / 2))}
 :root[data-theme="dark"] .sx{--k-new:#5b8def;--k-back:#e0803c;--k-kan:#a77be8;--k-gram:#2fae8a;--k-phon:#bd8c26;--k-self:#bd8c26}
 /* the scrollbar: a quiet pill without a track and arrows */
 .sx::-webkit-scrollbar{width:14px} .sx::-webkit-scrollbar-track,.sx::-webkit-scrollbar-corner{background:transparent} .sx::-webkit-scrollbar-button{display:none;width:0;height:0} .sx::-webkit-scrollbar-thumb{border:4px solid transparent;border-radius:99px;background:color-mix(in srgb,var(--ink) 20%,transparent) padding-box;min-height:60px} .sx::-webkit-scrollbar-thumb:hover{background:color-mix(in srgb,var(--ink) 38%,transparent) padding-box}
-.sxhd{display:flex;align-items:center;justify-content:space-between;gap:20px;height:50px;padding:0 2px 12px}
+.sxhd{display:flex;align-items:center;justify-content:space-between;gap:20px;height:54px;margin-top:-4px;padding:0 2px 16px}
 .sxhd .rt{display:flex;align-items:center;gap:16px} .sxhd .seg button{flex:none;padding:0 14px} #axst{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:var(--mute);white-space:nowrap}
 .sxup{width:26px;height:26px;border-radius:50%;border:0;background:none;display:grid;place-items:center;color:var(--mute);transition:color .2s} .sxup:hover{color:var(--ink)} .sxup svg{width:13px;height:13px}
 .sx .card{border-radius:24px;box-shadow:0 24px 50px -38px rgba(0,0,0,.32);padding:24px 28px 22px;display:flex;flex-direction:column;position:relative;min-width:0}
@@ -622,7 +621,7 @@ main.sxm{--z:1;--gut:max(16px,calc((100vw - 1408px) / 2))}
 .x2.bt{margin-top:0} .x2 span i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px}
 .xnx b *{color:inherit!important;font-weight:700!important;font-size:inherit} .xnx b rt{display:none}
 @media (max-height:880px){.sxb{gap:11px;min-height:560px} .sxb .card{padding:13px 20px 12px} .sxb .v{font-size:30px;margin-top:6px} .xgh .v{font-size:42px!important;margin-top:8px} .xpl .s{margin-top:7px} .xnx a{padding:4px 10px} .xnx em{font-size:13px} .xs b,.x2 b{font-size:17px} .xgh .x2{gap:9px 20px}}
-@media (max-height:780px){.sxhd{height:42px} .sxb{height:calc(100vh - 72px - 42px - 16px);min-height:540px} .sx{padding-bottom:16px!important} .xnx a:nth-child(n+4){display:none} .xgh .ch{margin:6px 0 8px!important} .xgh .x2 div:nth-child(n+3){display:none} .sxb .sxw1{padding:14px 20px 12px!important}}
+@media (max-height:780px){.sxhd{height:46px} .sxb{height:calc(100vh - 72px - 42px - 16px);min-height:540px} .sx{padding-bottom:16px!important} .xnx a:nth-child(n+4){display:none} .xgh .ch{margin:6px 0 8px!important} .xgh .x2 div:nth-child(n+3){display:none} .sxb .sxw1{padding:14px 20px 12px!important}}
 @media (max-width:1320px){.sxb .xf7 b{font-size:21px} .sxb .xf7>div+div{padding-left:14px} .xrt td{padding-left:8px} .xkl{gap:4px 14px} .xhk b{font-size:24px!important} .xhk.xbg b{font-size:34px!important}}
 @media (max-height:880px){.sxb .xf7 b{font-size:22px} .xrt td b{font-size:16px} .xrt td u{height:4px;margin-top:4px} .xkl{gap:3px 20px} .xhk p{padding:3px 2px} .xhk b{font-size:25px!important} .xhk.xbg b{font-size:34px!important}}
 @media (max-height:780px){.xf7 em,.xrt td u{display:none} .xhk p{padding:1px 2px} .xhk b{font-size:21px!important;line-height:1.1} .xhk b.sm{font-size:14px!important;line-height:23px} .xhk span{margin-top:1px;font-size:11px}}
@@ -646,7 +645,7 @@ main.sxm{--z:1;--gut:max(16px,calc((100vw - 1408px) / 2))}
 .wide .cal2{--g:4px} @media (max-width:1400px){.board .top:not(.nogirl) .cal2{--g:2px}}
 .cal2 .cm span{font-size:9px;text-align:left;font-weight:700;color:var(--dim);letter-spacing:.04em;white-space:nowrap;height:11px;line-height:11px;overflow:visible}
 .cal2 .cg{grid-template-rows:repeat(7,auto);grid-auto-flow:column}
-.cal2 .cg i{aspect-ratio:1;border-radius:min(30%,6px);background:color-mix(in srgb,var(--ink) 5%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 9%,transparent);animation:pop .4s var(--ease) both}
+.cal2 .cg i{aspect-ratio:1;border-radius:min(30%,6px);background:color-mix(in srgb,var(--ink) 5%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 9%,transparent);animation:pop .95s var(--soft) both}   /* cell after cell (the owner did not like the whole field fading in, 23 Dec); starts and ends with the rest */
 .cg i.out{visibility:hidden} .cg i.miss{background:color-mix(in srgb,var(--bad) 24%,transparent);box-shadow:none}
 .cg i.l1{background:color-mix(in srgb,var(--ok) 32%,transparent);box-shadow:none} .cg i.l2{background:color-mix(in srgb,var(--ok) 56%,transparent);box-shadow:none}
 .cg i.l3{background:color-mix(in srgb,var(--ok) 80%,transparent);box-shadow:none} .cg i.l4{background:var(--ok);box-shadow:none}
@@ -660,6 +659,7 @@ main.sxm{--z:1;--gut:max(16px,calc((100vw - 1408px) / 2))}
 /* word lists: denser, with counts */
 .wct{padding:12px 18px 2px;font-size:12px;font-weight:700;color:var(--mute)} .wct b{color:var(--ink)}
 .say{cursor:pointer} .say:hover{text-decoration:underline dotted;text-underline-offset:3px}
+@media (prefers-reduced-motion:no-preference){.sx.go *{animation-delay:0s!important;animation-duration:1.5s!important;animation-timing-function:var(--soft)!important}}   /* statistics: together too */
 #app.still,#app.still *{animation:none!important} #app.still .pr,#app.still .pk{transition:none!important}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
@@ -803,11 +803,13 @@ body.sess nav{display:none} body.sess .pbar{top:env(safe-area-inset-top,0px)!imp
   nav{pointer-events:none} nav>*{pointer-events:auto}
   .sx,.gk,.tp3{--up:calc(20px + var(--navh) / var(--z));height:calc(100% + var(--up) + 20px);flex:none;margin-block:calc(-1 * var(--up)) -20px;padding-top:var(--up);scroll-padding-top:var(--up)} .gk,.tp3{padding-bottom:46px} .gk{height:calc(100% + var(--up));margin-bottom:0}
 }
+@media (min-width:861px){nav .hnav,nav .bw{position:relative;top:9px}}   /* the exact middle between the upper edge and the beginning of the page, 70px on every page: 16 | 38 | 16 (the owner, 23 Dec) */
 @media (min-width:1660px){nav .bw{transform:translateX(calc(-100% - 8px))}}   /* the name hangs left of the page: no card ever runs through it */
 @media (min-width:861px) and (max-width:1659.98px){nav .bw{height:38px;align-items:center;padding:0 14px;border:1px solid var(--line);border-radius:14px;background:var(--c1);box-shadow:0 12px 26px -20px rgba(0,0,0,.45)}}   /* no room beside the page: the name sits in the same pill as the panel, the cards run under both */
 /* Lang 2.0 (the owner only): the switch between lang and Lang 2.0, bottom right */
 .v2sw{position:fixed;right:max(12px,env(safe-area-inset-right,0px));bottom:max(12px,env(safe-area-inset-bottom,0px));z-index:60;display:flex;gap:2px;padding:2px;border-radius:10px;border:1px solid var(--line);background:var(--c2);box-shadow:var(--sh)}
-body:has(main.sxm) .v2sw{right:22px;bottom:4px;transform:scale(.8);transform-origin:100% 100%}   /* beside the scrollbar and under the word card */
+@media (max-height:740px){.tcol{gap:8px} .tcol>.card{padding-block:9px 8px} .tcol .n3{row-gap:5px} .tcol .n3 b{font-size:15px} .tcol .n3 span{margin-top:1px}}
+@media (min-width:861px) and (max-width:1532px){.board{height:clamp(500px,100vh - 182px,720px)}}   /* no room beside the page: the switch stands under the board. The same size on every page and as in 1.0 */
 .v2sw button{height:26px;padding:0 9px;border:0;border-radius:8px;background:none;font:800 10.5px/1 var(--display);letter-spacing:.04em;color:var(--mute)}
 .v2sw button[aria-pressed="true"]{background:var(--c1);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
 body.wfull .v2sw,body.sess .v2sw{display:none}   /* never over the question screen's buttons */

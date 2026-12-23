@@ -202,7 +202,7 @@ function painter(cv, lost) {
     field = tex(2, g.LINEAR_MIPMAP_LINEAR, g.CLAMP_TO_EDGE); g.texImage2D(g.TEXTURE_2D, 0, g.RG8, FW, FH, 0, g.RG, g.UNSIGNED_BYTE, W.px); g.generateMipmap(g.TEXTURE_2D); W.dirty = [0, 0, FW, FH];
     const dot = (unit, wrap, ...c) => { const t = tex(unit, g.LINEAR_MIPMAP_LINEAR, wrap); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, 1, 1, 0, g.RGBA, g.UNSIGNED_BYTE, new Uint8Array(c)); g.generateMipmap(g.TEXTURE_2D); return t; };
     live = dot(6, g.CLAMP_TO_EDGE, 0, 0, 0, 255); none = dot(7, g.CLAMP_TO_EDGE, 0, 0, 0, 128); sheet = dot(8, g.CLAMP_TO_EDGE, 0, 0, 0, 0); sea = dot(0, g.REPEAT, 32, 127, 178, 255); land = tex(1, g.LINEAR_MIPMAP_LINEAR, g.CLAMP_TO_EDGE); g.texImage2D(g.TEXTURE_2D, 0, g.R8, 1, 1, 0, g.RED, g.UNSIGNED_BYTE, new Uint8Array([0])); g.generateMipmap(g.TEXTURE_2D);
-    const get = (n, f, raw) => fetch(n + (n.endsWith('sea.webp') || n.endsWith('land.webp') ? '?v=' + (W.P.v || 2) : LIVE)).then(r => { if (!r.ok) throw 0; return r.blob(); }).then(b => createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: raw ? 'none' : 'premultiply' })).then(im => { f(im); im.close(); g.generateMipmap(g.TEXTURE_2D); lost(false); }).catch(() => {}), into = (unit, t, im, a = g.RGBA8, b = g.RGBA) => { g.activeTexture(g.TEXTURE0 + unit); g.bindTexture(g.TEXTURE_2D, t); g.texImage2D(g.TEXTURE_2D, 0, a, b, g.UNSIGNED_BYTE, im); };
+    const get = (n, f, raw) => { W.todo = (W.todo || 0) + 1; return fetch(n + (n.endsWith('sea.webp') || n.endsWith('land.webp') ? '?v=' + (W.P.v || 2) : LIVE)).then(r => { if (!r.ok) throw 0; return r.blob(); }).then(b => createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: raw ? 'none' : 'premultiply' })).then(im => { f(im); im.close(); g.generateMipmap(g.TEXTURE_2D); lost(false); }).catch(() => {}).then(() => { W.todo--; }); }, into = (unit, t, im, a = g.RGBA8, b = g.RGBA) => { g.activeTexture(g.TEXTURE0 + unit); g.bindTexture(g.TEXTURE_2D, t); g.texImage2D(g.TEXTURE_2D, 0, a, b, g.UNSIGNED_BYTE, im); };
     get(ROOT + 'sea.webp', im => into(0, sea, im)); get(BASE + 'land.webp', im => into(1, land, im, g.R8, g.RED)); get(BASE + 'live.webp', im => into(6, live, im), true); get(ROOT + 'things.webp', im => { into(8, sheet, im); });
    
   };
@@ -306,7 +306,7 @@ function view() {
   const [c1, c3] = el.querySelectorAll('canvas'), o = c3.getContext('2d'), $ = s => el.querySelector(s);
   let w = 0, h = 0, d = 1, x = WU / 2, y = HU / 2, z = HOME, aim = null, fly = null, raf = 0, last = 0, hold = null, full = false, slot = null, still = false, queue = [], flash = [], tid = 0, vx = 0, vy = 0, turn = 0, plates = [], inked = false, dead = false, mode = 'near', isle = null, tick = 0, drawn = 0, kept = false, seen = true, pause = 30, was = [0, 0, 0];
   try { const m = localStorage.getItem(KEY + '-view'); if (m === 'isle' || m === 'all') mode = m; } catch (e) {}
-  let alive = null; fetch(BASE + 'alive.json' + LIVE).then(r => r.json()).then(A => { alive = life(A, W, WU, HU); ask(); }).catch(() => {});
+  let alive = null, born = false; fetch(BASE + 'alive.json' + LIVE).then(r => r.json()).then(A => { alive = life(A, W, WU, HU); ask(); }).catch(() => {}).then(() => { born = true; });
   const pics = new Map(), G = painter(c1, off => { dead = off; if (off) pics.clear(); else ask(); });
   // pictures: asked when needed (and a little around), kept while fresh, shown with a short fade; one a frame goes to the video card, so nothing stutters
   let going = 0, line = [], sent = 0;
@@ -397,13 +397,13 @@ function view() {
   $('.big').onclick = () => grow(!full);
   addEventListener('keydown', e => { if (full && e.key === 'Escape') { e.stopImmediatePropagation(); grow(false); } }, true); addEventListener('hashchange', () => { if (full) grow(false); });
   document.fonts && Promise.all([document.fonts.load('800 20px Unbounded', 'N1–5'), document.fonts.load('800 12px Manrope', '1/2'), document.fonts.ready]).then(() => ask(), () => ask()); light();
-  return { el, get cam() { return { x, y, z, w, h, n: W.n, mode }; }, look(a) { free(); ({ x, y, z } = { x, y, z, ...a }); aim = null; fix(); ask(); }, show, air, get hour() { return hour; }, set hour(v) { hour = v; ask(); }, busy: () => going + line.length + W.busy.size + queue.length + (fly ? 1 : 0) + [...pics.values()].filter(p => p.bm).length,
+  return { el, lang: ID, get cam() { return { x, y, z, w, h, n: W.n, mode }; }, look(a) { free(); ({ x, y, z } = { x, y, z, ...a }); aim = null; fix(); ask(); }, show, air, get hour() { return hour; }, set hour(v) { hour = v; ask(); }, loading: () => !born || W.todo > 0 || going + line.length > 0 || [...pics.values()].some(p => p.bm || p.im && performance.now() - p.t < 320), wake() { const q = queue[0], s = q ? q[1] - performance.now() - 500 : 0; if (s > 1e8) { queue.forEach(e => e[1] -= s); ask(); } }, busy: () => going + line.length + W.busy.size + queue.length + (fly ? 1 : 0) + [...pics.values()].filter(p => p.bm).length,
     put(s, n) { slot = s; if (!full && el.parentNode !== s) s.replaceChildren(el); ro.observe(el); let old = 0; try { old = +localStorage.getItem(KEY) || 0; localStorage.setItem(KEY, n); } catch (e) {} n = clamp(n, 0, W.total);
       if (!V.ready || n < W.n) { const from = old && old < n && n - old < 400 ? old : n; queue = []; W.reset(from); V.ready = 1; if (w && mode) place(); }
-      chip(); size(); if (n > W.n + queue.length) { const from = W.n + queue.length, t = performance.now() + 900, gap = Math.min(140, 3200 / (n - from)); for (let i = from; i < n; i++) queue.push([i, t + (i - from) * gap]); } ask(); } };
+      chip(); size(); if (n > W.n + queue.length) { const from = W.n + queue.length, t = performance.now() + 900 + (V.later?.() ? 1e9 : 0) /* the picture still lies over the map: the new cells wait for wake() */, gap = Math.min(140, 3200 / (n - from)); for (let i = from; i < n; i++) queue.push([i, t + (i - from) * gap]); } ask(); } };
 }
-return { mount: async (slot, n) => { await load(); if (!slot.isConnected) return; V ??= view(); V.put(slot, n); return V; }, get view() { return V; }, get world() { return W; } };
+return { mount: async (slot, n, later) => { await load(); if (!slot.isConnected) return; V ??= view(); V.later = later; V.put(slot, n); return V; }, get view() { return V; }, get world() { return W; } };
 }
 const ALL = {}; let now = 'ja'; const get = id => ALL[id] ??= World(id);
-window.LangWorld = { mount: (slot, n, id = 'ja') => { now = id; return get(id).mount(slot, n); }, get view() { return ALL[now]?.view || null; }, get world() { return ALL[now]?.world || null; } }; window.JaWorld = window.LangWorld;
+window.LangWorld = { mount: (slot, n, id = 'ja', later) => { now = id; return get(id).mount(slot, n, later); }, get view() { return ALL[now]?.view || null; }, get world() { return ALL[now]?.world || null; } }; window.JaWorld = window.LangWorld;
 })();

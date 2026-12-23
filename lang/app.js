@@ -150,7 +150,7 @@ function lexRows(lang){
     R.push({id: 'a2', t: 'Anki · новые слова', man: !A, go: '#words', done: A?.days ? left === 0 : !owed.length, note: left ? 'осталось ' + left : 'готово'});
   } else {
     const w = S.wk?.[lang], cd = planCur(lang), left = w ? Math.max(0, wordNeed(lang, cd) - w.since) : null;
-    R.push({id: 'a2', t: w ? `Anki · новые слова · день ${cd}` : 'Anki · новые слова', man: !w, go: '#words', done: w ? left === 0 : tickOn(lang, 'a2'), note: w ? (left ? 'осталось ' + left : 'готово') : ''});
+    R.push({id: 'a2', t: 'Anki · новые слова', man: !w, go: '#words', done: w ? left === 0 : tickOn(lang, 'a2'), note: w ? (left ? 'осталось ' + left : 'готово') : ''});
     if (lang === 'ja' && A && t.jaK) R.push({id: 'a3', t: `Anki · ${t.jaK} ${pl(t.jaK, 'новый кандзи', 'новых кандзи', 'новых кандзи')}`, done: A.kIntro >= t.jaK, note: A.kIntro >= t.jaK ? 'готово' : 'осталось ' + (t.jaK - A.kIntro)});
   }
   return R;
@@ -209,6 +209,7 @@ let QUIET = false;   // true while a refresh repaints the page the user is alrea
 /* a background redraw (cloud sync every 15 s, Anki) keeps every scroll position: the word list must not jump to the top */
 const SCR = '.list,.panel,.gk,.st,.fly';
 const refresh = () => {
+  const left = introEnd - performance.now(); if (left > 0 && $('.jah')) { clearTimeout(introT); introT = setTimeout(() => refresh(), left + 20); return; }   // never into the middle of the animations
   const els = () => [document.documentElement, document.body, ...app.querySelectorAll(SCR)];   // the page itself may scroll as html or as body
   const sc = els().map(e => e.scrollTop), hash = location.hash;
   QUIET = true; try { route(true); } finally { QUIET = false; }
@@ -222,7 +223,7 @@ function show(html, cls = '', after, sec = ''){
   lastHtml = html; lastCls = cls;
   let painted = false;
   const paint = () => { if (painted) return; painted = true; const hn = $('.hnav'), nv = $('nav'); if (hn.parentNode !== nv) nv.insertBefore(hn, nv.lastElementChild);
-    app.className = cls; app.classList.toggle('still', QUIET); app.innerHTML = html; const slot = $('#hslot'); if (slot) slot.appendChild(hn); document.body.classList.toggle('athome', !!slot); after?.(); };
+    const girl = (QUIET || app.classList.contains('wait')) && $('.peek'); app.className = cls; app.classList.toggle('still', QUIET); app.innerHTML = html; if (girl) { const g = $('.peek'); if (g && g.className === girl.className) g.replaceWith(girl); }   /* the same picture element stays: a new one would blink */ const slot = $('#hslot'); if (slot) slot.appendChild(hn); document.body.classList.toggle('athome', !!slot); after?.(); };
   if (QUIET) return paint();   // a background redraw: no cross-fade, no animations
   if (first || !document.startViewTransition || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) { first = false; return paint(); }
   try { const vt = document.startViewTransition(paint); vt.updateCallbackDone?.catch(paint); vt.finished?.catch(() => {}); vt.ready?.catch(() => {}); } catch (e) { paint(); }
@@ -254,7 +255,7 @@ function homePlan(lang){
   const row = x => `<div class="task ${x.done ? 'done' : ''}" ${x.go ? `data-go="${x.go}"` : ''}><button class="chk" data-k="${x.id}" data-d="${x.d || ''}" ${x.man ? '' : 'disabled'} aria-label="${esc(x.t)}">${I.chk}</button><b>${esc(x.t)}</b><span class="r">${x.note ? `<span>${x.note}</span>` : ''}${(x.links || []).map(([u, l]) => `<a class="mini" href="${esc(u)}" target="_blank" rel="noopener">${l}</a>`).join('')}</span></div>`;
   const ph = lang === 'zh' ? phonRows() : [];
   return `<section class="plan" aria-label="Сегодня">
-    <div class="day"><h1 class="num">День ${cur}<span>/${LP()[lang].days}</span></h1><p class="mute" style="margin-top:8px">${P.date}${debt > 0 ? ` · <span class="tbad">долг ${debt} ${pl(debt, 'день', 'дня', 'дней')}</span>` : ''}</p>${hardBtn(lang)}${lang === 'zh' ? writeBtn() : ''}
+    <div class="day"><h1 class="num">День ${cur}<span>/${LP()[lang].days}</span></h1><p class="mute" style="margin-top:8px">${P.date}${debt > 0 ? ` · <span class="tbad">долг ${debt} ${pl(debt, 'день', 'дня', 'дней')}</span>` : ''}</p><div class="hbs">${hardBtn(lang)}${lang === 'zh' ? writeBtn() : ''}</div>
 </div>
     <div class="tasks">${ph.length ? `<div class="grp"><div class="gh"><span class="eye">фонетика</span></div>${ph.map(row).join('')}</div>` : ''}
       <div class="grp"><div class="gh"><span class="eye">лексика</span></div>${lexRows(lang).map(row).join('')}</div>
@@ -263,10 +264,10 @@ function homePlan(lang){
         : `<div class="task done"><span class="chk">${I.chk}</span><b>Грамматика готова</b><span class="r"><span>${learnedN(lang)} из ${gTopics(lang).length}</span></span></div>`}</div></div></section>`;
 }
 /* the world: one started word = one open cell; the script comes only when it is needed */
-const WORLD = '/lang/world/', WORLD_V = 56; let worldP = null; const worldJs = () => worldP ??= new Promise((ok, no) => { const c = document.createElement('script'); c.src = WORLD + 'world.js?v=' + WORLD_V; c.onload = ok; c.onerror = no; document.head.append(c); });
+const WORLD = '/lang/world/', WORLD_V = 57; let worldP = null; const worldJs = () => worldP ??= new Promise((ok, no) => { const c = document.createElement('script'); c.src = WORLD + 'world.js?v=' + WORLD_V; c.onload = ok; c.onerror = no; document.head.append(c); });
 function world(lang = S.lang){
   const s = $('#wslot'); if (!s || lang === 'ja' && !JA || lang === 'de' && !DE || !s.offsetWidth) return;   // hidden in a narrow window: comes with the resize
-  worldJs().then(() => LangWorld.mount(s, wordStats(lang).known, lang)).then(v => { if (!v) return; if (COVER) uncover(v); if (wantMap) { wantMap = false; growMap(v); } }).catch(() => { worldP = null; });
+  worldJs().then(() => LangWorld.mount(s, wordStats(lang).known, lang, () => !!COVER)).then(v => { if (!v) return; if (COVER) uncover(v); else v.wake(); if (wantMap) { wantMap = false; growMap(v); } }).catch(() => { worldP = null; });
 }
 /* The way from cave (22 Dec, the owner: «просто cave и моментально картинка lang»). Every visit to the home page leaves a picture of it in this browser
    (lcm-shot-<language>: its HTML and the drawn map); script #boot puts it up before the first paint, the real page takes its place without a change. */
@@ -275,13 +276,18 @@ const SHOT_V = window.LB?.v || '';
 function coverMap(){ const s = $('#wslot'); if (!COVER || !s) return; coverJw ??= window.LB.jw; s.before(COVER); s.classList.add('cover'); if (coverJw && !s.firstChild) s.append(coverJw); }
 function uncover(v){ const t0 = Date.now(), c0 = COVER; let n = 0; const go = () => { if (!COVER || COVER !== c0) return; if (document.prerendering) return document.addEventListener('prerenderingchange', () => setTimeout(go, 60), {once: true});
     if ($('.bfly') || document.documentElement.classList.contains('mo')) { n = 0; return setTimeout(go, 60); }
-    if ((v.busy?.() || n < 3) && Date.now() - t0 < 5000 + (window.LB.act || 0)) { n = v.busy?.() ? 0 : n + 1; return setTimeout(go, 40); }
+    if ((v.loading() || n < 3 || introEnd > performance.now()) && Date.now() - t0 < (c0.src ? 20000 : 9000) + (window.LB.act || 0)) { n = v.loading() ? 0 : n + 1; return setTimeout(go, 40); }
     const s = $('#wslot'), c = COVER; COVER = coverJw = null; if (!s) return c.remove(); s.classList.add('lit');
-    Promise.all($$('canvas', s).flatMap(x => x.getAnimations()).map(a => a.finished.catch(() => {}))).then(() => { c.remove(); s.classList.remove('cover', 'lit'); }); }; go(); }   // the picture goes when the living map has really come up, not by the clock
+    Promise.all($$('canvas', s).flatMap(x => x.getAnimations()).map(a => a.finished.catch(() => {}))).then(() => { c.remove(); s.classList.remove('cover', 'lit'); v.wake(); }); }; go(); }   // the picture goes when the living map has really come up, not by the clock
 /* the other language: its last picture of the map stands in the card at once, the living map takes its place when it is ready */
-async function coverFrom(k){ COVER = coverJw = null; if (window.LB) window.LB.jw = null; let s = null; try { s = JSON.parse(localStorage.getItem('lcm-shot-' + k)); } catch (e) {}
-  const t = s && s.v === SHOT_V && s.html ? new DOMParser().parseFromString(s.html, 'text/html') : null, im = t?.querySelector('.mshot'), jw = t?.querySelector('.wslot .jw'), c = im ? document.importNode(im, true) : document.createElement('div'); if (!im) c.className = 'mshot blank'; else await Promise.race([c.decode().catch(() => {}), new Promise(r => setTimeout(r, 200))]);
-  return () => { COVER = c; coverJw = im && jw ? document.importNode(jw, true) : null; }; }
+function coverOf(k){ let s = null; try { s = JSON.parse(localStorage.getItem('lcm-shot-' + k)); } catch (e) {}   // a picture of an older version of the page is good enough for the map
+  const t = s && s.html ? new DOMParser().parseFromString(s.html, 'text/html') : null, im = t?.querySelector('.mshot'), jw = t?.querySelector('.wslot .jw'), c = im ? document.importNode(im, true) : document.createElement('div'); if (!im) c.className = 'mshot blank';
+  if (im && s.css && !$('#jw-css,#jw-css0')) { const e = document.createElement('style'); e.id = 'jw-css0'; e.textContent = s.css; document.head.append(e); }   // the look of its buttons, before world.js brings it
+  return {k, im, set: () => { COVER = c; coverJw = im && jw ? document.importNode(jw, true) : null; }, seen: () => im ? Promise.race([c.decode().catch(() => {}), new Promise(r => setTimeout(r, 200))]) : null}; }
+let PRE = null;   // the picture made ready while the page was loading
+const coverNow = k => { const p = PRE?.k === k ? PRE : coverOf(k); PRE = null; return p.set; };
+const mapHere = k => { const v = window.LangWorld?.view; return !!v && v.lang === k && v.cam.w > 0 && !v.loading(); };   // the living map is ready: it needs no picture
+async function coverFrom(k){ COVER = coverJw = null; if (window.LB) window.LB.jw = null; const p = coverOf(k); await p.seen(); return p.set; }
 let holdWorld = false;   // while the cards are moving the map is not built: it would take the frames
 function shotLater(ms = 4000){ clearTimeout(shotT); shotT = setTimeout(takeShot, ms); }
 function takeShot(){
@@ -314,22 +320,23 @@ function tcol(lang){
   const kinds = [['Anki', all('anki')], ['граммат.', all('gram')], [lang === 'zh' ? 'фонетика' : 'слова', lang === 'zh' ? all('phon') : all('self')]];
   return `<a class="card lqk" id="lqk" href="#lq">${lqHtml}</a><div class="tcol">
     <a class="card wk" href="#stats" data-st="t" aria-label="Неделя и сегодня" title="В среднем ${Math.round(sum / 420)} мин в день"><div class="n3">${n3(un(T ? T[0] : on?.rated), 'ответов')}${n3(un(ok(T), '%'), 'верно')}${n3(un(gone), 'новых')}</div>
-      <div class="bs">${v.map((x, i) => `<i class="${i === 6 ? 't' : x ? '' : 'z'}" style="height:${hh(x)}%;animation-delay:${200 + i * 45}ms" title="${d7[i].slice(8)}.${d7[i].slice(5, 7)} · ${Math.round(x / 60)} мин"></i>`).join('')}<em style="--h:${hh(v[6])}">${Math.round(v[6] / 60)} м</em></div><div class="ds">${d7.map((d, i) => `<span${i === 6 ? ' class="t"' : ''}>${'вс пн вт ср чт пт сб'.split(' ')[new Date(d + 'T12:00:00').getDay()]}</span>`).join('')}</div></a>
+      <div class="bs">${v.map((x, i) => `<i class="${i === 6 ? 't' : x ? '' : 'z'}" style="height:${hh(x)}%" title="${d7[i].slice(8)}.${d7[i].slice(5, 7)} · ${Math.round(x / 60)} мин"></i>`).join('')}<em style="--h:${hh(v[6])}">${Math.round(v[6] / 60)} м</em></div><div class="ds">${d7.map((d, i) => `<span${i === 6 ? ' class="t"' : ''}>${'вс пн вт ср чт пт сб'.split(' ')[new Date(d + 'T12:00:00').getDay()]}</span>`).join('')}</div></a>
     <a class="card" href="#stats" data-st="w" aria-label="Слова"><div class="hd"><b>Слова</b><span>${txN(st.length)}</span></div><div class="sp"><i style="--v:${nk};--c:var(--ink)"></i><i style="--v:${nl};--c:var(--mute)"></i><i style="--v:${nn};--c:var(--line)"></i></div>
       <div class="n3">${n3(txN(nk), 'знаю')}${n3(txN(nl), 'учу')}${n3(txN(w.b - w.n), w.next ? 'до ' + w.next : 'до конца')}</div><div class="n3 low">${n3(txN(nn), 'не начато')}${n3(un(A?.mat), '21+ дней')}${n3(un(pace, '', 1), 'в день')}</div></a>
     <a class="card" href="#stats" data-st="t" aria-label="Всего"><div class="hd"><b>Всего</b><span>${h2(kinds.reduce((a, k) => a + k[1], 0), 1)} ч</span></div><div class="n3">${kinds.map(k => n3(un(k[1] / 3600, 'ч', 1), k[0])).join('')}</div>
       <div class="n3">${n3(days.length, 'занятий')}${n3(un(keep, '%'), 'удержание')}${n3(un(best / 60, 'м'), 'рекорд')}</div></a></div>`;
 }
 /* the LQ (site40/lq): his own languages are kept in the settings (they sync); the three of the site count themselves by the words he knows */
-const LQ = '/lang/lq/', LQ_V = 3; let lqP = null;
+const LQ = '/lang/lq/', LQ_V = 7; let lqP = null;
 const LQ0 = [{id: 'ru', lv: 'nat'}, {id: 'uk', lv: 'nat'}, {id: 'en', lv: 'C1'}, {id: 'de', lv: 'auto'}, {id: 'ja', lv: 'auto'}, {id: 'zh', lv: 'auto'}];
-const lqRows = () => Array.isArray(S.settings.lq) && S.settings.lq.length ? S.settings.lq : LQ0;
+const lqMine = () => { if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return true; try { const O = '6cb182ec-1141-4d99-bff6-c6c9aa7941f2', t = JSON.parse(localStorage.getItem('sb-esaapwjyheyfmxcsndjf-auth-token') || 'null'), m = JSON.parse(localStorage.getItem('cave-self') || 'null'); return t?.user?.id === O || m?.uid === O; } catch (e) { return false; } };   // his own languages are shown to him only, anyone else starts with the three of the site
+const lqRows = () => Array.isArray(S.settings.lq) && S.settings.lq.length ? S.settings.lq : lqMine() ? LQ0 : LQ0.slice(3);
 const lqWords = () => { const k = a => (a || []).filter(x => x && x !== 'new' && x !== 'learning').length; return {de: k(DE?.words.map(w => w.s)), ja: k(JA?.words.map(w => w.s)), zh: k(WORDS.map(stZh))}; };
 const lqLib = () => lqP ??= Promise.all([loadJa(), loadDe(), new Promise((ok, no) => { const c = document.createElement('script'); c.src = LQ + 'lq.js?v=' + LQ_V; c.onload = ok; c.onerror = no; document.head.append(c); })]).catch(e => { lqP = null; throw e; });
 let lqHtml = window.LB?.lqk || '';
 /* the page opened anew: the dot walks along the curve to where he stands (not on the way from cave, there the card comes with its picture). A redraw on the way goes on from the same moment */
-let lqRun = window.LB?.from || calm() ? 0 : -1;
-const lqCard = () => { const el = $('#lqk'); if (el && el.offsetWidth) lqLib().then(() => LangLQ.card(el, lqRows(), lqWords())).then(() => { if (!el.isConnected) return; lqHtml = el.innerHTML; if (lqRun < 0) lqRun = performance.now() + 350; if (lqRun) LangLQ.run(el, lqRun); }).catch(() => {}); };
+let lqRun = 0;   // the moment when everything on the page started
+const lqCard = () => { const el = $('#lqk'); if (el && el.offsetWidth) return lqLib().then(() => LangLQ.card(el, lqRows(), lqWords())).then(() => { if (!el.isConnected) return; lqHtml = el.innerHTML; if (lqRun > 0) window.LB.lqRun(el, lqRun); }).catch(() => {}); };
 let lqFit = null;
 function lqPage(){
   show('<div class="lqpg"></div>', 'axwide', () => { const el = $('.lqpg'); lqLib().then(() => LangLQ.page(el, {rows: lqRows(), words: lqWords(), way: id => { const w = wayOf(id); return w.lv + ', ' + txN(lqWords()[id]) + ' слов'; }, save: r => { S.settings.lq = r.map(x => ({id: x.id, lv: x.lv})); S.setAt = Date.now(); persist(); }})).then(f => lqFit = f).catch(() => { el.innerHTML = '<p class="mute" style="text-align:center;margin-top:20vh">Не удалось загрузить LQ. Обновите страницу.</p>'; }); });
@@ -342,9 +349,18 @@ function fitQ(){
   const bot = g.getBoundingClientRect().bottom; ts.forEach(t => { if (t.getBoundingClientRect().bottom > bot + 1) t.style.display = 'none'; });
 }
 addEventListener('resize', () => { fitQ(); lqCard(); if (location.hash === '#lq') lqFit?.(); if ($('#wslot') && !$('#wslot .jw') && !window.LangWorld?.view?.el.classList.contains('full')) world(); });
+/* one moment for all that moves: rings, numbers, calendar, bars, LQ and the girl wait (at most .7 s) for the slowest of them and start in the same frame; a background redraw waits until they have ended */
+let introEnd = 0, introT = 0; const MOVE = window.LB.MOVE;
+function together(){
+  const root = $('.jah'), im = $('.peek img'), pk = $('.pk'); app.classList.add('wait'); lqRun = -1; introEnd = performance.now() + 700 + MOVE;
+  const start = () => { if (!root.isConnected) return; if (document.prerendering) return document.addEventListener('prerenderingchange', start, {once: true});
+    requestAnimationFrame(() => { if (!root.isConnected) return; lqRun = window.LB.play(); introEnd = window.LB.end; setTimeout(() => { if (root.isConnected && !holdWorld) world(); }, MOVE + 60);   // under its picture the living map is built only now: it would take the frames
+      }); };
+  Promise.race([Promise.all([lqCard(), im?.decode?.().catch(() => {})]), new Promise(r => setTimeout(r, 700))]).then(start, start);
+}
 function home(){
   const lang = S.lang, t = today(), tod = dayT(t), yes = dayT(addDays(t, -1)), tot = Object.keys(S.time).reduce((a, k) => a + dayT(k), 0), W = wordStats(lang);
-  const ring = (v, max, lab, to) => { const r = 70, C = 2 * Math.PI * r; return `<a class="ring" href="#${to}"><svg viewBox="0 0 156 156"><circle class="tr" cx="78" cy="78" r="${r}"/><circle class="pr" cx="78" cy="78" r="${r}" stroke-dasharray="${C}" stroke-dashoffset="${C}" data-to="${C * (1 - Math.min(1, v / max))}"/></svg><div class="c"><b class="num" data-count="${v}">0</b>${lab ? `<small>${lab}</small>` : ''}</div></a>`; };
+  const ring = (v, max, lab, to) => { const r = 70, C = 2 * Math.PI * r; return `<a class="ring" href="#${to}"><svg viewBox="0 0 156 156"><circle class="tr" cx="78" cy="78" r="${r}"/><circle class="pr" cx="78" cy="78" r="${r}" stroke-dasharray="${C}" stroke-dashoffset="${C}" data-to="${C * (1 - Math.min(1, v / max))}"/></svg><div class="c"><b class="num" data-count="${v}">${v}</b>${lab ? `<small>${lab}</small>` : ''}</div></a>`; };
   const hr = new Date().getHours(), hi = hr < 5 ? 'Доброй ночи' : hr < 12 ? 'Доброе утро' : hr < 18 ? 'Добрый день' : 'Добрый вечер', dd = new Date();
   show(`<div class="stack jah">
     <header class="hello"><h1><small>${hi}.</small>${LANGS[lang]}</h1><div class="today">${dd.toLocaleDateString('ru', {weekday: 'long'})}, <b>${dd.toLocaleDateString('ru', {day: 'numeric', month: 'long'})}</b><div id="hslot"></div></div></header>
@@ -360,13 +376,10 @@ function home(){
       ${tcol(lang)}
     </div>${akCode || !SITE ? '' : '<button class="sybar">Синхронизация с другим устройством не настроена · <u>ввести код</u></button>'}</div>`, 'home', () => {
     if (app.classList.contains('still')) { $$('.pr').forEach(c => c.style.strokeDashoffset = c.dataset.to); $$('[data-count]').forEach(el => el.textContent = el.dataset.count); }
-    else setTimeout(() => {
-      $$('.pr').forEach(c => c.style.strokeDashoffset = c.dataset.to);
-      $$('[data-count]').forEach(el => { const to = +el.dataset.count, t0 = performance.now(); const f = n => { const p = Math.min(1, (n - t0) / 1100); el.textContent = Math.round(to * (1 - Math.pow(1 - p, 3))); if (p < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); });
-    }, 180);
-    fitQ(); coverMap(); if (!holdWorld) world(lang); lqCard(); shotLater();
+    else together();
+    fitQ(); if (!COVER && !holdWorld && !mapHere(lang)) coverNow(lang)(); coverMap(); const later = COVER && !wantMap && !app.classList.contains('still') && !calm(); if (!holdWorld && !later) world(lang); if (app.classList.contains('still')) lqCard(); shotLater();
     const tp = $('.top'); let pim = $('.peek img'), pk = $('.pk');
-    if (pk) { if (app.classList.contains('still')) pk.classList.add('up'); else reveal(pk, pim); }
+    if (pk) { if (app.classList.contains('still')) pk.classList.add('up'); }   // otherwise together() shows her
     if (tp && pim && matchMedia('(hover:hover)').matches) { tp.onmousemove = e => { const r = tp.getBoundingClientRect(); pim.style.setProperty('--px', ((e.clientX - r.left) / r.width - .5) * -10 + 'px'); pim.style.setProperty('--py', ((e.clientY - r.top) / r.height - .5) * -6 + 'px'); };
       tp.onmouseleave = () => { pim.style.setProperty('--px', '0px'); pim.style.setProperty('--py', '0px'); }; }
     $$('.chk[data-k]').forEach(b => b.onclick = e => { e.stopPropagation(); if (b.disabled) return; const k = b.dataset.k, d = +b.dataset.d; let on;
@@ -1276,7 +1289,7 @@ function calHtml(){
     if (ds === (cur || t)) cls += ' cur';
     if (ds === EASTER) { cls += ' eas'; tip += ' · пасхальные каникулы'; }
     if (ds === EXAM) { cls += ' exam'; tip += ' · экзамен'; }
-    cells += `<i class="${cls}" style="animation-delay:${wk * 12 + dow * 6}ms" title="${tip}"></i>`;
+    cells += `<i class="${cls}" style="animation-delay:${Math.min(550, wk * 19 + dow * 7)}ms" title="${tip}"></i>`;
   }
   return `<div class="cal2" aria-label="Календарь до 1 июня" style="--wk:${wk}"><div class="cm">${months}</div><div class="cg">${cells}</div></div>`;
 }
@@ -2098,8 +2111,11 @@ Promise.all(['/l/data/plan.json', '/l/data/words.json', '/l/data/lessons.json', 
   .then(([p, w, l, pin, am, zt]) => { PLAN = p; WORDS = w.words; LES = l.lessons; PIN = pin; AMAP = am; buildZT(zt);
     const need = S.lang === 'ja' ? [loadJa(), loadJg()] : S.lang === 'de' ? [loadDe(), loadDg()] : [];   // the language on screen loads before the first paint
     migrateTime(); phonPast(); try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {}
+    if (!FROM) { if (!COVER) { PRE = coverOf(S.lang); need.push(PRE.seen()); } if (/^#?(home)?$/.test(location.hash) && innerWidth > 860) { worldJs().catch(() => {}); lqLib().catch(() => {}); } }
     if (FROM) need.push(Promise.race([Promise.all([lqLib(), worldJs()]), new Promise(r => setTimeout(r, 1800))]));   // its pieces first, so nothing comes in later
-    Promise.all(need).catch(() => {}).then(() => window.LB?.stop ? window.LB.air : 0).then(() => { if (FROM && /^#?(home)?$/.test(location.hash)) { QUIET = true; try { route(); } finally { QUIET = false; } first = false; window.LB.panel?.(); } else route(); loadChars(); loadJa(); loadDe(); const sync = () => { akSync(); stSync(); };
+    if (window.LB?.shown) need.push(window.LB.shown);
+    const atHome = () => /^#?(home)?$/.test(location.hash), left = () => { introEnd = window.LB.end; const ms = introEnd - performance.now(); return ms > 0 && atHome() ? new Promise(r => { setTimeout(r, ms); addEventListener('hashchange', r, {once: true}); }) : 0; };
+    Promise.all(need).catch(() => {}).then(() => window.LB?.stop ? window.LB.air : 0).then(left).then(() => { if ((FROM || window.LB.end) && atHome()) { QUIET = true; try { route(); } finally { QUIET = false; } first = false; if (FROM) window.LB.panel?.(); } else route(); loadChars(); loadJa(); loadDe(); const sync = () => { akSync(); stSync(); };
       if (document.prerendering) document.addEventListener('prerenderingchange', () => setTimeout(sync, 900), {once: true}); else if (FROM) setTimeout(sync, 700); else sync(); /* a page that was not prepared ahead is ready in the middle of the flight: it draws itself only when the cards have landed; cave prepares three pages ahead: Anki is asked only by the one that is opened, when its panel has settled */ }); })
   .catch(() => { app.innerHTML = '<p class="mute" style="text-align:center;margin-top:30vh">Не удалось загрузить данные. <a href="#" onclick="location.reload();return false" style="color:var(--ink);text-decoration:underline;text-underline-offset:3px">Обновить страницу</a></p>'; });
 })();

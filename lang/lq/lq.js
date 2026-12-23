@@ -31,17 +31,8 @@ async function card(el, rows, words) {
   await load(); if (!el.isConnected) return; const o = full(norm(rows, words)), w = el.clientWidth, h = el.clientHeight;
   el.innerHTML = `<div class="lt"><span>LQ</span><b>${Math.round(o.lq)}</b></div><div class="lp"><b>${pc(1 - o.u)}</b>людей ниже</div>${bell(w, Math.max(84, h - 88), o)}`;
   el.lqd = {w, h: Math.max(84, h - 88), lq: o.lq, x1: Math.max(156, Math.min(200, o.lq + 14))};
+  el.querySelector('svg').dataset.d = JSON.stringify(el.lqd);   // for the walk of the dot, LB.lqRun in v2.html
   el.setAttribute('aria-label', `LQ ${Math.round(o.lq)}, выше, чем у ${pc(1 - o.u)} людей`);
-}
-/* the dot walks from the beginning of the curve to his place, the field behind it fills, the numbers count with it. t0 = when it starts; called again after a redraw it goes on */
-function run(el, t0) {
-  const d = el.lqd, sv = el.querySelector('svg'), T = 1700; if (!d || !sv || performance.now() > t0 + T) return;
-  const x0 = 52, b = d.h - 19, X = v => (v - x0) / (d.x1 - x0) * d.w, Y = v => b - Math.exp(-(((v - 100) / 15) ** 2) / 2) * (b - 8), me = X(d.lq), my = Y(d.lq), q = c => sv.querySelector(c), n = el.querySelector('.lt b'), p = el.querySelector('.lp b'), end = [n.textContent, p.textContent];
-  const ease = t => t < .5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2, erf = z => { const t = 1 / (1 + .3275911 * Math.abs(z)), r = 1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - .284496736) * t + .254829592) * t * Math.exp(-z * z); return z < 0 ? -r : r; }, below = v => (1 + erf((v - 100) / 15 / Math.SQRT2)) / 2, top = +end[1].replace('%', '') / 100 / below(d.lq);
-  const N = 60, V = Array.from({length: N + 1}, (_, i) => x0 + (d.lq - x0) * ease(i / N)), an = (e, k) => { const a = e.animate(V.map(k), {duration: T, fill: 'backwards'}); a.currentTime = performance.now() - t0; };
-  q('.lm').style.cssText = `transform-box:view-box;transform-origin:${me}px ${b}px`;
-  an(q('.ld'), v => ({transform: `translate(${X(v) - me}px,${Y(v) - my}px)`})); an(q('.lm'), v => ({transform: `translateX(${X(v) - me}px) scaleY(${(b - Y(v) + 16) / (b - my + 16)})`})); an(q('.la'), v => ({clipPath: `polygon(0px -20px,${X(v)}px -20px,${X(v)}px ${d.h}px,0px ${d.h}px)`}));
-  const tick = () => { if (!n.isConnected) return; const t = (performance.now() - t0) / T; if (t >= 1) { n.textContent = end[0]; p.textContent = end[1]; return; } const v = x0 + (d.lq - x0) * ease(Math.max(0, t)); n.textContent = Math.round(v); p.textContent = (below(v) * top * 100).toFixed(1).replace(/\.0$/, '') + '%'; requestAnimationFrame(tick); }; tick();
 }
 /* the page */
 const TIER = [[0, 'Монолингв'], [95, 'Билингв'], [112, 'Мультилингв'], [127, 'Полиглот'], [147, 'Гиперполиглот'], [165, 'Меццофанти']], REG = [['ua', 'Украина'], ['eu', 'Европа'], ['na', 'США, Канада, Британия, Австралия'], ['cn', 'Китай'], ['ea', 'Япония, Корея, Тайвань'], ['in', 'Индия'], ['af', 'Африка южнее Сахары'], ['la', 'Латинская Америка']];
@@ -71,5 +62,5 @@ async function page(el, st) {   // st: {rows, words, save(rows), way(id)}
   const erfc = x => { const z = Math.abs(x), t = 1 / (1 + .5 * z), r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (.37409196 + t * (.09678418 + t * (-.18628806 + t * (.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-.82215223 + t * .17087277))))))))); return x >= 0 ? r : 2 - r; };
   draw(); return () => draw.put?.();
 }
-window.LangLQ = {card, run, page, load};
+window.LangLQ = {card, page, load};
 })();

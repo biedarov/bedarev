@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
-<script>(function(){var O='6cb182ec-1141-4d99-bff6-c6c9aa7941f2',ok=false;try{var t=JSON.parse(localStorage.getItem('sb-esaapwjyheyfmxcsndjf-auth-token')||'null'),m=JSON.parse(localStorage.getItem('cave-self')||'null');ok=!!((t&&t.user&&t.user.id===O)||(m&&m.uid===O))}catch(e){}if(!ok){document.documentElement.style.visibility='hidden';location.replace('/cave/')}})()</script>
+<script>(function(){var ok=false;try{var g=function(k){return JSON.parse(localStorage.getItem(k)||'null')},t=g('sb-esaapwjyheyfmxcsndjf-auth-token'),m=g('cave-self'),c=g('cave-sites'),O='6cb182ec-1141-4d99-bff6-c6c9aa7941f2';ok=!!((t&&t.user&&(t.user.id===O||(c&&c.uid===t.user.id&&c.sites&&c.sites.indexOf('lang')>=0)))||(m&&m.uid===O))}catch(e){}if(!ok){document.documentElement.style.visibility='hidden';location.replace('/cave/')}})()</script>
 <script id="early">try{document.documentElement.dataset.theme=(JSON.parse(localStorage.getItem('lcm40-state-v2')||'{}').settings||{}).theme==='light'?'light':'dark'}catch(e){}</script>
 <title>Japanese</title>
 <meta name="theme-color" content="#07080a">
@@ -14,7 +14,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;600;700;800&family=Manrope:wght@500;600;700;800&family=Noto+Serif+SC:wght@600&family=Klee+One:wght@600&display=swap">
-<link rel="stylesheet" href="/lang/app.css?v=59fed3dd">
+<link rel="stylesheet" href="/lang/app.css?v=65c301d4">
 </head>
 <body>
 <nav aria-label="Разделы">
@@ -60,6 +60,16 @@
       [en ? 'Profile' : 'Профиль', I('<rect x="3" y="6" width="18" height="12" rx="2.5"/><circle cx="9" cy="12" r="2"/><path d="M14 10.5h4M14 13.5h3"/>')], [en ? 'Sign out' : 'Выйти', I('<path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/>')]];
   const early = () => { if (!D.prerendering) return; const R = window.requestAnimationFrame, C = window.cancelAnimationFrame, held = new Map(); let k = 0; window.requestAnimationFrame = g => { const id = -(++k); held.set(id, g); setTimeout(() => { if (D.prerendering && held.delete(id)) g(performance.now()); }, 24); return id; }; window.cancelAnimationFrame = id => { held.delete(id) || C.call(window, id); };
     D.addEventListener('prerenderingchange', () => { window.requestAnimationFrame = R; window.cancelAnimationFrame = C; held.forEach(g => R.call(window, g)); held.clear(); }, {once: true}); };   // only while there is no picture yet: with one the map may load after the click, under it
+  /* all that moves on the home page: it starts in one frame and ends together. Called for the picture of the page after a reload (at once, without waiting for the data) and by home() */
+  B.MOVE = 1500; B.end = 0; const quiet = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const soft = p => { let a = 0, b = 1; for (let i = 0; i < 22; i++) { const m = (a + b) / 2; if (.75 * (1 - m) ** 2 * m + .75 * (1 - m) * m * m + m ** 3 < p) a = m; else b = m; } return .3 * (1 - a) ** 2 * a + 3 * (1 - a) * a * a + a ** 3; };   // --soft in numbers: cubic-bezier(.25,.1,.25,1)
+  /* LQ: the dot walks from the beginning of the curve to his place, the field behind it fills; the curve and the numbers stand still. t0 = when it started; called again after a redraw it goes on */
+  B.lqRun = (el, t0) => { const sv = el && el.querySelector('svg'), T = B.MOVE; if (quiet || !sv || !sv.dataset.d || performance.now() > t0 + T) return;
+    const d = JSON.parse(sv.dataset.d), x0 = 52, b = d.h - 19, X = v => (v - x0) / (d.x1 - x0) * d.w, Y = v => b - Math.exp(-(((v - 100) / 15) ** 2) / 2) * (b - 8), me = X(d.lq), my = Y(d.lq), q = c => sv.querySelector(c);
+    const N = 60, V = Array.from({length: N + 1}, (_, i) => x0 + (d.lq - x0) * soft(i / N)), an = (e, k) => { const a = e.animate(V.map(k), {duration: T, fill: 'backwards'}); a.currentTime = performance.now() - t0; };
+    q('.lm').style.cssText = `transform-box:view-box;transform-origin:${me}px ${b}px`;
+    an(q('.ld'), (v, i) => ({fillOpacity: 1 - i * 1e-6, opacity: Math.min(1, i / 10), transform: `translate(${X(v) - me}px,${Y(v) - my}px)`})); an(q('.lm'), (v, i) => ({fillOpacity: 1 - i * 1e-6, opacity: Math.min(1, i / 10), transform: `translateX(${X(v) - me}px) scaleY(${(b - Y(v) + 16) / (b - my + 16)})`})); an(q('.la'), v => ({clipPath: `polygon(0px -20px,${X(v)}px -20px,${X(v)}px ${d.h}px,0px ${d.h}px)`})); };
+  B.play = () => { const t0 = performance.now(); app.classList.remove('wait'); B.end = t0 + B.MOVE + 50; app.querySelectorAll('.pr').forEach(c => c.style.strokeDashoffset = c.dataset.to); app.querySelector('.pk')?.classList.add('up'); B.lqRun(app.querySelector('#lqk'), t0); return t0; };
   let ran = false;
   B.panel = () => {
     if (ran || hn.parentNode.id !== 'hslot') return; ran = true;
@@ -74,7 +84,7 @@
   const letters = () => { const h = app.querySelector('.hello h1'), tx = h && h.lastChild; if (!tx || tx.nodeType !== 3) return null; const z = +getComputedStyle(D.body).getPropertyValue('--z') || 1, rg = D.createRange(); rg.selectNodeContents(tx); const a = rg.getBoundingClientRect(); return {a, size: parseFloat(getComputedStyle(h).fontSize) * z, l: [...tx.data].map((c, i) => { rg.setStart(tx, i); rg.setEnd(tx, i + 1); return [c, rg.getBoundingClientRect().left - a.left]; })}; };
   const roll = (o, n, dir, out) => { const e = D.createElement('span'), P = 8, {a} = n; e.className = 'kh'; e.style.cssText = `left:${a.left - P}px;top:${a.top - P / 2}px;width:${a.width + 2 * P}px;height:${a.height + P}px;font-size:${n.size}px;line-height:${a.height}px`; o.append(e);
     n.l.forEach(([c, x], i) => { const b = D.createElement('b'); b.textContent = c; b.style.cssText = `left:${x + P}px;top:${P / 2}px`; e.append(b);
-      if (out) run(b, [{transform: 'none'}, {transform: `translateY(${-115 * dir}%)`}], {duration: 200, delay: i * 14, easing: 'cubic-bezier(.6,0,.9,.4)', fill: 'both'}); else run(b, [{transform: `translateY(${115 * dir}%)`}, {transform: 'none'}], {duration: 480, delay: 110 + i * 26, easing: 'cubic-bezier(.2,.85,.25,1)', fill: 'both'}); }); return e; };
+      if (out) run(b, [{transform: 'none'}, {transform: `translateY(${-115 * dir}%)`}], {duration: 300, easing: 'cubic-bezier(.45,0,.7,.6)', fill: 'both'}); else run(b, [{transform: `translateY(${115 * dir}%)`}, {transform: 'none'}], {duration: 850, delay: 150, easing: 'cubic-bezier(.3,.1,.15,1)', fill: 'both'}); }); return e; };
   const PARTS = ['.me', '.rtile', '.board .top', '.wslot', '.lqk', '.tcol>.card'], at = () => PARTS.map(q => [...app.querySelectorAll(q)].map(e => e.getBoundingClientRect()));
   const blocks = () => {
     if (innerWidth <= 1100) return null; const z = +getComputedStyle(D.body).getPropertyValue('--z') || 1, W = Math.min(1160, innerWidth - 64), top = Math.max(26, (innerHeight - 759.4) / 2), X = (innerWidth - 981) / 2, Y = top + 89;
@@ -103,8 +113,8 @@
     { const M = now[0][0], R = now[1][0], mx = r => (r.left + r.right) / 2, cx = X + 656.5 + 324.5 / 2, ux = X + 316 - up.left, mp = L.find(p => p[1] === map && p[0].left === X + 316);
       ride('.me', X - M.left, Y - M.top); ride('.rtile', X + 150 - mx(R) - (X - M.left), Y + 130.4 - (R.top + R.bottom) / 2 - (Y - M.top)); ride('.me .plan', 0, Y + 259.7 - R.bottom - (Y - M.top)); ride('.board .top', ux, Y - up.top); ride('.board .peek', X + 640.5 - up.right - ux, 0); if (mp) clip(mp[0], map);
       if (lq) ride('.lqk', cx - mx(lq), Y - lq.top); els[5].forEach((e, i) => { const r = now[5][i], a = r.width && L.find(p => p[1] && p[1].top === r.top && p[1].left === r.left); if (a) ride(e, cx - mx(r), a[0].top - r.top); }); }
-    // a soft wave from the left to the right
-    const w = 120; come(els[0][0], w); come(els[2][0], w + 35); come(app.querySelector('.board .peek'), w + 90, 320); app.querySelectorAll('.mshot,.wslot').forEach(e => come(e, 155, 340)); come(els[4][0], w + 60); els[5].forEach((e, i) => come(e, w + 80 + i * 25)); app.querySelectorAll('.jah>:not(.hello):not(.board)').forEach(e => come(e, w + 180));
+    // all cards at once
+    const w = 120; come(els[0][0], w); come(els[2][0], w); come(app.querySelector('.board .peek'), w); app.querySelectorAll('.mshot,.wslot').forEach(e => come(e, w)); come(els[4][0], w); els[5].forEach(e => come(e, w)); app.querySelectorAll('.jah>:not(.hello):not(.board)').forEach(e => come(e, w));
     app.before(o); H.classList.add('mo', 'mq');
     return () => { H.classList.remove('mo'); kept.forEach(a => a.cancel()); o.remove(); requestAnimationFrame(() => requestAnimationFrame(() => { if (!H.classList.contains('mo')) H.classList.remove('mq'); })); };
   };
@@ -117,11 +127,11 @@
      the name rolls letter by letter. The browser takes a picture of every block (view transition, names l0…), only the graphics card moves them. paint() draws the other language, after() is told when all has landed */
   let turns = 0; const BL = ['.me', '.board .top', '.mshot', '.wslot', '.lqk', '.tcol>.card'], mark = () => { let n = 0; return BL.flatMap((q, k) => [...app.querySelectorAll(q)].map((e, j) => { const r = e.getBoundingClientRect(), id = 'l' + k + j; if (!r.width) return null; e.style.viewTransitionName = id; return {e, id, x: (r.left + r.right) / 2, y: r.top, r}; })).filter(Boolean); };
   B.turn = (dir, paint, after) => { B.stop?.(); const nr = ++turns, was = mark(), n0 = letters(); all = []; H.classList.add('vtl');
-    const wave = l => { const x0 = Math.min(...l.map(p => p.x)), x1 = Math.max(...l.map(p => p.x)), y0 = Math.min(...l.map(p => p.y)); return p => (dir > 0 ? p.x - x0 : x1 - p.x) / (x1 - x0 || 1) * 150 + (p.y - y0) / innerHeight * 90; };
+    const wave = l => { const x0 = Math.min(...l.map(p => p.x)), x1 = Math.max(...l.map(p => p.x)), y0 = Math.min(...l.map(p => p.y)); return () => 0; };   // all blocks at once (the owner, 23 Dec)
     const vt = D.startViewTransition(() => { if (paint() === false || !app.querySelector('.me')) { was.forEach(p => p.e.style.viewTransitionName = ''); return; } const now = mark(), n1 = letters(), o = D.createElement('div'); o.className = 'bfly'; o.setAttribute('aria-hidden', 'true'); D.body.append(o); H.classList.add('mt'); if (n0) roll(o, n0, dir, 1); if (n1) roll(o, n1, dir);
       const go = (kind, p, k, t) => run(H, k, {fill: 'both', pseudoElement: `::view-transition-${kind}(${p.id})`, ...t}), d0 = wave(was), d1 = wave(now);
-      vt.ready.then(() => { if (nr !== turns) return; was.forEach(p => { const delay = d0(p) * .55; go('old', p, [{transform: 'none'}, {transform: `translateX(${-84 * dir}px) scale(.97)`}], {duration: 190, delay, easing: 'cubic-bezier(.5,0,.9,.5)'}); go('old', p, [{opacity: 1}, {opacity: 0}], {duration: 130, delay: delay + 40, easing: 'linear'}); });
-        now.forEach(p => { const delay = 112 + d1(p); go('new', p, [{transform: `translateX(${150 * dir}px) scale(.97)`}, {transform: 'none'}], {duration: 700, delay, easing: 'cubic-bezier(.16,1,.3,1)'}); go('new', p, [{opacity: 0}, {opacity: 1}], {duration: 200, delay, easing: 'linear'}); }); }, () => {});
+      vt.ready.then(() => { if (nr !== turns) return; was.forEach(p => { const delay = d0(p) * .55; go('old', p, [{transform: 'none'}, {transform: `translateX(${-84 * dir}px) scale(.97)`}], {duration: 300, delay, easing: 'cubic-bezier(.45,0,.7,.6)'}); go('old', p, [{opacity: 1}, {opacity: 0}], {duration: 240, delay: delay + 40, easing: 'linear'}); });
+        now.forEach(p => { const delay = 150; go('new', p, [{transform: `translateX(${150 * dir}px) scale(.97)`}, {transform: 'none'}], {duration: 850, delay, easing: 'cubic-bezier(.3,.1,.15,1)'}); go('new', p, [{opacity: 0}, {opacity: 1}], {duration: 340, delay, easing: 'linear'}); }); }, () => {});
       launch(vt, () => { H.classList.remove('mt'); now.forEach(p => p.e.style.viewTransitionName = ''); o.remove(); after(); }, 1090); }), no = () => { if (nr === turns) H.classList.remove('vtl'); }; vt.finished.then(no, no); vt.ready.catch(() => {}); vt.updateCallbackDone.catch(() => {}); };
   const fly = vt => {
     all = [];
@@ -135,18 +145,21 @@
     const go = (e, a, b) => run(e, [{transform: a}, {transform: b}]); hn.style.opacity = 0;
     go(q('.sa'), `translate(${dx}px,${dy}px)`, 'none'); go(q('.sz'), `translate(${dr}px,${dy}px)`, 'none'); go(q('.sm'), `translate(${dx}px,${dy}px) scaleX(${(cw - 34) / m})`, 'none'); go(q('.po'), 'none', `translate(${-dx}px,${-dy}px)`);
     run(q('.po'), [{opacity: 1}, {opacity: 0}], {duration: 170, easing: 'linear', fill: 'both'});
-    go(q('.pn'), `translate(${dx}px,${dy}px)`, 'none'); [...q('.pn').children].forEach((b, i) => run(b, [{opacity: 0}, {opacity: 1}], {duration: 260, delay: 210 + i * 45, easing: 'linear', fill: 'both'}));
+    go(q('.pn'), `translate(${dx}px,${dy}px)`, 'none'); [...q('.pn').children].forEach((b, i) => run(b, [{opacity: 0}, {opacity: 1}], {duration: 260, delay: 210, easing: 'linear', fill: 'both'}));
     launch(vt, () => { hn.style.opacity = ''; f.remove(); done?.(); });
   };
-  if (!way) return; const lang = H.dataset.site || (get('lcm40-state-v2') || {}).lang || 'zh', s = get('lcm-shot-' + lang); if (!s || s.v !== B.v || !s.html) return early();
+  const here = innerWidth > 860 && /^#?(home)?$/.test(location.hash); if (!way && !here) return; const lang = H.dataset.site || (get('lcm40-state-v2') || {}).lang || 'zh', s = get('lcm-shot-' + lang); if (!s || s.v !== B.v || !s.html || (s.html.includes('class="ld"') && !s.html.includes('data-d="{'))) { if (way) return early(); D.body.classList.add('athome'); return; }   // no picture yet: at least the panel does not stand at the top for a moment
   if (s.css) { const c = D.createElement('style'); c.textContent = s.css; D.head.append(c); }   // the buttons on the map get their look from world.js, which is not here yet
-  app.className = 'home still'; app.innerHTML = s.html; const slot = D.getElementById('hslot'); if (!slot) { app.innerHTML = ''; return; } slot.append(hn); D.body.classList.add('athome');
+  app.className = way ? 'home still' : 'home wait'; app.innerHTML = s.html; const slot = D.getElementById('hslot'); if (!slot) { app.innerHTML = ''; return; } slot.append(hn); D.body.classList.add('athome');
   B.cover = app.querySelector('.mshot'); B.jw = app.querySelector('.wslot .jw'); B.lqk = (app.querySelector('#lqk') || {innerHTML: ''}).innerHTML; if (s.sw) { D.body.insertAdjacentHTML('beforeend', s.sw); B.sw = D.body.lastElementChild; }
-  B.panel();
+  if (way) return B.panel();
+  /* the page opened anew (23 Dec, the owner: nothing blinks, everything stays, only the animations play): the same picture of the page from the first frame, what moves stands at its beginning */
+  app.querySelectorAll('.pr').forEach(c => c.style.strokeDashoffset = c.getAttribute('stroke-dasharray')); app.querySelector('.pk')?.classList.remove('up');
+  app.style.visibility = 'hidden'; void app.offsetWidth; B.shown = Promise.race([Promise.all([D.fonts.ready, B.cover?.decode?.().catch(() => {})]), new Promise(r => setTimeout(r, 400))]).then(() => { app.style.visibility = ''; return new Promise(r => { const go = () => { if (!B.end) B.play(); r(); }; requestAnimationFrame(go); setTimeout(go, 200); }); });
 })();
 </script>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="sprite"></defs></svg>
 <script src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.5.0/dist/hanzi-writer.min.js"></script>
-<script src="/lang/app.js?v=80696d6e"></script>
+<script src="/lang/app.js?v=18aa7b00"></script>
 </body>
 </html>
