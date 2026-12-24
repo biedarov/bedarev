@@ -15,7 +15,7 @@
 <link rel="expect" href="#go" blocking="render">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;600;700;800&family=Manrope:wght@500;600;700;800&family=Noto+Serif+SC:wght@600&family=Klee+One:wght@600&display=swap">
-<link rel="stylesheet" href="/lang/app.css?v=ff754e0e">
+<link rel="stylesheet" href="/lang/app.css?v=8155e1e5">
 </head>
 <body>
 <nav aria-label="Разделы">
@@ -40,8 +40,7 @@
 <div class="card pop hide" id="pop" role="dialog" aria-label="Настройки"><span class="eye">иллюстрация</span><div class="seg" id="gi"><button data-v="1">Показать</button><button data-v="0">Убрать</button></div><span class="eye">тема</span><div class="seg" id="th"><button data-v="light">Светлая</button><button data-v="dark">Тёмная</button></div><span class="eye">anki</span><div class="aks" id="ak"></div><span class="eye">синхронизация</span><div class="aks" id="sy"></div></div>
 <div id="toast" role="status" aria-live="polite"></div><aside class="card fly gfly" id="gfly" aria-hidden="true"></aside>
 <script id="boot">
-/* Coming from cave: the last picture of the home page stands before the first paint, and cave's panel stretches into lang's panel (the owner, 22 Dec 2026).
-   cave/index.html is not touched: its panel is .hnav there, 1160px wide board in the middle of the window, buttons Клуб, Колода, Профиль, Выйти. */
+/* Coming from cave: the last picture of the home page stands before the first paint (the owner, 22 Dec 2026). cave/index.html is not touched. */
 (() => {
   const D = document, H = D.documentElement, B = window.LB = {from: 0, shape: 1, v: (D.querySelector('link[href*="app.css"]') || {href: 'dev'}).href.replace(/^.*\?v=/, '')}, get = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
   const from = /\/cave\//.test(D.referrer) || location.search === '?cave'; if (location.search === '?cave') history.replaceState(null, '', location.pathname + location.hash);   // /l/ hands over with ?cave (the session's storage does not reach a page prepared ahead)
@@ -57,9 +56,6 @@
   addEventListener('pageswap', e => { const vt = e.viewTransition; if (vt) { vt.ready.catch(() => {}); vt.finished.catch(() => {}); vt.skipTransition(); } });   // the way back to cave has no pictures
   addEventListener('pagereveal', e => { const vt = e.viewTransition, go = ready; if (vt) { vt.ready.catch(() => {}); vt.finished.catch(() => {}); } shown = true; ready = null; if (go) go(vt); else vt?.skipTransition(); });
   const way = !(!from || nav && /reload|back/.test(nav.type) || innerWidth < 861 || !/^#?(home)?$/.test(location.hash)); if (way) B.from = 1;
-  const I = d => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>', en = localStorage.getItem('cave-lang') === 'en',
-    OLD = [[en ? 'The club' : 'Клуб', '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3.5l2.5 5.6 6 .6-4.6 4 1.4 6L12 16.6 6.7 19.7l1.4-6-4.6-4 6-.6z"/></svg>'], [en ? 'Deck' : 'Колода', I('<rect x="3" y="9" width="16" height="11" rx="2.2"/><path d="M6 6h13.5A1.5 1.5 0 0 1 21 7.5V16"/>')],
-      [en ? 'Profile' : 'Профиль', I('<rect x="3" y="6" width="18" height="12" rx="2.5"/><circle cx="9" cy="12" r="2"/><path d="M14 10.5h4M14 13.5h3"/>')], [en ? 'Sign out' : 'Выйти', I('<path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/>')]];
   const early = () => { if (!D.prerendering) return; const R = window.requestAnimationFrame, C = window.cancelAnimationFrame, held = new Map(); let k = 0; window.requestAnimationFrame = g => { const id = -(++k); held.set(id, g); setTimeout(() => { if (D.prerendering && held.delete(id)) g(performance.now()); }, 24); return id; }; window.cancelAnimationFrame = id => { held.delete(id) || C.call(window, id); };
     D.addEventListener('prerenderingchange', () => { window.requestAnimationFrame = R; window.cancelAnimationFrame = C; held.forEach(g => R.call(window, g)); held.clear(); }, {once: true}); };   // only while there is no picture yet: with one the map may load after the click, under it
   /* all that moves on the home page: it starts in one frame and ends together. Called for the picture of the page after a reload (at once, without waiting for the data) and by home() */
@@ -71,7 +67,8 @@
     const N = 60, V = Array.from({length: N + 1}, (_, i) => x0 + (d.lq - x0) * soft(i / N)), an = (e, k) => { const a = e.animate(V.map(k), {duration: T, fill: 'backwards'}); a.currentTime = performance.now() - t0; };
     q('.lm').style.cssText = `transform-box:view-box;transform-origin:${me}px ${b}px`;
     an(q('.ld'), (v, i) => ({fillOpacity: 1 - i * 1e-6, opacity: Math.min(1, i / 10), transform: `translate(${X(v) - me}px,${Y(v) - my}px)`})); an(q('.lm'), (v, i) => ({fillOpacity: 1 - i * 1e-6, opacity: Math.min(1, i / 10), transform: `translateX(${X(v) - me}px) scaleY(${(b - Y(v) + 16) / (b - my + 16)})`})); an(q('.la'), v => ({clipPath: `polygon(0px -20px,${X(v)}px -20px,${X(v)}px ${d.h}px,0px ${d.h}px)`})); };
-  B.play = () => { const t0 = performance.now(); app.classList.remove('wait'); B.end = t0 + B.MOVE + 50; app.querySelectorAll('.pr').forEach(c => c.style.strokeDashoffset = c.dataset.to); app.querySelector('.pk')?.classList.add('up'); B.lqRun(app.querySelector('#lqk'), t0); return t0; };
+  B.zero = () => { app.classList.add('still'); app.querySelectorAll('.pr').forEach(c => c.style.strokeDashoffset = c.getAttribute('stroke-dasharray')); app.querySelector('.pk')?.classList.remove('up'); void app.offsetWidth; app.classList.remove('still'); app.classList.add('wait'); };   // all that moves goes to its beginning, unseen
+  B.play = () => { const t0 = B.t0 = performance.now(); app.classList.remove('wait'); B.end = t0 + B.MOVE + 50; app.querySelectorAll('.pr').forEach(c => c.style.strokeDashoffset = c.dataset.to); app.querySelector('.pk')?.classList.add('up'); B.lqRun(app.querySelector('#lqk'), t0); return t0; };
   let ran = false;
   B.panel = () => {
     if (ran || hn.parentNode.id !== 'hslot') return; ran = true;
@@ -79,40 +76,34 @@
     if ('onpagereveal' in window && !shown) ready = fly; else if (!D.prerendering) fly();
   };
   /* everything of the flight is made standing still and let go together, in the very frame in which the browser's picture of cave starts to go out */
-  const TIME = 1090, T = {duration: 1000, easing: 'cubic-bezier(.3,.1,.15,1)', fill: 'both'}, OUT = {duration: 300, easing: 'cubic-bezier(.45,0,.7,.6)', fill: 'both'}, IN = {duration: 850, delay: 150, easing: 'cubic-bezier(.3,.1,.15,1)', fill: 'both'}; let all = []; const run = (e, k, o) => { const a = e.animate(k, o || T); a.pause(); a.currentTime = 0; all.push(a); return a; };
+  const TIME = 1090, T = {duration: 1000, easing: 'cubic-bezier(.3,.1,.15,1)', fill: 'both'}; let all = []; const run = (e, k, o) => { const a = e.animate(k, o || T); a.pause(); a.currentTime = 0; all.push(a); return a; };
   const letters = () => { const h = app.querySelector('.hello h1'), tx = h && h.lastChild; if (!tx || tx.nodeType !== 3) return null; const z = +getComputedStyle(D.body).getPropertyValue('--z') || 1, rg = D.createRange(); rg.selectNodeContents(tx); const a = rg.getBoundingClientRect(); return {a, size: parseFloat(getComputedStyle(h).fontSize) * z, l: [...tx.data].map((c, i) => { rg.setStart(tx, i); rg.setEnd(tx, i + 1); return [c, rg.getBoundingClientRect().left - a.left]; })}; };
   const roll = (o, n, dir, out) => { const e = D.createElement('span'), P = 8, {a} = n; e.className = 'kh'; e.style.cssText = `left:${a.left - P}px;top:${a.top - P / 2}px;width:${a.width + 2 * P}px;height:${a.height + P}px;font-size:${n.size}px;line-height:${a.height}px`; o.append(e);
     n.l.forEach(([c, x, ink], i) => { const b = D.createElement('b'); b.textContent = c; b.style.cssText = `left:${x + P}px;top:${P / 2}px${ink ? ';color:' + ink : ''}`; e.append(b);
       if (out) run(b, [{transform: 'none', opacity: 1}, {transform: `translateY(${-110 * dir}%) rotate(${-7 * dir}deg)`, opacity: 0}], {duration: 260, delay: i * 18, easing: 'cubic-bezier(.5,0,.8,.5)', fill: 'both'}); else run(b, [{transform: `translateY(${110 * dir}%) rotate(${7 * dir}deg)`, opacity: 0}, {opacity: 1, offset: .5}, {transform: 'none', opacity: 1}], {duration: 600, delay: 190 + i * 38, easing: 'cubic-bezier(.2,.9,.25,1)', fill: 'both'}); }); return e; };
-  /* cave's board stands in the middle, 981 x 645.7: the pass, math and lang, bank and plan under them. The browser's picture of cave is one sheet: it is cut to these cards, so they go and the paper stays */
+  /* from cave: a wave of lang's paper out of the lang card (cave's board is 981 wide in the middle, lang is its right card), WAVE ms until it covers the farthest corner. A block starts when the wave has passed its farthest corner, so it never stands on a piece of cave */
+  const WAVE = 620, RISE = 720;
   const blocks = vt => {
-    if (innerWidth <= 1100) return null; const z = +getComputedStyle(D.body).getPropertyValue('--z') || 1, W = Math.min(1160, innerWidth - 64), top = Math.max(26, (innerHeight - 759.4) / 2), X = (innerWidth - 981) / 2, Y = top + 89, L0 = (innerWidth - W) / 2;
-    const o = D.createElement('div'); o.className = 'bfly'; o.setAttribute('aria-hidden', 'true');
-    { const e = D.createElement('em'); e.className = 'kp'; o.append(e); run(e, [{opacity: 1}, {opacity: 0}], {duration: 420, easing: 'linear', fill: 'both'}); }   // cave's own paper
-    // the greeting and the date are the same words on both pages: they only move
-    const g = app.querySelector('.hello h1 small'), d = app.querySelector('.hello .today'), gr = g && g.getBoundingClientRect(), tr = d && d.getBoundingClientRect(), say = (c, h, r, x, y, right) => { const e = D.createElement('span'); e.className = c; e.innerHTML = h; e.style.top = r.top + 'px'; if (right) e.style.right = -r.right + 'px'; else e.style.left = r.left + 'px'; o.append(e); const go = [{transform: `translate(${x}px,${y}px)`}, {transform: 'none'}]; run(e, go); if (H.dataset.theme === 'dark') { const l = e.cloneNode(true); l.classList.add('lt'); o.append(l); run(l, go); run(l, [{opacity: 1}, {opacity: 0}], {duration: 260, easing: 'linear', fill: 'both'}); run(e, [{opacity: 0}, {opacity: 1}], {duration: 300, delay: 160, easing: 'linear', fill: 'both'}); } };
-    if (!g || !d || !app.querySelector('.me')) return null; app.before(o); const gx = L0 + 4 - gr.left, gy = top + 14.5 - gr.top;
-    say('kg', g.innerHTML, gr, gx, gy); say('kd', [...d.childNodes].filter(n => n.id !== 'hslot').map(n => n.outerHTML || n.textContent).join(''), tr, (innerWidth + W) / 2 - 4 - (innerWidth <= 1250 ? 48 : 0) - tr.right, top + 4 - tr.top, 1);
-    const nm = letters(); if (nm) roll(o, nm, 1);
-    // cave goes
-    { const tok = get('sb-esaapwjyheyfmxcsndjf-auth-token'), snap = get('cave-home'), name = (tok?.user?.user_metadata?.full_name || snap?.me?.name || '').trim();   // his name in cave rolls away as the name of a language does
-      const e = D.createElement('span'); e.className = 'kg'; e.style.cssText = `left:${L0 + 4}px;top:${top + 14.5}px`; e.innerHTML = `<s>${g.innerHTML} </s>${en ? 'Welcome back,' : 'Здравствуйте, уважаемый'}`; o.append(e); run(e, [{opacity: 1}, {opacity: 0}], {duration: 240, easing: 'linear', fill: 'both'});
-      if (name) { const m = D.createElement('span'); m.className = 'kn'; m.style.cssText = `left:${L0 + 4}px;top:${top + 34.2}px`; m.textContent = name; o.append(m); const x = m.firstChild, rg = D.createRange(), a = m.getBoundingClientRect(), cutAt = name.search(/ /), l = [...name].map((c, i) => { rg.setStart(x, i); rg.setEnd(x, i + 1); return [c, rg.getBoundingClientRect().left - a.left, cutAt > 0 && i > cutAt ? '#b3b4b9' : '#0b0c0e']; }); m.remove(); roll(o, {a, size: 30, l}, 1, 1); } }
-    const box = (x, y, w, h, r) => `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${2 * r - w}a${r} ${r} 0 0 1 ${-r} ${-r}v${2 * r - h}a${r} ${r} 0 0 1 ${r} ${-r}z`;
-    const cards = [[X, Y, 300, 645.7, 24], [X + 316, Y, 324.5, 537.7, 24], [X + 656.5, Y, 324.5, 537.7, 24], [X + 316, Y + 553.7, 324.5, 92, 24], [X + 656.5, Y + 553.7, 324.5, 92, 24]];
-    if (!vt) cards.forEach(([x, y, w, h]) => { const e = D.createElement('em'); e.className = 'kc'; e.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px`; o.append(e); run(e, [{transform: 'none'}, {transform: 'translateX(-84px)'}], OUT); run(e, [{opacity: 1}, {opacity: 0}], {duration: 240, delay: 40, easing: 'linear', fill: 'both'}); });   // no picture of cave (the page was not prepared ahead, /l/ sent it here): its bare cards leave
-    B.cut = `path("${cards.map(b => box(...b)).join('')}")`;
-    // lang comes
-    const kept = [], come = (e, k, t) => kept.push(run(e, k, t)); app.querySelectorAll('.me,.board .top,.mshot,.wslot,.lqk,.tcol>.card').forEach(e => { come(e, [{transform: `translateX(${150 / z}px) scale(.97)`}, {transform: 'none'}], IN); come(e, [{opacity: .003}, {opacity: 1}], {duration: 340, delay: 150, easing: 'linear', fill: 'both'}); });   // .003, not 0: so they are painted before the motion starts, not in the middle of it
-    app.querySelectorAll('.jah>:not(.hello):not(.board)').forEach(e => come(e, [{opacity: 0}, {opacity: 1}], {duration: 340, delay: 150, easing: 'linear', fill: 'both'}));
-    H.classList.add('mo', 'mq');
+    const z = +getComputedStyle(D.body).getPropertyValue('--z') || 1, o = D.createElement('div'), kept = [], big = innerWidth > 1100, x0 = innerWidth / 2 + (big ? 328 : 0), y0 = big ? Math.max(26, (innerHeight - 759.4) / 2) + 500 : innerHeight / 2;
+    const far = r => Math.max(...[[r.left, r.top], [r.right, r.top], [r.left, r.bottom], [r.right, r.bottom]].map(([x, y]) => Math.hypot(x - x0, y - y0))), R = far({left: 0, top: 0, right: innerWidth, bottom: innerHeight}); let last = 0;
+    o.className = 'bfly'; o.setAttribute('aria-hidden', 'true'); o.innerHTML = '<em class="kp"></em><canvas class="wave" width="256" height="256"></canvas>'; app.before(o); const [kp, wv] = o.children; wv.style.left = x0 + 'px'; wv.style.top = y0 + 'px';
+    { const k = new OffscreenCanvas(256, 256), g = k.getContext('2d'), rg = g.createRadialGradient(128, 128, 0, 128, 128, 127), p = D.createElement('i'), at = (s, a) => rg.addColorStop(s, `rgba(${p.c},${a})`); p.style.color = 'var(--bg)'; o.append(p); p.c = getComputedStyle(p).color.match(/[\d.]+/g).slice(0, 3).join(','); p.remove();
+      [[0, 1], [.4, 1], [.48, .93], [.57, .76], [.68, .5], [.79, .24], [.9, .07], [1, 0]].forEach(x => at(...x)); g.fillStyle = rg; g.fillRect(0, 0, 256, 256); wv.getContext('bitmaprenderer').transferFromImageBitmap(k.transferToImageBitmap()); }   // a small ready picture that the video card stretches: as a CSS gradient it was drawn anew 6600 px wide and took four frames of five
+    if (vt) { kp.style.visibility = 'hidden'; B.paper = () => kp.style.visibility = ''; }   // cave itself lies under the wave: the browser's picture of it; without one its bare paper
+    run(wv, Array.from({length: 25}, (_, i) => ({transform: `scale(${(.5 + (R / 120 - .5) * (i / 24) ** 1.5).toFixed(4)})`})), {duration: WAVE, easing: 'linear', fill: 'both'}); run(wv, [{opacity: 0}, {opacity: 1}], {duration: 200, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'both'});
+    const g = D.querySelector('.ground'); if (g) kept.push(run(g, [{opacity: 0}, {opacity: 1}], {duration: 520, delay: WAVE + 80, easing: 'linear', fill: 'both'}));
+    const come = (e, rise) => { const r = e.getBoundingClientRect(); if (!r.width) return; const w = WAVE * Math.min(1, far(r) * .94 / R) ** (1 / 1.5), delay = w + Math.max(0, w - 300) * .45; last = Math.max(last, delay);
+      kept.push(run(e, [{opacity: .003}, {opacity: 1}], {duration: 320, delay, easing: 'linear', fill: 'both'}));   // .003, not 0: so they are painted before the motion starts, not in the middle of it
+      if (rise) kept.push(run(e, [{transform: `translateY(${44 / z}px) scale(.985)`}, {transform: 'none'}], {duration: RISE, delay, easing: 'cubic-bezier(.2,.75,.25,1)', fill: 'both'})); };
+    app.querySelectorAll('.hello h1,.hello .today,.me,.board .top,.mshot,.wslot,.lqk,.tcol>.card').forEach(e => come(e, 1)); app.querySelectorAll('.jah>:not(.hello):not(.board)').forEach(e => come(e)); D.querySelectorAll('.v2sw').forEach(e => come(e));
+    H.classList.add('mo', 'mq'); B.fms = last + RISE + 20;
     return () => { H.classList.remove('mo'); kept.forEach(a => a.cancel()); o.remove(); requestAnimationFrame(() => requestAnimationFrame(() => { if (!H.classList.contains('mo')) H.classList.remove('mq'); })); };
   };
   /* the browser's picture of the page before (cave or the other language) lies on top and goes out; everything under it starts in the same frame */
-  const launch = (vt, done, ms = TIME) => { let over = false, gone = false, land; B.air = new Promise(r => land = r); const mine = all, end = () => { if (over) return; over = true; gone = true; if (B.stop === stop) B.stop = null; done(); land(); }, stop = () => { end(); vt?.skipTransition(); };
+  const launch = (vt, done, ms = TIME, begin) => { let over = false, gone = false, land; B.air = new Promise(r => land = r); const mine = all, end = () => { if (over) return; over = true; gone = true; if (B.stop === stop) B.stop = null; done(); land(); }, stop = () => { end(); vt?.skipTransition(); };
     B.stop = stop; const clock = run(H, [], {duration: ms, fill: 'both'}); clock.onfinish = () => { clock.cancel(); end(); }; setTimeout(end, 2600);
-    const play = () => { if (gone) return; gone = true; mine.forEach(a => a.play()); };   // the first frame of a page is the slow one (everything is painted in it): the picture stands still until it is there, only then all of it goes
-    const soon = n => requestAnimationFrame(() => n ? soon(n - 1) : play()); if (vt) { vt.ready.then(() => { if (over) return; if (H.classList.contains('vtc')) { const old = (k, t) => run(H, k, {fill: 'both', pseudoElement: '::view-transition-old(root)', ...t}), cut = B.cut; if (cut) { old([{clipPath: cut}, {clipPath: cut}], OUT); old([{transform: 'none'}, {transform: 'translateX(-84px)'}], OUT); } old([{opacity: 1}, {opacity: 0}], {duration: 240, delay: 40, easing: 'linear'}); } soon(2); }, play); setTimeout(play, 1500); }
+    const play = () => { if (gone) return; gone = true; mine.forEach(a => a.play()); begin?.(); };   // the first frame of a page is the slow one (everything is painted in it): the picture stands still until it is there, only then all of it goes
+    const soon = n => requestAnimationFrame(() => n ? soon(n - 1) : play()); if (vt) { vt.ready.then(() => { if (over) return; if (H.classList.contains('vtc')) { run(H, [{opacity: 1}, {opacity: .999}], {duration: WAVE + 60, fill: 'both', pseudoElement: '::view-transition-old(root)'}); } soon(2); }, () => { B.paper?.(); play(); }); setTimeout(play, 1500); }
     else { setTimeout(play, 1500); try { new PerformanceObserver((l, o) => { o.disconnect(); soon(0); }).observe({type: 'paint', buffered: true}); } catch { soon(2); } } };   // without a picture of cave: wait until the browser says that the first frame is really on the screen, else the start of the motion is over before anybody sees it
   /* the change of the language on the home page: the blocks themselves move. The old ones leave to the side one after another, the new ones come right behind them, so the page is never empty and two texts never lie over each other;
      the name rolls letter by letter. The browser takes a picture of every block (view transition, names l0…), only the graphics card moves them. paint() draws the other language, after() is told when all has landed */
@@ -128,20 +119,11 @@
     all = [];
     if (matchMedia('(prefers-reduced-motion:reduce)').matches) return vt?.skipTransition();
     if (vt) { H.classList.add('vtc'); const no = () => H.classList.remove('vtc'); vt.finished.then(no, no); }
-    const n = hn.getBoundingClientRect(), f = D.createElement('div'); if (!n.width) return; f.className = 'pfly'; f.setAttribute('aria-hidden', 'true');
-    f.innerHTML = '<i class="sm"></i><i class="sa"></i><i class="sz"></i><div class="po">' + OLD.map((b, i) => '<span' + (i ? '' : ' class="gold"') + '>' + b[1] + b[0] + '</span>').join('') + '</div><div class="pn">' + [...hn.children].filter(a => a.offsetWidth).map(a => '<span>' + a.innerHTML + '</span>').join('') + '</div>'; D.body.append(f);
-    const q = s => f.querySelector(s), W = Math.min(1160, innerWidth - 64), cw = q('.po').offsetWidth, cl = (innerWidth + W) / 2 - 4 - (innerWidth <= 1250 ? 48 : 0) - cw, ct = Math.max(26, (innerHeight - 759.4) / 2) + 30;
-    const at = (e, x, y, w) => { e.style.left = x + 'px'; e.style.top = y + 'px'; if (w) e.style.width = w + 'px'; }, dx = cl - n.left, dy = ct - n.top, dr = cl + cw - n.right, m = n.width - 34, done = blocks(vt);
-    at(q('.sa'), n.left, n.top); at(q('.sz'), n.right - 19, n.top); at(q('.sm'), n.left + 17, n.top, m); at(q('.po'), cl, ct); at(q('.pn'), n.left, n.top);
-    const go = (e, a, b) => run(e, [{transform: a}, {transform: b}]); hn.style.opacity = 0;
-    go(q('.sa'), `translate(${dx}px,${dy}px)`, 'none'); go(q('.sz'), `translate(${dr}px,${dy}px)`, 'none'); go(q('.sm'), `translate(${dx}px,${dy}px) scaleX(${(cw - 34) / m})`, 'none'); go(q('.po'), 'none', `translate(${-dx}px,${-dy}px)`);
-    run(q('.po'), [{opacity: 1}, {opacity: 0}], {duration: 240, easing: 'linear', fill: 'both'});
-    go(q('.pn'), `translate(${dx}px,${dy}px)`, 'none'); [...q('.pn').children].forEach((b, i) => run(b, [{opacity: 0}, {opacity: 1}], {duration: 260, delay: 210, easing: 'linear', fill: 'both'}));
-    launch(vt, () => { hn.style.opacity = ''; f.remove(); done?.(); });
+    if (!app.querySelector('.me')) return vt?.skipTransition(); B.zero(); const land = blocks(vt), begin = () => { if (app.classList.contains('wait')) B.play(); }; launch(vt, () => { land(); begin(); }, B.fms, () => setTimeout(begin, 400));   // rings, LQ, calendar and bars start together, while the blocks come
   };
   const here = innerWidth > 860 && /^#?(home)?$/.test(location.hash); if (!way && !here) return; const lang = H.dataset.site || (get('lcm40-state-v2') || {}).lang || 'zh', s = get('lcm-shot-' + lang); if (!s || !s.html || !(s.v === B.v || s.k === B.shape || !s.k) || (s.html.includes('class="ld"') && !s.html.includes('data-d="{'))) {   /* a picture from before an update is good as long as the page has the same shape: change B.shape when the cards of the home page change */ if (way) return early(); D.body.classList.add('athome'); return; }   // no picture yet: at least the panel does not stand at the top for a moment
   if (s.css) { const c = D.createElement('style'); c.textContent = s.css; D.head.append(c); }   // the buttons on the map get their look from world.js, which is not here yet
-  app.className = way ? 'home still' : 'home wait'; app.innerHTML = s.html; app.querySelectorAll('.mshot.blank').forEach(e => e.remove()); const slot = D.getElementById('hslot'); if (!slot) { app.innerHTML = ''; return; } slot.append(hn); D.body.classList.add('athome');
+  app.className = way ? 'home still' : 'home wait'; app.innerHTML = s.html; if (((get('lcm40-state-v2') || {}).settings || {}).girl === false) { app.querySelectorAll('.peek').forEach(e => e.remove()); app.querySelector('.card.top')?.classList.add('nogirl'); } app.querySelectorAll('.mshot.blank').forEach(e => e.remove()); const slot = D.getElementById('hslot'); if (!slot) { app.innerHTML = ''; return; } slot.append(hn); D.body.classList.add('athome');
   B.cover = app.querySelector('.mshot'); B.jw = app.querySelector('.wslot .jw'); B.lqk = (app.querySelector('#lqk') || {innerHTML: ''}).innerHTML; if (s.sw) { D.body.insertAdjacentHTML('beforeend', s.sw); B.sw = D.body.lastElementChild; }
   if (way) return B.panel();
   /* the page opened anew (23 Dec, the owner: nothing blinks, everything stays, only the animations play): the same picture of the page from the first frame, what moves stands at its beginning */
@@ -152,7 +134,7 @@
 </script>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="sprite"></defs></svg>
 <script defer src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.5.0/dist/hanzi-writer.min.js"></script>
-<script src="/lang/app.js?v=807d4ea0"></script>
+<script src="/lang/app.js?v=e8aba032"></script>
 <i id="go" hidden></i>
 </body>
 </html>

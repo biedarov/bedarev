@@ -210,7 +210,7 @@ let QUIET = false;   // true while a refresh repaints the page the user is alrea
 /* a background redraw (cloud sync every 15 s, Anki) keeps every scroll position: the word list must not jump to the top */
 const SCR = '.panel,.gk,.st';
 const refresh = () => {
-  const left = introEnd - performance.now(); if (left > 0 && $('.jah')) { clearTimeout(introT); introT = setTimeout(() => refresh(), left + 20); return; }   // never into the middle of the animations
+  const left = Math.max(introEnd, window.LB?.end || 0) - performance.now(); if (left > 0 && $('.jah')) { clearTimeout(introT); introT = setTimeout(() => refresh(), left + 20); return; }   // never into the middle of the animations
   const els = () => [document.documentElement, document.body, ...app.querySelectorAll(SCR)];   // the page itself may scroll as html or as body
   const sc = els().map(e => e.scrollTop), hash = location.hash;
   QUIET = true; try { route(true); } finally { QUIET = false; }
@@ -250,7 +250,11 @@ const GIRL = {zh: '/l/img/girl_zh.webp', de: '/l/img/girl_de2.webp', ja: '/l/img
 const peek = () => { const k = GIRL[S.lang] ? S.lang : 'zh'; return `<div class="peek ${k}" aria-hidden="true"><div class="pk"><img src="${GIRL[k]}" alt=""></div></div>`; };
 function reveal(pk, img){ let done = false; const go = () => { if (done) return; done = true; requestAnimationFrame(() => pk.classList.add('up')); setTimeout(() => pk.classList.add('up'), 60); };
   setTimeout(go, 300); img?.decode?.().then(go).catch(go); }
+/* the kept pictures of the home page follow the switch at once, in every language: else she would stand there at the next visit and go only when the real page comes */
+function shotGirl(on){ for (const k of LK) try { const n = 'lcm-shot-' + k, o = JSON.parse(localStorage.getItem(n)); if (!o?.html) continue; const d = document.createElement('template'); d.innerHTML = o.html; const t = d.content.querySelector('.card.top'); if (!t) continue;
+  t.querySelector('.peek')?.remove(); t.classList.toggle('nogirl', !on); if (on) t.insertAdjacentHTML('afterbegin', `<div class="peek ${k}" aria-hidden="true"><div class="pk up"><img src="${GIRL[k]}" alt="" decoding="sync"></div></div>`); o.html = d.innerHTML; localStorage.setItem(n, JSON.stringify(o)); } catch (e) {} }
 function setGirl(on){
+  shotGirl(on);
   S.settings.girl = on; S.setAt = Date.now(); persist(); $$('#gi button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.v === '1') === on));
   const top = $('.top'); if (!top) return;
   if (!on) { const pk = $('.pk', top); if (pk) { pk.classList.add('out'); pk.classList.remove('up'); }
@@ -287,7 +291,7 @@ let COVER = window.LB?.cover || null, coverJw = null, shotT = 0, wantMap = false
 const SHOT_V = window.LB?.v || '';
 function coverMap(){ const s = $('#wslot'); if (!COVER || !s) return; coverJw ??= window.LB.jw; if (COVER.nextSibling !== s) s.before(COVER); s.classList.add('cover'); if (coverJw && !s.firstChild) s.append(coverJw); }
 function uncover(v, now){ const t0 = Date.now(), c0 = COVER; let n = 0; const go = () => { if (!COVER || COVER !== c0) return; if (document.prerendering) return document.addEventListener('prerenderingchange', () => setTimeout(go, 60), {once: true});
-    if (!now && $('.bfly') || document.documentElement.classList.contains('mo')) { n = 0; return setTimeout(go, 60); }
+    if (!now && ($('.bfly') || c0.src && performance.now() < (window.LB?.end || 0)) || document.documentElement.classList.contains('mo')) { n = 0; return setTimeout(go, 60); }
     if ((v.loading() || n < 3) && Date.now() - t0 < (c0.src ? 20000 : 9000) + (window.LB.act || 0)) { n = v.loading() ? 0 : n + 1; return setTimeout(go, 16); }
     const s = $('#wslot'), c = COVER; COVER = coverJw = null; if (!s) return c.remove(); s.classList.toggle('bare', !c.src); s.classList.add('lit');
     Promise.all($$('canvas', s).flatMap(x => x.getAnimations()).map(a => a.finished.catch(() => {}))).then(() => { c.remove(); s.classList.remove('cover', 'lit', 'bare'); v.wake(); shotLater(1500); }); }; go(); }   // the picture goes when the living map has really come up, not by the clock
@@ -350,7 +354,7 @@ const lqLib = () => lqP ??= Promise.all([loadJa(), loadDe(), new Promise((ok, no
 let lqHtml = window.LB?.lqk || '';
 /* the page opened anew: the dot walks along the curve to where he stands (not on the way from cave, there the card comes with its picture). A redraw on the way goes on from the same moment */
 let lqRun = 0;   // the moment when everything on the page started
-const lqCard = () => { const el = $('#lqk'); if (el && el.offsetWidth) return lqLib().then(() => LangLQ.card(el, lqRows(), lqWords())).then(() => { if (!el.isConnected) return; lqHtml = el.innerHTML; if (lqRun > 0) window.LB.lqRun(el, lqRun); }).catch(() => {}); };
+const lqCard = () => { const el = $('#lqk'); if (el && el.offsetWidth) return lqLib().then(() => LangLQ.card(el, lqRows(), lqWords())).then(() => { if (!el.isConnected) return; lqHtml = el.innerHTML; const t = lqRun < 0 ? 0 : Math.max(lqRun, window.LB.t0 || 0); if (t) window.LB.lqRun(el, t); }).catch(() => {}); };
 let lqFit = null;
 function lqPage(){
   show('<div class="lqpg"></div>', 'axwide', () => { const el = $('.lqpg'); lqLib().then(() => LangLQ.page(el, {rows: lqRows(), words: lqWords(), way: id => { const w = wayOf(id); return w.lv + ', ' + txN(lqWords()[id]) + ' слов'; }, save: r => { S.settings.lq = r.map(x => ({id: x.id, lv: x.lv})); S.setAt = Date.now(); persist(); }})).then(f => lqFit = f).catch(() => { el.innerHTML = '<p class="mute" style="text-align:center;margin-top:20vh">Не удалось загрузить LQ. Обновите страницу.</p>'; }); });
