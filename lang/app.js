@@ -52,6 +52,7 @@ const sndH = () => {
   const a = {src: SIL, dataset: {}, ended: false, stopped: false,
     get paused() { return el ? el.paused : !node || a.ended || a.stopped; },
     get currentTime() { return el ? el.currentTime : node ? Math.min(dur, Math.max(0, AC.currentTime - t0)) : 0; },
+    get duration() { return el ? el.duration || 0 : dur; },
     pause() { a.stopped = true; try { node?.stop(); } catch (e) {} try { el?.pause(); } catch (e) {} },
     async load(b64, onend) {
       const url = 'data:audio/mpeg;base64,' + b64, done = () => { a.ended = true; onend?.(); };
@@ -62,7 +63,7 @@ const sndH = () => {
         for (let n = 0; c.state !== 'running' && n < 8; n++) { actx(); await new Promise(r => setTimeout(r, 40)); }
         if (c.state !== 'running') throw 0;
         if (a.stopped) return;
-        node = c.createBufferSource(); node.buffer = buf; node.connect(c.destination); dur = buf.duration;
+        node = c.createBufferSource(); node.buffer = buf; node.connect(c.destination); dur = buf.duration; a.buf = buf;
         node.onended = () => { if (!a.stopped) done(); }; t0 = c.currentTime + .02; node.start(t0); a.src = url;
       } catch (e) {
         if (a.stopped) return; el = new Audio(url); el.onended = done; a.src = url; return el.play();
@@ -207,7 +208,7 @@ function migrate1(){
 let first = true, curSec = '';
 let QUIET = false;   // true while a refresh repaints the page the user is already looking at
 /* a background redraw (cloud sync every 15 s, Anki) keeps every scroll position: the word list must not jump to the top */
-const SCR = '.list,.panel,.gk,.st,.fly';
+const SCR = '.panel,.gk,.st';
 const refresh = () => {
   const left = introEnd - performance.now(); if (left > 0 && $('.jah')) { clearTimeout(introT); introT = setTimeout(() => refresh(), left + 20); return; }   // never into the middle of the animations
   const els = () => [document.documentElement, document.body, ...app.querySelectorAll(SCR)];   // the page itself may scroll as html or as body
@@ -216,13 +217,24 @@ const refresh = () => {
   const back = () => { if (location.hash !== hash) return; els().forEach((e, i) => { if (sc[i] && !e.scrollTop) e.scrollTop = sc[i]; }); };   // only where the redraw reset it, never against your own scrolling
   back(); requestAnimationFrame(back); setTimeout(back, 60); setTimeout(back, 450);   // the page may be painted later (view transition, 400 ms safety net)
 };
-let lastHtml = '', lastCls = '';
+let lastHtml = '', lastCls = '', lastLang = document.querySelector('#app .jah') ? document.documentElement.dataset.site || S.lang : '';
+/* the home page drawn again (its picture after a reload, new Anki data): what is the same stays untouched, so nothing can blink. The insides of the map, LQ, the panel's place and the girl are never touched here */
+function morph(a, b){
+  if (a.nodeType !== b.nodeType || a.nodeName !== b.nodeName) return a.replaceWith(b);
+  if (a.nodeType !== 1) { if (a.data !== b.data) a.data = b.data; return; }
+  if (a.id === 'wslot' || a.id === 'hslot' || a.id === 'lqk') return; if (a.classList.contains('peek')) { if (a.className !== b.className) a.replaceWith(b); return; }
+  const ring = a.classList.contains('pr'); for (const x of [...a.attributes]) if (!b.hasAttribute(x.name) && !(ring && x.name === 'style')) a.removeAttribute(x.name);
+  for (const x of [...b.attributes]) if (a.getAttribute(x.name) !== x.value) a.setAttribute(x.name, x.value);
+  const A = [...a.childNodes].filter(n => !n.classList?.contains('mshot')), N = [...b.childNodes]; N.forEach((n, i) => A[i] ? morph(A[i], n) : a.append(n)); A.slice(N.length).forEach(n => n.remove());
+}
 function show(html, cls = '', after, sec = ''){
   curSec = sec;
   if (QUIET && html === lastHtml && cls === lastCls) return;   // a background sync brought nothing new for this page: leave it alone
   lastHtml = html; lastCls = cls;
   let painted = false;
-  const paint = () => { if (painted) return; painted = true; const hn = $('.hnav'), nv = $('nav'); if (hn.parentNode !== nv) nv.insertBefore(hn, nv.lastElementChild);
+  const paint = () => { if (painted) return; painted = true; const hn = $('.hnav'), nv = $('nav');
+    if (QUIET && cls === 'home' && lastLang === S.lang && $('.jah', app) && hn.parentNode.id === 'hslot') { const o = document.createElement('div'); o.innerHTML = html; app.className = 'home still'; const f = o.firstElementChild; f.normalize(); app.firstElementChild.normalize(); morph(app.firstElementChild, f); return after?.(); }
+    lastLang = cls === 'home' ? S.lang : ''; if (hn.parentNode !== nv) nv.insertBefore(hn, nv.lastElementChild);
     const girl = (QUIET || app.classList.contains('wait')) && $('.peek'); app.className = cls; app.classList.toggle('still', QUIET); app.innerHTML = html; if (girl) { const g = $('.peek'); if (g && g.className === girl.className) g.replaceWith(girl); }   /* the same picture element stays: a new one would blink */ const slot = $('#hslot'); if (slot) slot.appendChild(hn); document.body.classList.toggle('athome', !!slot); after?.(); };
   if (QUIET) return paint();   // a background redraw: no cross-fade, no animations
   if (first || !document.startViewTransition || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) { first = false; return paint(); }
@@ -264,7 +276,7 @@ function homePlan(lang){
         : `<div class="task done"><span class="chk">${I.chk}</span><b>Грамматика готова</b><span class="r"><span>${learnedN(lang)} из ${gTopics(lang).length}</span></span></div>`}</div></div></section>`;
 }
 /* the world: one started word = one open cell; the script comes only when it is needed */
-const WORLD = '/lang/world/', WORLD_V = 57; let worldP = null; const worldJs = () => worldP ??= new Promise((ok, no) => { const c = document.createElement('script'); c.src = WORLD + 'world.js?v=' + WORLD_V; c.onload = ok; c.onerror = no; document.head.append(c); });
+const WORLD = '/lang/world/', WORLD_V = 73; let worldP = null; const worldJs = () => worldP ??= new Promise((ok, no) => { const c = document.createElement('script'); c.src = WORLD + 'world.js?v=' + WORLD_V; c.onload = ok; c.onerror = no; document.head.append(c); });
 function world(lang = S.lang){
   const s = $('#wslot'); if (!s || lang === 'ja' && !JA || lang === 'de' && !DE || !s.offsetWidth) return;   // hidden in a narrow window: comes with the resize
   worldJs().then(() => LangWorld.mount(s, wordStats(lang).known, lang, () => !!COVER)).then(v => { if (!v) return; if (COVER) uncover(v); else v.wake(); if (wantMap) { wantMap = false; growMap(v); } }).catch(() => { worldP = null; });
@@ -273,12 +285,12 @@ function world(lang = S.lang){
    (lcm-shot-<language>: its HTML and the drawn map); script #boot puts it up before the first paint, the real page takes its place without a change. */
 let COVER = window.LB?.cover || null, coverJw = null, shotT = 0, wantMap = false;
 const SHOT_V = window.LB?.v || '';
-function coverMap(){ const s = $('#wslot'); if (!COVER || !s) return; coverJw ??= window.LB.jw; s.before(COVER); s.classList.add('cover'); if (coverJw && !s.firstChild) s.append(coverJw); }
-function uncover(v){ const t0 = Date.now(), c0 = COVER; let n = 0; const go = () => { if (!COVER || COVER !== c0) return; if (document.prerendering) return document.addEventListener('prerenderingchange', () => setTimeout(go, 60), {once: true});
-    if ($('.bfly') || document.documentElement.classList.contains('mo')) { n = 0; return setTimeout(go, 60); }
-    if ((v.loading() || n < 3 || introEnd > performance.now()) && Date.now() - t0 < (c0.src ? 20000 : 9000) + (window.LB.act || 0)) { n = v.loading() ? 0 : n + 1; return setTimeout(go, 40); }
-    const s = $('#wslot'), c = COVER; COVER = coverJw = null; if (!s) return c.remove(); s.classList.add('lit');
-    Promise.all($$('canvas', s).flatMap(x => x.getAnimations()).map(a => a.finished.catch(() => {}))).then(() => { c.remove(); s.classList.remove('cover', 'lit'); v.wake(); }); }; go(); }   // the picture goes when the living map has really come up, not by the clock
+function coverMap(){ const s = $('#wslot'); if (!COVER || !s) return; coverJw ??= window.LB.jw; if (COVER.nextSibling !== s) s.before(COVER); s.classList.add('cover'); if (coverJw && !s.firstChild) s.append(coverJw); }
+function uncover(v, now){ const t0 = Date.now(), c0 = COVER; let n = 0; const go = () => { if (!COVER || COVER !== c0) return; if (document.prerendering) return document.addEventListener('prerenderingchange', () => setTimeout(go, 60), {once: true});
+    if (!now && $('.bfly') || document.documentElement.classList.contains('mo')) { n = 0; return setTimeout(go, 60); }
+    if ((v.loading() || n < 3) && Date.now() - t0 < (c0.src ? 20000 : 9000) + (window.LB.act || 0)) { n = v.loading() ? 0 : n + 1; return setTimeout(go, 16); }
+    const s = $('#wslot'), c = COVER; COVER = coverJw = null; if (!s) return c.remove(); s.classList.toggle('bare', !c.src); s.classList.add('lit');
+    Promise.all($$('canvas', s).flatMap(x => x.getAnimations()).map(a => a.finished.catch(() => {}))).then(() => { c.remove(); s.classList.remove('cover', 'lit', 'bare'); v.wake(); shotLater(1500); }); }; go(); }   // the picture goes when the living map has really come up, not by the clock
 /* the other language: its last picture of the map stands in the card at once, the living map takes its place when it is ready */
 function coverOf(k){ let s = null; try { s = JSON.parse(localStorage.getItem('lcm-shot-' + k)); } catch (e) {}   // a picture of an older version of the page is good enough for the map
   const t = s && s.html ? new DOMParser().parseFromString(s.html, 'text/html') : null, im = t?.querySelector('.mshot'), jw = t?.querySelector('.wslot .jw'), c = im ? document.importNode(im, true) : document.createElement('div'); if (!im) c.className = 'mshot blank';
@@ -286,19 +298,21 @@ function coverOf(k){ let s = null; try { s = JSON.parse(localStorage.getItem('lc
   return {k, im, set: () => { COVER = c; coverJw = im && jw ? document.importNode(jw, true) : null; }, seen: () => im ? Promise.race([c.decode().catch(() => {}), new Promise(r => setTimeout(r, 200))]) : null}; }
 let PRE = null;   // the picture made ready while the page was loading
 const coverNow = k => { const p = PRE?.k === k ? PRE : coverOf(k); PRE = null; return p.set; };
-const mapHere = k => { const v = window.LangWorld?.view; return !!v && v.lang === k && v.cam.w > 0 && !v.loading(); };   // the living map is ready: it needs no picture
+const mapHere = k => !!window.LangWorld?.ready?.(k), primeMap = k => { try { if (LANGS[k] && innerWidth > 860) window.LangWorld?.prime(k, k === 'ja' && !JA || k === 'de' && !DE ? null : wordStats(k).known); } catch (e) {} };   // the living map is ready: it needs no picture
 async function coverFrom(k){ COVER = coverJw = null; if (window.LB) window.LB.jw = null; const p = coverOf(k); await p.seen(); return p.set; }
+const mapSoon = (k, ms = 260) => new Promise(r => { const t0 = performance.now(), go = () => mapHere(k) || performance.now() - t0 > ms ? r() : setTimeout(go, 16); go(); });   // the map of the other language is nearly ready (it was begun under the mouse): so it comes in with its card
 let holdWorld = false;   // while the cards are moving the map is not built: it would take the frames
 function shotLater(ms = 4000){ clearTimeout(shotT); shotT = setTimeout(takeShot, ms); }
 function takeShot(){
   const v = window.LangWorld?.view, s = $('#wslot'), hn = $('.hnav'); if (!s || !app.classList.contains('home') || innerWidth < 861) return;
-  if (document.hidden || COVER || !v || v.el.parentNode !== s || v.busy() || v.cam.mode !== 'near' || $('.pfly,.bfly') || !hn || hn.parentNode.id !== 'hslot') return shotLater(5000);
+  if (document.hidden || COVER || $('.mshot') || !v || v.el.parentNode !== s || v.busy() || v.loading() || v.cam.mode !== 'near' || $('.pfly,.bfly') || !hn || hn.parentNode.id !== 'hslot') return shotLater(5000);
   const lg = S.lang, cs = $$('canvas', s), k = Math.min(1, 1000 / cs[0].width), c = document.createElement('canvas'); c.width = Math.round(cs[0].width * k); c.height = Math.round(cs[0].height * k); const g = c.getContext('2d', {willReadFrequently: true}); let left = 12;
   const grab = () => { if (!s.isConnected || S.lang !== lg) return; v.put(s, wordStats(S.lang).known); requestAnimationFrame(() => {   // right after the map has drawn its frame: only then its picture can be read
     g.clearRect(0, 0, c.width, c.height); cs.forEach(x => g.drawImage(x, 0, 0, c.width, c.height)); if (g.getImageData(c.width >> 1, c.height >> 1, 1, 1).data[3] < 250) { if (left--) setTimeout(grab, 30); return; }
-    const a = app.cloneNode(true), w = a.querySelector('#wslot'); a.querySelector('#hslot').innerHTML = ''; w.classList.remove('lit'); w.classList.add('cover');
+    { const e = document.createElement('canvas'); e.width = 24; e.height = 16; const q = e.getContext('2d'); q.drawImage(c, 0, 0, 24, 16); const d = q.getImageData(0, 0, 24, 16).data; let lo = 765, hi = 0; for (let i = 0; i < d.length; i += 4) { const l = d[i] + d[i + 1] + d[i + 2]; if (l < lo) lo = l; if (l > hi) hi = l; } if (hi - lo < 36) return shotLater(5000); }   // one even colour = the map is not drawn (a very busy video card): such a picture would stand as an empty card at the next visit
+    const a = app.cloneNode(true), w = a.querySelector('#wslot'); a.querySelectorAll('.mshot').forEach(e => e.remove());   /* a cover still going out must not get into the picture: it would lie over the map */ a.querySelector('#hslot').innerHTML = ''; w.classList.remove('lit'); w.classList.add('cover');
     a.querySelectorAll('img').forEach(i => i.setAttribute('decoding', 'sync')); w.insertAdjacentHTML('beforebegin', '<img class="mshot" alt="" decoding="sync" data-s="@@">');
-    const html = a.innerHTML, sw = $('.v2sw'), o = {v: SHOT_V, html: html.replace('data-s="@@"', () => 'src="' + c.toDataURL('image/webp', .82) + '"'), sw: sw ? sw.outerHTML : '', css: $('#jw-css')?.textContent || ''};
+    const html = a.innerHTML, sw = $('.v2sw'), o = {v: SHOT_V, k: window.LB.shape, html: html.replace('data-s="@@"', () => 'src="' + c.toDataURL('image/webp', .82) + '"'), sw: sw ? sw.outerHTML : '', css: $('#jw-css')?.textContent || ''};
     try { localStorage.setItem('lcm-shot-' + lg, JSON.stringify(o)); } catch (e) { ['zh', 'ja', 'de'].forEach(l => localStorage.removeItem('lcm-shot-' + l)); }   // no room: only his progress matters
   }); };
   grab();
@@ -327,7 +341,7 @@ function tcol(lang){
       <div class="n3">${n3(days.length, 'занятий')}${n3(un(keep, '%'), 'удержание')}${n3(un(best / 60, 'м'), 'рекорд')}</div></a></div>`;
 }
 /* the LQ (site40/lq): his own languages are kept in the settings (they sync); the three of the site count themselves by the words he knows */
-const LQ = '/lang/lq/', LQ_V = 7; let lqP = null;
+const LQ = '/lang/lq/', LQ_V = 9; let lqP = null;
 const LQ0 = [{id: 'ru', lv: 'nat'}, {id: 'uk', lv: 'nat'}, {id: 'en', lv: 'C1'}, {id: 'de', lv: 'auto'}, {id: 'ja', lv: 'auto'}, {id: 'zh', lv: 'auto'}];
 const lqMine = () => { if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return true; try { const O = '6cb182ec-1141-4d99-bff6-c6c9aa7941f2', t = JSON.parse(localStorage.getItem('sb-esaapwjyheyfmxcsndjf-auth-token') || 'null'), m = JSON.parse(localStorage.getItem('cave-self') || 'null'); return t?.user?.id === O || m?.uid === O; } catch (e) { return false; } };   // his own languages are shown to him only, anyone else starts with the three of the site
 const lqRows = () => Array.isArray(S.settings.lq) && S.settings.lq.length ? S.settings.lq : lqMine() ? LQ0 : LQ0.slice(3);
@@ -354,7 +368,7 @@ let introEnd = 0, introT = 0; const MOVE = window.LB.MOVE;
 function together(){
   const root = $('.jah'), im = $('.peek img'), pk = $('.pk'); app.classList.add('wait'); lqRun = -1; introEnd = performance.now() + 700 + MOVE;
   const start = () => { if (!root.isConnected) return; if (document.prerendering) return document.addEventListener('prerenderingchange', start, {once: true});
-    requestAnimationFrame(() => { if (!root.isConnected) return; lqRun = window.LB.play(); introEnd = window.LB.end; setTimeout(() => { if (root.isConnected && !holdWorld) world(); }, MOVE + 60);   // under its picture the living map is built only now: it would take the frames
+    requestAnimationFrame(() => { if (!root.isConnected) return; lqRun = window.LB.play(); introEnd = window.LB.end; if (!holdWorld) world();   // under its picture the living map is built only now: it would take the frames
       }); };
   Promise.race([Promise.all([lqCard(), im?.decode?.().catch(() => {})]), new Promise(r => setTimeout(r, 700))]).then(start, start);
 }
@@ -377,7 +391,7 @@ function home(){
     </div>${akCode || !SITE ? '' : '<button class="sybar">Синхронизация с другим устройством не настроена · <u>ввести код</u></button>'}</div>`, 'home', () => {
     if (app.classList.contains('still')) { $$('.pr').forEach(c => c.style.strokeDashoffset = c.dataset.to); $$('[data-count]').forEach(el => el.textContent = el.dataset.count); }
     else together();
-    fitQ(); if (!COVER && !holdWorld && !mapHere(lang)) coverNow(lang)(); coverMap(); const later = COVER && !wantMap && !app.classList.contains('still') && !calm(); if (!holdWorld && !later) world(lang); if (app.classList.contains('still')) lqCard(); shotLater();
+    fitQ(); if (!COVER && !holdWorld && !mapHere(lang)) coverNow(lang)(); coverMap(); if (!holdWorld) world(lang); if (app.classList.contains('still')) lqCard(); shotLater();
     const tp = $('.top'); let pim = $('.peek img'), pk = $('.pk');
     if (pk) { if (app.classList.contains('still')) pk.classList.add('up'); }   // otherwise together() shows her
     if (tp && pim && matchMedia('(hover:hover)').matches) { tp.onmousemove = e => { const r = tp.getBoundingClientRect(); pim.style.setProperty('--px', ((e.clientX - r.left) / r.width - .5) * -10 + 'px'); pim.style.setProperty('--py', ((e.clientY - r.top) / r.height - .5) * -6 + 'px'); };
@@ -393,173 +407,249 @@ function home(){
 
 /* ---------- handwriting cells ---------- */
 const sym = new Set();
-function symbol(c){ if (sym.has(c) || !CH?.[c]) return; sym.add(c);
-  const s = document.createElementNS('http://www.w3.org/2000/svg', 'symbol'); s.id = 'c' + c.codePointAt(0).toString(16); s.setAttribute('viewBox', '0 0 1024 1024');
-  s.innerHTML = `<g transform="translate(0,900) scale(1,-1)">${CH[c].s.map(p => `<path d="${p}"/>`).join('')}</g>`; $('#sprite').appendChild(s); }
-const G = '<line class="g" x1="512" y1="0" x2="512" y2="1024"/><line class="g" x1="0" y1="512" x2="1024" y2="512"/>';
+function symbol(c, D = CH, id = 'c' + c.codePointAt(0).toString(16)){ if (sym.has(id) || !D?.[c]) return; sym.add(id);
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'symbol'); s.id = id; s.setAttribute('viewBox', '0 0 1024 1024');
+  s.innerHTML = `<g transform="translate(0,900) scale(1,-1)">${D[c].s.map(p => `<path d="${p}"/>`).join('')}</g>`; $('#sprite').appendChild(s); }
 const wide = () => matchMedia('(min-width:1500px)').matches;
-function cells(h, size){ const z = size || (wide() ? 36 : 28);
-  return `<span class="cells">${[...h].map(c => CH?.[c] ? (symbol(c), `<span class="cell" style="width:${z}px;height:${z}px"><svg viewBox="0 0 1024 1024">${G}<use class="k" href="#c${c.codePointAt(0).toString(16)}" x="70" y="70" width="884" height="884"/></svg></span>`)
-    : `<span class="cell" style="width:${z}px;height:${z}px"><svg viewBox="0 0 1024 1024">${G}</svg><span class="t" style="font-size:${z * .55}px">${esc(c)}</span></span>`).join('')}</span>`; }
 let charsP; const loadChars = () => charsP ??= fetch('/l/data/chars.json').then(r => r.json()).then(x => CH = x);
 
-/* ---------- Word List: one page for every language (a second tab for the script's signs where there are any) ---------- */
+/* ---------- the catalogue: one long list in groups, of which only the rows near the window are in the page ----------
+   Knows nothing about words (the storage of bedarev math can take it as it is). box = the scrolling element.
+   o.head(group) and o.row(item) give HTML; a row is as high as its text needs (measured once, remembered under o.key(item)), at least o.z; o.hh = the height of a group's name (it stays on top while its group passes), o.at(group) hears which group is on top.
+   set([{g, items}]) draws, to(g) goes to a group, see(item) brings a row into sight, item(row element) = what the row stands for. */
+function catalog(box, o){
+  const v = document.createElement('div'); v.className = 'cat-v'; box.replaceChildren(v);
+  let G = [], live = new Map(), was = -1e9, cur = null, fill = 0, wide = 0; const Z = new Map(), SM = new Map();
+  const measure = xs => { if (wide !== box.clientWidth) { Z.clear(); SM.clear(); wide = box.clientWidth; } const need = xs.filter(x => !Z.has(o.key(x))); if (!need.length) return;
+    const m = document.createElement('div'); m.className = 'cat-m'; m.style.width = wide + 'px'; m.innerHTML = need.map(x => o.row(x, '')).join(''); box.append(m); const E = [...m.children]; let H = E.map(e => e.getBoundingClientRect().height);
+    for (let l = 1; l <= (o.small || 0) && H.some(h => h > o.z + .5); l++) { E.forEach((e, i) => { if (H[i] > o.z + .5) { e.classList.remove('cat-s' + (l - 1)); e.classList.add('cat-s' + l); SM.set(o.key(need[i]), l); } }); H = E.map(e => e.getBoundingClientRect().height); }   // o.small: how many times the letters of a long row may become smaller before the row becomes higher
+    m.remove(); need.forEach((x, i) => Z.set(o.key(x), Math.max(o.z, Math.ceil(H[i])))); };
+  const lay = groups => { measure(groups.flatMap(x => x.items)); let y = 0; G = groups.map(x => { let t = o.hh; const z = x.items.map(i => Z.get(o.key(i))), ys = z.map(q => { const a = t; t += q; return a; }), s = {g: x.g, items: x.items, z, ys, top: y, h: t + (o.gap || 0)}; y += s.h; return s; }); };
+  const draw = force => {
+    const st = box.scrollTop, h = box.clientHeight; let k = 0; while (k < G.length - 1 && G[k + 1].top <= st + 80) k++;   // a name that is about to arrive on top counts already
+    if (G[k] && G[k].g !== cur) o.at?.(cur = G[k].g);
+    if (!force && Math.abs(st - was) < 90) return;
+    const far = !force && Math.abs(st - was) > h * .8, near = far ? 60 : 700; was = st; clearTimeout(fill); if (far) fill = setTimeout(() => v.isConnected && draw(true), 90);   // the slider is dragged fast: only what is seen, the rest when it rests
+    const a = st - near, b = st + h + near, want = new Set();
+    G.forEach((s, n) => { if (s.top + s.h < a || s.top > b) return; let html = '';
+      for (let i = 0; i < s.items.length; i++) { const y = s.ys[i]; if (s.top + y + s.z[i] < a) continue; if (s.top + y > b) break; const id = n + ':' + i; want.add(id); if (!live.has(id)) { html += o.row(s.items[i], `data-s="${SM.get(o.key(s.items[i])) || 0}" data-r="${id}" style="top:${y}px;height:${s.z[i]}px"`); live.set(id, 0); } }
+      if (html) s.el.insertAdjacentHTML('beforeend', html); });
+    for (const id of live.keys()) if (!want.has(id)) { live.get(id)?.remove(); live.delete(id); }
+    for (const id of want) if (!live.get(id)) live.set(id, G[id.split(':')[0]].el.querySelector(`[data-r="${id}"]`)); };
+  box.addEventListener('scroll', () => { if (v.isConnected) draw(); }, {passive: true});
+  const again = () => { const t = box.scrollTop, s = G.findLast?.(s => s.top <= t + 1) || G[0]; if (!s) return; let i = s.ys.findIndex((y, n) => s.top + y + s.z[n] > t + o.hh); if (i < 0) i = 0; const x = s.items[i], d = t - s.top - (s.ys[i] ?? 0); api.set(G, true); const p = where(x); if (p) box.scrollTop = p[0] + d; draw(true); };   // the same row stays at the same place
+  const ro = new ResizeObserver(() => { if (!v.isConnected) return ro.disconnect(); wide && wide !== box.clientWidth ? again() : draw(true); }); ro.observe(box);
+  const where = x => { for (const s of G) { const i = s.items.indexOf(x); if (i >= 0) return [s.top + s.ys[i], s.z[i]]; } return null; };
+  const api = {
+    set(groups, keep){ const st = keep ? box.scrollTop : 0; live = new Map(); cur = null; lay(groups);
+      v.innerHTML = G.map(s => `<section class="cat-g" style="height:${s.h}px"><header>${o.head(s)}</header></section>`).join(''); G.forEach((s, n) => s.el = v.children[n]);
+      box.scrollTop = st; draw(true); },
+    to(g){ const s = G.find(x => x.g === g); if (s) { box.scrollTop = s.top; draw(true); } return !!s; },
+    see(x, mid){ const p = where(x), h = box.clientHeight, t = box.scrollTop; if (!p) return false; const [y, z] = p; if (y < t + o.hh) box.scrollTop = mid ? y - h * .4 : y - o.hh; else if (y + z > t + h) box.scrollTop = mid ? y - h * .4 : y + z + 8 - h; draw(); return true; },
+    fresh(){ Z.clear(); SM.clear(); again(); },   // the fonts have come: the texts may be a little wider
+    draw, item: el => { const [n, i] = el.dataset.r.split(':'); return G[n]?.items[i]; }, row: x => { for (const el of live.values()) if (el && G[el.dataset.r.split(':')[0]].items[el.dataset.r.split(':')[1]] === x) return el; } };
+  return api;
+}
+
+/* ---------- Word List (23 Dec 2026, the owner chose this form from three pictures): the list on the left, one word large on the right,
+   up to five examples under it, from the easiest to a slightly harder one, each on another topic of the grammar.
+   The examples (data/sent_*.json, made by content/sent/build.py) use only the words and the grammar of this site, the Japanese ones only the kanji of the deck.
+   The filters stand to the right of the word, where the sheet is empty; above the list there is only the search. ---------- */
 const strip = s => s.normalize('NFD').replace(new RegExp('[\\u0300-\\u036f]', 'g'), '').toLowerCase().replace(/[\s']/g, '');
-const WF = {zh: {tab: 'w', grp: 0, st: 'all', q: ''}, ja: {tab: 'w', grp: 0, st: 'all', q: ''}, de: {tab: 'w', grp: 0, st: 'all', q: ''}};
+const WF = {zh: {tab: 'w', st: 'all', q: '', on: {}}, ja: {tab: 'w', st: 'all', q: '', on: {}}, de: {tab: 'w', st: 'all', q: '', on: {}}};
+const wlAll = F => !Object.values(F.on).some(Boolean), wlNone = F => { F.on = {}; };   // no filter at all
+/* the signs he has to write by hand (Chinese only, he said): those of the 344 words the exam wants written (words.json: a) */
+let HWS = null; const hwSet = () => HWS ??= new Set(WORDS.filter(w => w.a).flatMap(w => [...w.h])), hwWord = x => x.c ? hwSet().has(x.c) : !!x.w.a;
+/* the words he forgets: in Anki they fell back at least once, or do not want to stay */
+const wlBad = l => { const H = hardOf(l); return H && new Set(H.list.map(x => x.w)); };
+const wlIsBad = (x, B) => x.c ? [...B].some(w => w.includes(x.c)) : B.has(x.w.h) || S.lang === 'de' && x.w.a && B.has(x.w.a + ' ' + x.w.h);
+/* what a Japanese word is, by its written form and its translation: a verb of the う or the る group, an irregular one, an adjective with い or with な */
+const jaKind = w => w.kd ??= (() => { if (/[(（]な[)）]/.test(w.h + (w.r || '')) || /[\u4e00-\u9fff]な$/.test(w.h)) return 'na'; const c = x => x.replace(/[(（][^)）]*[)）]/g, '').trim(), h = c(w.h), r = c(w.r || '') || h, e = w.e;
+  if (/い$/.test(h) && !/(くせい|んせい|^[〜～]さい|はい|やさい|とけい|けいざい|ください|ぐらい|たいてい|手洗い|酔い|たらいい|違い|遣い|おととい|嫌い|なさい|は）ない)$/.test(h)) return 'i';
+  if (!/[うくぐすつぬぶむる]$/.test(h) || /(ます|です)$/.test(h) || !/^(\(\d\) )?to |expression|^\((something|someone|a person|rain)|^there is|^the (rain|wind) |^water boils/.test(e)) return '';
+  if (/(する|くる|来る)$/.test(h)) return 'su'; return /[いきぎしじちにひびみりえけげせぜてでねへべめれ]る$/.test(r) && !/(帰る|入る|知る|切る|走る|参る|しゃべる|^ける)$/.test(h) && !(h === 'いる' && /need/.test(e)) ? 'ru' : 'u'; })();
+const deKind = w => w.kd ??= w.a ? '' : /(^| )sich\b|\(sich\)/.test(w.h) || /^[^A-ZÄÖÜ]*n$/.test(w.h) && /(ть|ти|чь)(ся|сь|\(ся\))?(?![а-яё])/.test(w.e) ? 'v' : /^[a-zäöüß]+$/.test(w.h) && /^[^ ,;(]*[а-яё](ый|ий|ой)(?![а-яё])/.test(w.e) && !/^(mein|dein|welche?r?|solche?r?|jede?r?|so|das|der|die|heim|halbtags|jeweils|irgendein)$/.test(w.h) ? 'a' : '';
+const KAN = /[\u3005\u3400-\u9fff]/;
+const wlBx = n => `<svg viewBox="0 0 ${n * 9 - 2} 8" style="width:${n * 9 - 2}px" aria-hidden="true">${Array.from({length: n}, (_, i) => `<rect x="${i * 9 + .7}" y=".7" width="5.6" height="6.6" rx="1.6"/>`).join('')}</svg>`;
+/* the rows of filters: [name of the row, [key, what is written, what it says when the mouse rests, test]]. Within a row one of the chosen is enough, the rows add up */
+const wlTn = x => x.tn ??= x.c ? (CH[x.c].py || []).map(toneNo) : x.w.p.split(/[\s'’-]+/).filter(Boolean).map(toneNo), wlLen = (n, w, last) => [n, wlBx(n), w, last ? x => wlLn(x) >= n : x => wlLn(x) === n], wlLn = x => S.lang === 'zh' ? [...x.h].length : [...x.w.h].filter(c => KAN.test(c)).length;
+const wlRows = (l, tab) => [
+  ['Статус', [['known', 'Знаю', '', x => x.st === 'known'], ['learning', 'Учу', 'Уже в Anki, но ещё не выучено', x => x.st === 'learning'], ['new', 'Новые', 'Ещё не начато', x => x.st === 'new'], ['bad', 'Забываю', 'В Anki забывались или долго не запоминаются', (x, B) => !!B && wlIsBad(x, B)]]],
+  ...(l === 'zh' ? [['Тон', [['t1', 'ā', 'Есть 1 тон'], ['t2', 'á', 'Есть 2 тон'], ['t3', 'ǎ', 'Есть 3 тон'], ['t4', 'à', 'Есть 4 тон'], ['t5', 'a', 'Есть слог без тона']].map(([k, t, h], i) => [k, t, h, x => wlTn(x).includes(i + 1)])],
+    tab === 'c' ? ['Черты', [[1, 5], [6, 8], [9, 11], [12, 99]].map(([a, b]) => ['s' + a, b > 50 ? a + '+' : `${a}–${b}`, b > 50 ? `От ${a} черт` : `От ${a} до ${b} черт`, x => { const n = CH[x.c].s.length; return n >= a && n <= b; }])] : ['Длина', [wlLen(1, 'Один иероглиф'), wlLen(2, 'Два иероглифа'), wlLen(3, 'Три иероглифа'), wlLen(4, 'Четыре и больше', true)]],
+    ['Письмо', [['hw', 'От руки', 'На экзамене нужно уметь написать', x => hwWord(x)], ['wp', 'В прописях', 'Отмечено галочкой', (x, B, M) => M.has(wKey(x))]]]]
+  : l === 'ja' ? [['Часть речи', [['u', 'う', 'Глаголы группы う: 飲む, 書く'], ['ru', 'る', 'Глаголы группы る: 食べる, 見る'], ['su', 'する', 'Глаголы する и くる'], ['i', 'い', 'Прилагательные на い'], ['na', 'な', 'Прилагательные на な']].map(([k, t, h]) => [k, t, h, x => jaKind(x.w) === k])],
+    tab === 'c' ? ['Длина', [wlLen(1, 'Один кандзи'), wlLen(2, 'Два кандзи'), wlLen(3, 'Три кандзи и больше', true)]] : ['Запись', [['kj', '漢字', 'Пишется с кандзи', x => KAN.test(x.w.h)], ['hi', 'かな', 'Пишется хираганой', x => !KAN.test(x.w.h) && !/[ァ-ヺ]/.test(x.w.h)], ['ka', 'カナ', 'Пишется катаканой', x => !KAN.test(x.w.h) && /[ァ-ヺ]/.test(x.w.h)]]],
+    ['Письмо', [['wp', 'В прописях', 'Отмечено галочкой', (x, B, M) => M.has(wKey(x))]]]]
+  : [['Артикль', ['der', 'die', 'das'].map(a => [a, a, `Слова с артиклем ${a}`, x => (x.w.a || '').includes(a)])],
+    ['Часть речи', [['v', 'Глаголы', '', x => deKind(x.w) === 'v'], ['sich', 'sich', 'Возвратные глаголы', x => /(^| )sich\b|\(sich\)/.test(x.w.h)], ['a', 'Прилаг.', 'Прилагательные', x => deKind(x.w) === 'a']]]])];
+const wlFilt = (R, F, B, M) => { const A = R.map(([, o]) => o.filter(k => F.on[k[0]])); return (x, skip) => A.every((o, i) => i === skip || !o.length || o.some(k => k[3](x, B, M))); };
 const stZh = w => AK?.langs?.zh?.st?.[w.h] || 'new';   // the last Anki data, even of an earlier day; never a guess from the plan days
+/* a drawn sign in the list is one line (two when some strokes run the other way round), not a copy of all its strokes: ten times fewer elements, the list turns lighter */
+const zhPs = {}, zhPath = c => zhPs[c] ??= (() => { const w = ['', '']; for (const p of CH[c].s) { const n = p.match(/-?\d+(?:\.\d+)?/g).map(Number); let a = 0; for (let i = 0; i < n.length; i += 2) { const j = (i + 2) % n.length; a += n[i] * n[j + 1] - n[j] * n[i + 1]; } w[a > 0 ? 1 : 0] += p; } return w.filter(Boolean).map(d => `<path transform="matrix(1 0 0 -1 0 900)" d="${d}"/>`).join(''); })();
+const zhWz = (h, hw) => `<b class="wz zh${hw ? ' hww' : ''}"${[...h].length > 3 ? ` style="--s:${Math.floor(96 / [...h].length) - 1}px"` : ''}>${[...h].map(c => CH?.[c] ? `<svg viewBox="0 0 1024 1024">${zhPath(c)}</svg>` : esc(c)).join('')}</b>`;
+const jaPlain = h => h.replace(PT, '').replace(/[~～]/g, '〜').trim();
 const WLA = {
-  zh: {cls: '', grp: 'день', tabs: [['w', 'Слова'], ['c', 'Иероглифы']], rd: 'чтение', rdc: 'py', ph: 'pinyin · english', load: () => (loadTones(), loadChars()), ok: () => !!CH,
-    groups: () => PLAN.days.filter(x => !x.review).map(x => x.d), title: () => '',
-    items: tab => { if (tab === 'w') return WORDS.map(w => ({g: w.d, word: cells(w.h), rd: esc(w.p) + (w.a ? ' ' + I.pen : ''), tr: esc(w.e), st: stZh(w), s: w.h + ' ' + strip(w.p) + ' ' + w.e.toLowerCase(), h: w.h}));
+  zh: {grp: 'День', gs: 'Дни', tabs: [['w', 'Слова'], ['c', 'Иероглифы']], load: () => (loadTones(), loadChars()), ok: () => !!CH, title: g => PLAN.days.find(x => x.d === g)?.theme || '', now: () => planCur('zh'),
+    items: tab => { if (tab === 'w') return WORDS.map((w, n) => ({g: w.d, k: w.h, n, h: w.h, w, word: () => zhWz(w.h, w.a), rd: esc(w.p), tr: esc(w.e), st: stZh(w), s: w.h + ' ' + strip(w.p) + ' ' + w.e.toLowerCase()}));
       const fd = new Map(), sc = {}; for (const w of WORDS) for (const c of w.h) if (CH[c]) { if (!fd.has(c)) fd.set(c, w.d); const x = stZh(w); sc[c] = sc[c] === 'known' || x === 'known' ? 'known' : sc[c] === 'learning' || x === 'learning' ? 'learning' : 'new'; }
-      return [...fd].map(([c, d]) => ({g: d, word: cells(c, wide() ? 38 : 30), rd: esc((CH[c].py || []).join(', ')), tr: esc(CH[c].def), st: sc[c], s: c + ' ' + (CH[c].py || []).map(strip).join(' ') + ' ' + (CH[c].def || '').toLowerCase(), c})); } },
-  ja: {cls: 'jp', grp: 'урок', tabs: [['w', 'Слова'], ['c', 'Кандзи']], rd: 'чтение', rdc: 'py ja', ph: 'かな · english', load: () => loadJa(), ok: () => !!JA,
-    groups: () => [...new Set(JA.words.map(w => w.l))].sort((a, b) => a - b), title: () => '',
-    items: tab => (tab === 'w' ? JA.words : JA.chars).map((w, i) => ({g: w.l, word: jaCells(w.h), rd: w.r ? esc(w.r.replace(PT, '$1')) : '', tr: jaE(w.e), st: w.s, s: w.h + ' ' + (w.r || '') + ' ' + w.e.toLowerCase(), i, say: w.h.replace(PT, '$1')})) },   // audio keyed by the written form: the voice reads kanji right, kana alone it splits wrongly
-  de: {cls: 'de', grp: 'урок', tabs: [['w', 'Слова']], rd: 'мн. число', rdc: 'dp', ph: 'deutsch · русский', load: () => loadDe(), ok: () => !!DE,
-    groups: () => [...new Set(DE.words.map(w => w.l))].sort((a, b) => a - b), title: g => DE.titles[g] || '',
-    items: () => DE.words.map((w, i) => ({g: w.l, word: deW(w), rd: esc(w.p || ''), tr: esc(w.e), st: w.s, s: w.k, i, say: (w.a ? w.a + ' ' : '') + w.h})) }
+      return [...fd].map(([c, d]) => ({g: d, k: c, c, h: c, w: {p: (CH[c].py || []).join(', '), e: CH[c].def}, word: () => zhWz(c), rd: esc((CH[c].py || []).join(', ')), tr: esc(CH[c].def), st: sc[c], s: c + ' ' + (CH[c].py || []).map(strip).join(' ') + ' ' + (CH[c].def || '').toLowerCase()})); } },
+  ja: {grp: 'Урок', gs: 'Уроки', tabs: [['w', 'Слова'], ['c', 'Кандзи']], load: () => loadJa(), ok: () => !!JA, title: () => '',
+    items: tab => (tab === 'w' ? JA.words : JA.chars).map(w => ({g: w.l, k: w.n, n: w.n, w, word: () => `<b class="wz ja">${esc(jaPlain(tab === 'w' && w.r || w.h))}</b>`, rd: w.r && tab !== 'w' ? `<span class="ja">${esc(jaPlain(w.r))}</span>` : '', tr: jaE(w.e.replace(/ ?\.( ?\.)+/g, '…')), st: w.s, s: w.h + ' ' + (w.r || '') + ' ' + w.e.toLowerCase(), say: w.h.replace(PT, '$1')})) },   // audio keyed by the written form: the voice reads kanji right, kana alone it splits wrongly
+  de: {grp: 'Урок', gs: 'Уроки', tabs: [['w', 'Слова']], load: () => loadDe(), ok: () => !!DE, title: g => DE.titles[g] || '',
+    items: () => DE.words.map((w, n) => ({g: w.l, k: n, n, w, word: () => deW(w.h.includes('/') ? {...w, h: w.h.replace(/\/(?=\S)/g, '/\u200b')} : w), rd: '', tr: esc(w.e).replace(/\+ (?=[A-Z])/g, '+\u00a0'), st: w.s, s: w.k, say: (w.a ? w.a + ' ' : '') + w.h})) }
 };
-const WAT = {};   // where each language's Word List was left
+const SENT = {}, senP = {}, loadSent = l => senP[l] ??= fetch(`/l/data/sent_${l}.json`, {cache: 'no-cache'}).then(r => r.json()).then(x => { SENT[l] = x; }).catch(() => { delete senP[l]; });
+const WAT = {};   // where each language's Word List was left, by tab: the word and the place in the list
+let CAT = null, WLL = [], WLC = null, hwN = 0;   // the list, its words in order, the word that is large now
+const wlOn = () => !!CAT && $('.wv')?.dataset.l === S.lang;
 function wordlist(arg){
-  const lang = S.lang, A = WLA[lang], F = WF[lang];
-  if (arg?.startsWith('d')) F.grp = +arg.slice(1);
-  if (arg?.startsWith('b')) F.grp = 0;
-  if (!A.tabs.some(x => x[0] === F.tab)) F.tab = 'w';
-  const seg = (id, val, opts) => `<div class="seg" id="${id}">${opts.map(([v, l]) => `<button data-v="${v}" aria-pressed="${val === v}">${l}</button>`).join('')}</div>`;
-  const opts = () => `<option value="0">все</option>${(A.ok() ? A.groups() : []).map(g => `<option value="${g}" ${F.grp === g ? 'selected' : ''}>${g}</option>`).join('')}`;
-  show(`<div class="wl ${A.cls}">
-    <div class="side"><div class="tabs">${A.tabs.map(([v, l]) => `<button data-tab="${v}" aria-pressed="${F.tab === v}">${l}</button>`).join('')}</div>
-      <div class="card filters">
-        <label><span class="eye">${A.grp}</span><select id="fg">${opts()}</select></label>
-        <label><span class="eye">статус</span>${seg('fs', F.st, [['all', 'все'], ['known', 'знаю'], ['learn', 'учу']])}</label>
-        <label><span class="eye">поиск</span><input type="text" id="fq" value="${esc(F.q)}" placeholder="${A.ph}"></label>
-        ${lang === 'zh' ? '<div class="wbox"><span class="eye">прописи</span><div class="wbar" id="wbar"></div></div>' : ''}
-      </div></div>
-    <section class="card list" id="list"></section></div>`, '', () => {
-    $$('.tabs button').forEach(b => b.onclick = () => { F.tab = b.dataset.tab; $$('.tabs button').forEach(x => x.setAttribute('aria-pressed', x === b)); wlRender(); });
-    $('#fg').onchange = e => { F.grp = +e.target.value; wlRender(); };
-    $$('#fs button').forEach(b => b.onclick = () => { F.st = b.dataset.v; $$('#fs button').forEach(x => x.setAttribute('aria-pressed', x === b)); wlRender(); });
-    $('#fq').oninput = e => { F.q = e.target.value; wlRender(); };
-    Promise.resolve(A.load()).then(() => { const sel = $('#fg'); if (sel && sel.options.length < 2) sel.innerHTML = opts(); wlRender(); const w = $('.wl'); if (!w) return; if (!arg && WAT[lang]) w.scrollTop = WAT[lang]; w.onscroll = () => { WAT[lang] = w.scrollTop; }; });
+  const lang = S.lang, A = WLA[lang], F = WF[lang], jump = /^d\d+$/.test(arg || '') ? +arg.slice(1) : 0;
+  if (QUIET && wlOn()) return wlRender(true);   // a background sync: new numbers, nothing moves
+  if (!A.tabs.some(x => x[0] === F.tab)) F.tab = 'w'; if (jump) { F.q = ''; wlNone(F); }
+  WLC = null;
+  show(`<div class="wv wv-${lang}" data-l="${lang}">
+    <div class="card wv-l"><label class="wv-q"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4.5 4.5"/></svg><input type="text" id="fq" value="" placeholder="Поиск" aria-label="Поиск" autocomplete="off" spellcheck="false"><em id="fqn"></em></label><div class="wv-i" id="list"></div></div>
+    <div class="wv-r"><div class="card wv-w" id="wbig"></div>
+      <div class="card wv-f"><div class="${A.tabs.length > 1 ? 'sw' : 'xtb'}" id="wtb" role="tablist">${A.tabs.map(([v, l]) => `<button role="tab" data-tab="${v}" aria-selected="${F.tab === v}">${l}</button>`).join('')}</div>
+        <div class="wv-k" id="ff"></div>
+        <div class="wv-g"><div class="hd"><b></b><span></span></div><div id="fg" aria-label="${A.gs}"></div></div></div>
+      <div class="card wv-x" id="wex"></div></div></div>`, 'wvm', () => {
+    const L = $('#list'), C = $('.wv'), key = () => lang + F.tab, q = $('#fq'); q.value = F.q;
+    const press = () => { $('#ff').innerHTML = wlRows(lang, F.tab).map(([n, o]) => `<div class="seg" role="group" aria-label="${n}">${o.map(([k, t, h]) => `<button data-k="${k}" aria-pressed="${!!F.on[k]}"${h ? ` title="${h}"` : ''}>${t}</button>`).join('')}</div>`).join(''); $$('#wtb button').forEach(x => x.setAttribute('aria-selected', x.dataset.tab === F.tab)); };
+    CAT = catalog(L, {z: 36, small: 3, hh: 36, gap: 10, key: x => key() + x.k,
+      head: s => { const ti = A.title(s.g); return `<b>${A.grp} ${s.g}</b>${ti ? `<span>${esc(ti)}</span>` : ''}<em>${s.items.length}</em>`; },
+      row: (x, at) => `<div class="wi ${x.st} ${x.rd ? '' : 'nr'} ${x === WLC ? 'on' : ''} ${wCan(x) && wSel().includes(wKey(x)) ? 'wmk' : ''}" ${at}>${x.word()}${x.rd ? `<span class="wi-r">${x.rd}</span>` : ''}<span class="wi-t">${x.tr}</span>${wCan(x) ? '<button class="wi-k" aria-label="в прописи" title="В прописи"><svg viewBox="0 0 12 12"><path d="M2 6.5 5 9.5 10 3"/></svg></button>' : ''}</div>`,
+      at: g => F.q || wlMark(g) });
+    L.addEventListener('scroll', () => { if (L.isConnected && !F.q && wlAll(F) && WAT[key()]) WAT[key()].y = L.scrollTop; }, {passive: true});
+    L.onclick = e => { const r = e.target.closest('.wi'); if (!r) { if (e.target.closest('.cat-0 button')) { F.q = q.value = ''; wlNone(F); press(); wlRender(); } return; }
+      const x = CAT.item(r); if (e.target.closest('.wi-k')) { const on = !r.classList.contains('wmk'); r.classList.toggle('wmk', on); wPick(wKey(x), on); const b = $('#ff [data-k=wp]'); if (b) b.disabled = !F.on.wp && !wSel().length; return; } wlShow(x, true); };
+    if ($('#wtb')) $('#wtb').onclick = e => { const b = e.target.closest('[data-tab]'); if (!b || b.dataset.tab === F.tab) return; F.tab = b.dataset.tab; const K = new Set(wlRows(lang, F.tab).flatMap(([, o]) => o.map(k => k[0]))); for (const k in F.on) if (!K.has(k)) delete F.on[k]; press(); WLC = null; wlRender(); };
+    press(); $('#ff').onclick = e => { const b = e.target.closest('button'); if (!b || b.disabled) return; const k = b.dataset.k; F.on[k] = !F.on[k]; b.setAttribute('aria-pressed', F.on[k]); wlRender(); };
+    const fg = $('#fg'), over = e => { const b = e.target.closest('button'); wlTell(b ? +b.dataset.g : WLG.on); }; fg.onpointerover = over; fg.onpointerleave = () => wlTell(WLG.on);
+    $('#fg').onclick = e => { const b = e.target.closest('button'); if (!b) return; const x = WLL.find(x => x.g === +b.dataset.g); if (x) { CAT.to(x.g); wlShow(x); wlMark(x.g); } };
+    q.oninput = () => { F.q = q.value; wlRender(); };
+    C.addEventListener('wheel', e => { if (e.ctrlKey || e.target.closest('.wv-i') || e.target.closest('#wex') && $('#wex').scrollHeight > $('#wex').clientHeight + 2 || innerWidth <= 860) return; L.scrollTop += e.deltaMode ? e.deltaY * 40 : e.deltaY; }, {passive: true});   // the right side fits the window: the wheel over it moves the list too
+    $('#wbig').onclick = e => { if (e.target.closest('.play')) return wlPlay(); const b = e.target.closest('.wq[data-c]'); if (b) wlWrite([b]); };
+    loadSent(lang).then(() => C.isConnected && WLC && wlEx());
+    if (lang !== 'zh') (lang === 'ja' ? loadJg() : loadDg()).then(() => C.isConnected && WLC && wlEx());
+    Promise.resolve(A.load()).then(() => { if (!C.isConnected || !A.ok()) return; wlFont(lang); if (jump) { WAT[lang + 'w'] = null; F.tab = 'w'; } wlRender(false, jump); });
   });
 }
-function wlRender(){
-  const lang = S.lang, A = WLA[lang], F = WF[lang], L = $('#list'); if (!L || !A.ok() || !$('.wl')) return; hideFly(true);
-  const q = F.q.trim().toLowerCase(), qa = lang === 'de' ? deKey(q) : q, qb = strip(q);   // a search looks through every group
-  const all = A.items(F.tab); all.forEach((x, n) => x.n = n);
-  const list = all.filter(x => (q || !F.grp || x.g === F.grp) && (F.st === 'all' || (F.st === 'known' ? x.st === 'known' : x.st !== 'known')) && (!q || x.s.includes(qa) || x.s.includes(qb)));
-  const cnt = {}; list.forEach(x => cnt[x.g] = (cnt[x.g] || 0) + 1);
-  const unit = F.tab === 'w' ? pl(list.length, 'слово', 'слова', 'слов') : lang === 'ja' ? 'кандзи' : pl(list.length, 'знак', 'знака', 'знаков');
-  let h = `<div class="wct"><b>${list.length}</b> ${unit} · ${AK?.langs?.[lang] && AK.langs[lang].mat == null && lang === 'zh' ? `<span class="tok">начато ${list.filter(x => x.st !== 'new').length}</span> · <span class="mute">«знаю» посчитается, когда откроешь Anki на компьютере</span>` : `<span class="tok">знаю ${list.filter(x => x.st === 'known').length}</span>`}${AK?.langs?.[lang]?.mat != null ? ` · <span class="mute">из них зрелых (от 21 дня) ${AK.langs[lang].mat}</span>` : ''}${!AK ? ' · <span class="mute">нет данных Anki</span>' : AK.day !== today() ? ` · <span class="mute">Anki на ${new Date(AK.at).toLocaleString('ru', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'})}</span>` : ''}</div><div class="lh"><span class="eye">${F.tab === 'w' ? 'слово' : 'знак'}</span><span class="eye pl">${A.rd}</span><span class="eye x">перевод</span></div>`, cur = null;
-  for (const x of list) {
-    if (x.g !== cur) { cur = x.g; const ti = A.title(cur); h += `<div class="dh" data-g="${cur}"><b>${A.grp.toUpperCase()} ${cur}</b>${ti ? `<span lang="${lang}">${esc(ti)}</span>` : ''}<span class="num">· ${cnt[cur]}</span></div>`; }
-    const pk = lang === 'zh' ? (x.h || x.c) : null;
-    h += `<div class="row ${x.st === 'known' ? 'learned' : ''} ${x.rd ? '' : 'nr'}" data-n="${x.n}">${x.word}${x.rd ? `<span class="${A.rdc}">${x.rd}</span>` : ''}<span class="en">${x.tr}</span>${pk ? `<button class="wpk2 ${wSel().includes(pk) ? 'on' : ''}" data-pk="${esc(pk)}" aria-label="в прописи"><svg viewBox="0 0 12 12"><path d="M2 6.5 5 9.5 10 3"/></svg></button>` : ''}</div>`;
-  }
-  L.innerHTML = list.length ? h : h + '<p class="mute" style="padding:18px">Ничего не найдено.</p>'; L.scrollTop = 0;
-  $$('.row', L).forEach(r => { const x = all[+r.dataset.n]; r.onmouseenter = () => { if (matchMedia('(hover:hover)').matches) wlFly(r, x); }; r.onclick = () => wlFly(r, x, true); });
-  L.onmouseleave = () => { if (matchMedia('(hover:hover)').matches) hideFly(); };
-  $$('.wpk2', L).forEach(b => b.onclick = e => { e.stopPropagation(); const on = !b.classList.contains('on'); b.classList.toggle('on', on); wPick(b.dataset.pk, on); wBar(); });
-  wBar();
+/* the fonts of the examples come in more than a hundred pieces; each one that arrives while he looks through the words would make the text jump. So all the pieces come at once, at the beginning */
+const wlFP = {}, wlFont = l => { const f = {ja: '600 21px "Klee One"', zh: '600 21px "Noto Serif SC"'}[l]; if (f) loadSent(l).then(() => { wlFP[l] ??= document.fonts?.load(f, [...new Set(JSON.stringify(SENT[l]?.s || '') + (l === 'ja' ? JSON.stringify(JA.words) : ''))].filter(c => c > '\u2e00').join('')).then(() => { if (wlOn() && S.lang === l) CAT.fresh(); }).catch(() => { delete wlFP[l]; }); }); };
+function wlRender(keep, jump){
+  const lang = S.lang, A = WLA[lang], F = WF[lang]; if (!wlOn() || !A.ok()) return;
+  const q = F.q.trim().toLowerCase().replace(/[～~]/g, '〜'), qa = lang === 'de' ? deKey(q) : q, qb = strip(q), all = A.items(F.tab), M = AK?.langs?.[lang], at = WAT[lang + F.tab], was = WLC?.k ?? at?.k;
+  const bad = wlBad(lang), R = wlRows(lang, F.tab), mk = new Set(wSel()), ok = wlFilt(R, F, bad, mk);
+  const list = all.filter(x => ok(x) && (!q || x.s.includes(qa) || (qb && x.s.includes(qb))));
+  const by = new Map(), sum = new Map(); for (const x of all) { const s = sum.get(x.g) || sum.set(x.g, [0, 0]).get(x.g); s[0]++; if (x.st === 'known') s[1]++; } for (const x of list) by.has(x.g) ? by.get(x.g).push(x) : by.set(x.g, [x]);
+  const gs = [...sum.keys()].sort((a, b) => a - b);
+  WLL = gs.flatMap(g => by.get(g) || []);
+  R.forEach(([, o], i) => { const P = all.filter(x => ok(x, i)); for (const k of o) $(`#ff [data-k="${k[0]}"]`).disabled = !F.on[k[0]] && !P.some(x => k[3](x, bad, mk)); }); $('#fqn').textContent = q || !wlAll(F) ? list.length : '';
+  /* what Anki knows, for the one who asks: rest the mouse on «Знаю» */
+  $('#ff [data-k=known]').title = [M?.mat != null && F.tab === 'w' ? `Зрелых слов (интервал от 21 дня): ${M.mat}.` : lang === 'zh' && M ? '«Знаю» посчитается, когда откроешь Anki на компьютере.' : '', !AK ? 'Нет данных Anki.' : AK.day !== today() ? `Данные Anki на ${new Date(AK.at).toLocaleString('ru', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'})}.` : ''].filter(Boolean).join(' ');
+  const top = Math.max(...gs.map(g => sum.get(g)[0])); WLG = {sum, gs, grp: A.grp, on: WLG.on}; $('#fg').style.setProperty('--b', gs.length > 32 ? '1px' : '1.5px');
+  $('#fg').innerHTML = gs.map(g => { const [n, k] = sum.get(g), t = A.title(g); return `<button data-g="${g}" ${by.has(g) ? '' : 'disabled'} aria-label="${esc(`${A.grp} ${g}${t ? ', ' + t : ''}: знаю ${k} из ${n}`)}"><i style="height:${Math.round(30 + 70 * n / top)}%"><u style="height:${Math.round(k / n * 100)}%"></u></i><em>${g}</em></button>`; }).join('');
+  /* the same word stays large if it is still in the list; the first time: the day he is at (Chinese), the first lesson of which he knows less than a half */
+  let x = !jump && (keep || !q) && was != null && list.find(x => x.k === was);
+  if (!x && q) { const near = x => { const a = [x.h, x.w.h, x.w.r].filter(Boolean).map(y => (lang === 'de' ? deKey(y) : y.toLowerCase())), e = x.w.e?.toLowerCase().split(/[;,(]/).map(y => y.trim().replace(/^to /, '')) || []; if (lang === 'zh') a.push(strip(x.w.p)); return a.some(y => y === qa || y === qb) ? 0 : e.includes(q) ? 1 : a.some(y => y.startsWith(qa) || (qb && y.startsWith(qb))) ? 2 : 3; }; x = list.map(x => [near(x), x]).reduce((a, b) => b[0] < a[0] ? b : a, [9])[1]; }
+  if (!x && !q && wlAll(F)) { let g = jump; if (!g) try { g = A.now?.(); } catch (e) {} g = gs.filter(y => y <= g).pop() || gs.find(y => sum.get(y)[1] < sum.get(y)[0] / 2) || gs[0]; x = by.get(g)?.[0]; }
+  WLC = x || (keep && WLC) || (list.length ? WLL[0] : WLC);   // a background sync may take the large word out of the filter: it stays large
+  CAT.set(gs.filter(g => by.has(g)).map(g => ({g, items: by.get(g)})), keep);
+  if (!list.length) $('.cat-v').innerHTML = '<div class="cat-0">Ничего не найдено<button>Показать все</button></div>';
+  else if (!keep) { if (!q && wlAll(F) && at?.k === WLC.k && at.y != null) { $('#list').scrollTop = at.y; CAT.draw(true); } if (WLC === WLL.find(y => y.g === WLC.g)) CAT.to(WLC.g); else CAT.see(WLC, true); }
+  if (WLC) wlShow(WLC, false, true);
 }
-/* the bar under the Word List: how many characters are picked, and the way to the прописи */
-function wBar(){
-  const b = $('#wbar'); if (!b) return;
-  const n = wChars().length, w = wSel().length;
-  b.innerHTML = n ? `<span class="wt">${w} ${pl(w, 'слово', 'слова', 'слов')} · ${n} ${pl(n, 'иероглиф', 'иероглифа', 'иероглифов')}</span><button class="x" id="wbx">сбросить</button><a href="#write">Писать</a>`
-    : `<span class="wt mute">отметь слова галочкой</span><a href="#write" aria-disabled="true">Писать</a>`;
-  $('#wbx', b) && ($('#wbx', b).onclick = () => { S.wsel = {list: [], at: Date.now()}; persist(); $$('.wpk2.on').forEach(x => x.classList.remove('on')); wBar(); });
+let WLG = {};   // the lessons of the bars: how many words, how many he knows
+const wlTell = g => { const s = WLG.sum?.get(g), h = $('.wv-g .hd'); if (!s || !h) return; h.firstElementChild.textContent = `${WLG.grp} ${g}`; h.lastElementChild.textContent = `знаю ${s[1]} из ${s[0]}`; };
+const wlMark = g => { WLG.on = g; const B = $$('#fg button'), at = WLG.gs?.indexOf(g) ?? -1, near = Math.ceil(16 / (($('#fg')?.clientWidth || 240) / B.length)); B.forEach((b, i) => { b.classList.toggle('on', i === at); b.classList.toggle('nm', i !== at && (i === 0 || +b.dataset.g % 5 === 0) && Math.abs(i - at) >= near && (i > 0 || B.length > 0)); }); wlTell(g); };   // the lesson in the grid: the one on top of the list, in a search the one of the large word
+/* one word becomes the large one. play = he clicked it: its sound, the tone wave and the writing of the signs start together */
+function wlShow(x, play, again){
+  if (!x) return; const lang = S.lang, was = WLC, B = $('#wbig'); WLC = x; if (!B) return;
+  if (was !== x || again) { if (was && was !== x) CAT.row(was)?.classList.remove('on'); const r = CAT.row(x); if (r) { $$('.wi.on').forEach(y => y !== r && y.classList.remove('on')); r.classList.add('on'); }
+    if (wlAll(WF[lang]) && !WF[lang].q) WAT[lang + WF[lang].tab] = {k: x.k, y: $('#list').scrollTop};
+    const id = lang + WF[lang].tab + x.k; if (B.dataset.k !== id || !play) { B.dataset.k = id; hwN++; WZW = Math.max(240, B.clientWidth - 48); B.innerHTML = wlBig[lang](x); wlFit(); wlEx(); } }
+  wlMark(x.g);
+  if (play) { wlPlay(); if (lang === 'zh') wlWrite($$('.wq[data-c]', B)); }
 }
-function wlFly(r, x, tap){
-  if (S.lang === 'zh') { if (x.h) r.dataset.h = x.h; else r.dataset.c = x.c; return openFly(r, tap); }
-  const was = flyKey; S.lang === 'ja' ? jaFly(r, x.i) : deFly(r, x.i);
-  if (tap && x.say) say(x.say, S.lang);   // sound only on a click, never on hover
-}
+const wlStep = d => { const i = WLL.indexOf(WLC), x = WLL[i < 0 ? 0 : i + d]; if (!x) return; CAT.see(x); wlShow(x); };
+function wlPlay(){ const x = WLC, b = $('#wbig .play'); if (!x || !b) return; if (S.lang === 'zh') { sayW(x.h, b); toneRun(x.h); } else say(x.say, S.lang, b); }
+/* every square has the same size, for every word: up to four in a row. What is longer is one line of large letters in the same place */
+const WQZ = 100, wlLine = (t, cls) => `<div class="wv-c wv-cl"><b class="${cls}" data-fit="84">${t}</b></div>`;
+let WZW = 499;   // the width of the word's place
+const WQL = '<path class="wl0" d="M512 0V1024M0 512H1024"/>', wlPB = `<button class="play" aria-label="Послушать">${I.play}</button>`, wlSt = x => `<p class="wv-o">${{known: 'знаю', learning: 'учу', new: 'новое'}[x.st]}${x.st === 'known' && x.w.iv ? ` · интервал ${x.w.iv} ${pl(x.w.iv, 'день', 'дня', 'дней')}` : ''}</p>`;
+const wlBig = {
+  zh: x => { const cs = [...x.h], lt = x.w.lt || [], hw = !x.c && x.w.a ? ' hww' : '';
+    return `${cs.length > 4 ? wlLine(esc(x.h), 'zh') : `<div class="wv-c${hw}">${cs.map(c => CH[c] ? `<button class="wq" data-c="${c}" title="Показать порядок черт"><svg viewBox="0 0 1024 1024">${WQL}<g class="wg" transform="translate(70 70) scale(.8633)">${zhPath(c)}</g></svg></button>` : `<span class="wq"><i>${esc(c)}</i></span>`).join('')}</div>`}
+      <div class="wv-p">${AMAP?.w[x.h] ? wlPB : '<span></span>'}<b data-fit="32">${esc(x.w.p)}</b><p class="wv-t">${esc(x.w.e)}</p></div>
+      <div class="wv-m">${lt.length > 1 ? lt.map(([c, g]) => `<span${g[0] === '~' ? ' title="взято по звучанию"' : ''}><i class="zh">${esc(c)}</i>${esc(g.replace(/^~/, ''))}</span>`).join('') : ''}</div>${x.c || cs.length > 4 ? '' : toneSvg(x.h)}`; },
+  ja: x => { const w = x.w, h = jaPlain(w.h), pt = [...w.h.matchAll(PT)].map(m => m[1].replace(/[~～]/g, '〜')).join(' '), seg = h.match(/[(（][^)）]*[)）]|[\u3005\u3040-\u30ff\u3400-\u9fff]|[^(（\u3005\u3040-\u30ff\u3400-\u9fff]+/g) || [], sq = s => KJ.test(s) && s.length === 1 && s !== '〜', n = seg.filter(sq).length, rest = seg.some(s => !sq(s) && s.trim()), rd = w.r ? jaPlain(w.r) : '';
+    return `${n > 4 || rest ? wlLine(esc(h), 'ja') : `<div class="wv-c">${seg.filter(sq).map(s => `<span class="wq"><svg viewBox="0 0 1024 1024">${WQL}</svg><i class="ja">${s}</i></span>`).join('')}</div>`}
+      <div class="wv-p">${wlPB}<b class="ja" data-fit="31">${pt ? `<small>${esc(pt)}</small>` : ''}${esc(rd || h)}</b><p class="wv-t">${jaE(w.e)}</p></div>${wlSt(x)}`; },
+  de: x => { const w = x.w, m = [[w.p && 'мн. число', w.p], [w.v && 'Австрия, Швейцария', w.v]].filter(y => y[0]);
+    return `<div class="wv-d" lang="de"><b data-fit="62" data-h="112">${w.a ? `<i>${esc(w.a)}</i> ` : ''}${esc(w.h)}</b></div><div class="wv-p">${wlPB}<p class="wv-t">${esc(w.e)}</p></div><div class="wv-m">${m.map(([t, v]) => `<span><em>${t}</em><b lang="de">${esc(v)}</b></span>`).join('')}</div>${wlSt(x)}`; }
+};
+/* long words get smaller letters until they fit their place, long translations and the parts of the word too: nothing on the card ever moves */
+function wlFit(){ const T_ = $('#wbig .wv-t'), M = $('#wbig .wv-m'); if (T_) for (let f = 16; f > 11 && (T_.style.fontSize = f + 'px') && T_.offsetHeight > 50; f--); if (M) for (let f = 13.5; f > 8 && (M.style.fontSize = f + 'px') && M.scrollWidth > M.clientWidth + 1; f--);
+  $$('#wbig [data-fit]').forEach(b => { const F = +b.dataset.fit, h = +b.dataset.h || 0, wide = () => b.scrollWidth > b.clientWidth + 1, go = (min, bad) => { let f = F; for (b.style.fontSize = f + 'px'; f > min && bad(); ) b.style.fontSize = (f = Math.max(min, Math.floor(f * .94))) + 'px'; return !bad(); };
+  b.style.whiteSpace = 'nowrap'; if (go(h ? 38 : 12, wide) || !h) return; b.style.whiteSpace = ''; go(20, () => wide() || b.offsetHeight > h); }); }   // a German phrase that is too long for one line takes two or three
+/* the signs are written one after another, stroke by stroke */
+function wlWrite(bs){ if (!window.HanziWriter || matchMedia('(prefers-reduced-motion: reduce)').matches) return; const me = ++hwN, cs = getComputedStyle(document.documentElement), v = n => cs.getPropertyValue(n).trim();
+  const ws = bs.map(b => { const c = b.dataset.c, z = b.clientWidth; $('.wg', b)?.remove(); $('.hw', b)?.remove(); const el = document.createElement('span'); el.className = 'hw'; b.append(el);
+    return HanziWriter.create(el, c, {width: z, height: z, padding: z * .0684, showCharacter: false, showOutline: true, outlineColor: v('--line'), strokeColor: v('--ink'), strokeAnimationSpeed: 1.7, delayBetweenStrokes: 70, charDataLoader: (ch, ok) => ok({strokes: CH[ch].s, medians: CH[ch].m, radStrokes: CH[ch].r})}); });
+  const go = i => { if (me === hwN && ws[i]) ws[i].animateCharacter({onComplete: () => go(i + 1)}); }; setTimeout(go, 120, 0); }
+/* an example: Chinese with its pinyin above every word, Japanese with the reading above the kanji */
+const wlZh = z => { const N = SENT.zh.names; return z.split('|').map(p => { const w = WORDS_[p] || N[p]; if (!w) return `<b class="wx-o">${esc(p)}</b>`; const y = w.split(' '), cs = [...p]; return `<span class="wx-w ${WLC.h === p || WLC.c && p.includes(WLC.c) ? 'on' : ''}">${y.length === cs.length ? cs.map((c, i) => `<b><i>${esc(y[i])}</i>${c}</b>`).join('') : `<b><i>${esc(w)}</i>${esc(p)}</b>`}</span>`; }).join(''); };
+let WORDS_ = null;
+function wlEx(){ const E = $('#wex'), D = SENT[S.lang], x = WLC; if (!E || !x) return; if (!D || S.lang !== 'zh' && !(S.lang === 'ja' ? JG : DG)) { E.innerHTML = ''; return; }
+  if (S.lang === 'zh') WORDS_ ??= Object.fromEntries(WORDS.map(w => [w.h, w.p]));
+  const fm = {zh: wlZh, ja: z => esc(z).replace(/\{([^|}]+)\|([^}]+)\}/g, '<ruby>$1<rt>$2</rt></ruby>'), de: esc}[S.lang];
+  E.innerHTML = ((x.c ? D.c?.[x.c] : D.w[x.n]) || []).map(k => { const [t, z, r] = D.s[k], id = D.t[t], T = gTopic(id); return `<div class="wx"><p lang="${S.lang}">${fm(z)}</p><em>${esc(r)}</em>${T ? `<a href="#t-${id}" title="Открыть урок">${esc(plainJ(T.t))}</a>` : ''}</div>`; }).join(''); E.scrollTop = 0; }
 /* ---------- tone wave (Chinese words of days 1-5): the pitch of the very recording you hear, on Chao's five levels ----------
    solid = the voice (Praat, every 10 ms), dashed = the textbook shape of each syllable's tone (after sandhi);
    while the word plays, a marker runs along the curve in time with the sound */
 let TONES = null, tonesP = null;
 const loadTones = () => tonesP ??= fetch('/l/data/tones.json', {cache: 'no-cache'}).then(r => r.json()).then(x => TONES = x).catch(() => { tonesP = null; });
 const TREF = {1: [[0, 5], [1, 5]], 2: [[0, 3], [1, 5]], 3: [[0, 2], [.55, 1], [1, 4]], 4: [[0, 5], [1, 1]]};
+const TPH = 104, TNO = {'\u0304': 1, '\u0301': 2, '\u030c': 3, '\u0300': 4}, toneNo = p => { for (const c of p.normalize('NFD')) if (TNO[c]) return TNO[c]; return 5; };
+/* one calm curve through the measured points of a syllable: least squares, up to the third power; the scratch at the beginning and the end of a voice is left out */
+function toneFit(Q){
+  const k = Math.min(3, Q.length - 1), go = L => { const A = Array.from({length: k + 1}, (_, i) => [...Array.from({length: k + 1}, (_, j) => L.reduce((a, [u]) => a + u ** (i + j), 0) + (i === j ? 1e-6 : 0)), L.reduce((a, [u, v]) => a + v * u ** i, 0)]);
+    for (let i = 0; i <= k; i++) { let p = i; for (let q = i + 1; q <= k; q++) if (Math.abs(A[q][i]) > Math.abs(A[p][i])) p = q; [A[i], A[p]] = [A[p], A[i]]; for (let q = 0; q <= k; q++) if (q !== i) { const m = A[q][i] / A[i][i]; for (let c = i; c <= k + 1; c++) A[q][c] -= m * A[i][c]; } }
+    const c = A.map((x, i) => x[k + 1] / x[i]); return u => c.reduce((a, x, i) => a + x * u ** i, 0); };
+  const f = go(Q), D = Q.map(([u, v]) => Math.abs(v - f(u))), z = Math.max(.35, 2 * Math.sqrt(D.reduce((a, d) => a + d * d, 0) / D.length)), K = Q.filter((_, i) => D[i] <= z); return K.length > k + 3 && K.length < Q.length ? go(K) : f;
+}
+/* the boxes stand under the squares of the signs and are as wide; a curve goes from edge to edge of its box */
+function toneGeo(h){
+  const T = TONES?.words?.[h]; if (!T) return null;
+  const n = T.y.length, [a, b] = T.t, bs = [a, ...T.s, b], st = TONES.step, Y = l => 15 + (5 - Math.max(.8, Math.min(5.3, l))) / 4 * (TPH - 34);
+  const V = T.y.map((_, i) => { const i0 = Math.round((bs[i] - a) / st), i1 = Math.min(T.f.length - 1, Math.round((bs[i + 1] - a) / st) - (i < n - 1 ? 1 : 0)), K = []; for (let k = i0; k <= i1; k++) if (T.f[k] != null) K.push(k);
+    if (K.length < 2) return {t0: bs[i], t1: bs[i + 1], f: K.length ? () => T.f[K[0]] : null}; const c = K.length > 10 ? Math.round(K.length * .08) : 0, L = K.slice(c, K.length - c), p = L[0], q = L[L.length - 1]; return {t0: a + p * st, t1: a + q * st, f: toneFit(L.map(k => [(k - p) / (q - p), T.f[k]]))}; });
+  return {T, n, a, b, V, Y, X: i => i * (WQZ + 12)};
+}
 function toneSvg(h){
-  const T = TONES?.words?.[h]; if (!T) return '';
-  const W = 312, H = 128, L = 22, R = 8, top = 10, bot = 30, [a, b] = T.t, X = t => L + (t - a) / (b - a) * (W - L - R), Y = v => top + (5 - Math.max(.4, Math.min(5.6, v))) / 4 * (H - top - bot);
-  let g = '';
-  for (let lv = 1; lv <= 5; lv++) g += `<line x1="${L}" x2="${W - R}" y1="${Y(lv)}" y2="${Y(lv)}" class="tg"/><text x="${L - 8}" y="${Y(lv) + 3.5}" class="tl">${lv}</text>`;
-  // each syllable: where its voice really is (the reference tone is drawn only there, the border sits in the gap between voices)
-  const bs = [a, ...T.s, b], V = T.y.map((_, i) => { const i0 = Math.round((bs[i] - a) / TONES.step), i1 = Math.round((bs[i + 1] - a) / TONES.step); let f = -1, l = -1;
-    for (let k = i0; k <= i1 && k < T.f.length; k++) if (T.f[k] != null) { if (f < 0) f = k; l = k; } return f < 0 ? [bs[i], bs[i + 1]] : [a + f * TONES.step, a + l * TONES.step]; });
-  T.y.forEach(([py, tn], i) => {
-    const x0 = X(V[i][0]), x1 = X(V[i][1]), last = i === T.y.length - 1, xb = i ? (X(V[i - 1][1]) + x0) / 2 : 0;
-    if (i) g += `<line x1="${xb}" x2="${xb}" y1="${top}" y2="${H - bot}" class="tb"/>`;
-    const prev = T.y[i - 1]?.[1], ref = tn === 5 ? [[0, {1: 2, 2: 3, 3: 4, 4: 1.5}[prev] || 3], [1, ({1: 2, 2: 3, 3: 4, 4: 1.5}[prev] || 3) - .3]] : tn === 3 && !last ? [[0, 2], [1, 1]] : TREF[tn];
-    if (ref) g += `<polyline class="tr" points="${ref.map(([f, v]) => `${(x0 + f * (x1 - x0)).toFixed(1)},${Y(v).toFixed(1)}`).join(' ')}"/>`;
-    g += `<text x="${(x0 + x1) / 2}" y="${H - 9}" class="tp">${esc(py)}</text>`;
-  });
-  let d = '', pen = false;
-  T.f.forEach((v, i) => { if (v == null) { pen = false; return; } d += `${pen ? 'L' : 'M'}${X(a + i * TONES.step).toFixed(1)} ${Y(v).toFixed(1)}`; pen = true; });
-  return `<div class="tw"><svg id="tws" viewBox="0 0 ${W} ${H}" role="img" aria-label="Тоны слова">${g}<path class="tv" d="${d}"/><line id="twp" class="tph" x1="0" x2="0" y1="${top}" y2="${H - bot}"/><circle id="twd" class="tdot" r="4.5" cx="-10" cy="-10"/></svg>
-    <p>высота голоса в этой записи · пунктир — тон по учебнику${T.y.some(x => x[2]) ? ' · ' + T.y.filter(x => x[2]).map(x => x[2] + ' → ' + x[0]).join(', ') + ': тон меняется рядом с соседним' : ''}</p></div>`;
+  const G = toneGeo(h); if (!G) return ''; const {T, n, V, X, Y} = G, w = n * (WQZ + 12) - 12, N = 28; let g = '';
+  T.y.forEach(([py, tn, was], i) => { const x = X(i), pv = T.y[i - 1]?.[1], z = {1: 2, 2: 3, 3: 4, 4: 1.5}[pv] || 3, ref = tn === 5 ? [[0, z], [1, z - .3]] : tn === 3 && i < n - 1 ? [[0, 2], [1, 1]] : TREF[tn], o = was && toneNo(was);
+    const pts = V[i].f ? Array.from({length: N + 1}, (_, k) => `${(x + WQZ * k / N).toFixed(1)} ${Y(V[i].f(k / N)).toFixed(1)}`) : [];
+    g += `<clipPath id="tnc${i}"><rect x="${x + .5}" y=".5" width="${WQZ - 1}" height="${TPH - 1}" rx="11"/></clipPath><g clip-path="url(#tnc${i})">${pts.length ? `<path fill="url(#tng)" d="M${pts.join('L')}L${x + WQZ} ${TPH}L${x} ${TPH}Z"/>` : ''}${ref ? `<polyline class="tn-r" points="${ref.map(([f, l]) => `${(x + 9 + f * (WQZ - 18)).toFixed(1)},${Y(l).toFixed(1)}`).join(' ')}"/>` : ''}${pts.length ? `<path class="tn-v" d="M${pts.join('L')}"/>` : ''}</g><rect x="${x + .5}" y=".5" width="${WQZ - 1}" height="${TPH - 1}" rx="11" class="tn-f"/><text x="${x + WQZ / 2}" y="${TPH + 17}" class="tn-t">${o && o !== tn ? o + ' → ' : ''}${tn === 5 ? 'без тона' : tn + ' тон'}</text>`; });
+  return `<div class="tw" title="Линия: голос в этой записи. Точки: тон по учебнику"><svg id="tws" width="${w}" height="${TPH + 22}" viewBox="0 0 ${w} ${TPH + 22}" role="img" aria-label="Тоны слова"><linearGradient id="tng" x1="0" y1="0" x2="0" y2="${TPH}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="var(--ink)" stop-opacity=".34"/><stop offset="1" stop-color="var(--ink)" stop-opacity=".02"/></linearGradient>${g}<circle id="twd" class="tdot" r="5.5" cx="-20" cy="-20"/></svg></div>`;
 }
 function toneRun(h){
-  const T = TONES?.words?.[h], sv = $('#tws'); if (!T || !sv) return;
-  const a0 = T.t[0], b0 = T.t[1], W = 312, H = 128, L = 22, R = 8, top = 10, bot = 30, X = t => L + (t - a0) / (b0 - a0) * (W - L - R), Y = v => top + (5 - Math.max(.4, Math.min(5.6, v))) / 4 * (H - top - bot);
-  const me = audio, ph = $('#twp', sv), dot = $('#twd', sv), t0 = performance.now();
+  const sv = $('#tws'), G = sv && toneGeo(h); if (!G) return;
+  const me = audio, dot = $('#twd', sv), t0 = performance.now();
   const f = () => {
     if (!sv.isConnected || audio !== me || performance.now() - t0 > 6000) { sv.classList.remove('run'); return; }
     if (me.src === SIL || me.src.length < 800) return requestAnimationFrame(f);   // the recording is still loading
-    const t = me.currentTime, on = t >= a0 - .03 && t <= b0 + .05 && !me.paused;
-    sv.classList.toggle('run', on);
-    if (on) { const tc = Math.max(a0, Math.min(b0, t)), x = X(tc), i = Math.round((tc - a0) / TONES.step), v = T.f[i] ?? T.f.slice(0, i).reverse().find(z => z != null);
-      ph.setAttribute('x1', x); ph.setAttribute('x2', x); if (v != null) { dot.setAttribute('cx', x); dot.setAttribute('cy', Y(v)); } }
+    const t = me.currentTime, on = t >= G.a - .03 && t <= G.b + .05 && !me.paused; sv.classList.toggle('run', on);
+    if (on) { let i = 0; while (i < G.n - 1 && t > (G.V[i].t1 + G.V[i + 1].t0) / 2) i++; const v = G.V[i], u = Math.max(0, Math.min(1, (t - v.t0) / Math.max(.001, v.t1 - v.t0))); if (v.f) { dot.setAttribute('cx', G.X(i) + WQZ * u); dot.setAttribute('cy', G.Y(v.f(u))); } }
     if (me.ended) { sv.classList.remove('run'); return; }
     requestAnimationFrame(f); };
   requestAnimationFrame(f);
 }
-let wrs = [], flyT, flyKey;
-const fly = $('#fly');
-fly.onmouseenter = () => clearTimeout(flyT);
-fly.onmouseleave = () => hideFly();
-document.addEventListener('scroll', () => { if (fly.classList.contains('on') && innerWidth > 860) hideFly(true); }, {passive: true, capture: true});
-function hideFly(now){ clearTimeout(flyT); const go = () => { fly.classList.remove('on'); $$('.row.sel').forEach(x => x.classList.remove('sel')); flyKey = null; wrs.forEach(w => { try { w.pauseAnimation(); } catch (e) {} }); };
-  now ? go() : (flyT = setTimeout(go, 350)); }
-/* literal meaning by characters (content/literal_zh.tsv): 电 электричество + 脑 мозг; «~» = taken by sound from another language */
-const ltHtml = w => w.lt ? `<p class="flt">${w.lt.map(([c, g]) => `<i${g[0] === '~' ? ' class="snd"' : ''}><span class="zh">${esc(c)}</span>${esc(g.replace(/^~/, ''))}</i>`).join('<em>+</em>')}</p>` : '';
-function openFly(r, tap){
-  clearTimeout(flyT);
-  const key = r.dataset.h || r.dataset.c;
-  if (key === flyKey) { if (tap && AMAP?.w[key]) { sayW(key, $('#fp')); toneRun(key); } return; }   // a click on the open row plays it again
-  flyKey = key;
-  $$('.row.sel').forEach(x => x.classList.remove('sel')); r.classList.add('sel');
-  const w = WORDS.find(x => x.h === key) || {h: key, p: (CH[key].py || []).join(', '), e: CH[key].def};
-  const chs = [...w.h].filter(c => CH[c]), n = chs.length, wasOn = fly.classList.contains('on');
-  fly.innerHTML = `<div class="fh"><button class="play" id="fp" aria-label="Послушать">${I.play}</button><div><b>${esc(w.p)}</b><span>${esc(w.e)}</span>${ltHtml(w)}</div></div>${r.dataset.h ? toneSvg(w.h) : ''}
-    <div class="fchars" style="grid-template-columns:repeat(${Math.min(n, 4) || 1},1fr)">${chs.map((c, i) => `<div class="fchar"><div class="wr" style="max-width:${n > 2 ? 90 : n === 2 ? 140 : 220}px"><svg class="gg" viewBox="0 0 100 100" preserveAspectRatio="none"><line x1="50" y1="0" x2="50" y2="100" stroke="var(--dim)" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/><line x1="0" y1="50" x2="100" y2="50" stroke="var(--dim)" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/></svg><div class="hw" id="hw${i}"></div></div>
-      <dl><dt>черт</dt><dd class="num">${CH[c].s.length}</dd><dt>ключ</dt><dd><span class="zh">${esc(CH[c].rad)}</span> ${esc(CH[c].radm)}</dd></dl></div>`).join('')}</div>`;
-  if (innerWidth > 860) {
-    const L = $('#list').getBoundingClientRect(), R = r.getBoundingClientRect(), hgt = fly.offsetHeight || 320;
-    if (!wasOn) fly.style.transition = 'none';
-    fly.style.left = Math.min(L.right + 20, innerWidth - 356) + 'px';
-    fly.style.top = Math.max(56, Math.min(innerHeight - hgt - 16, R.top - 40)) + 'px';
-    if (!wasOn) { void fly.offsetWidth; fly.style.transition = ''; }
-  }
-  fly.classList.add('on');
-  const play = () => { sayW(w.h, $('#fp')); toneRun(w.h); };
-  $('#fp').onclick = play;
-  if (r.dataset.h && !TONES) loadTones().then(() => { if (flyKey === key && !$('#tws') && TONES?.words?.[w.h]) { $('.fh', fly).insertAdjacentHTML('afterend', toneSvg(w.h)); } });
-  wrs.forEach(x => { try { x.pauseAnimation(); } catch (e) {} }); wrs = [];
-  if (window.HanziWriter) { const cs = getComputedStyle(document.documentElement);
-    chs.forEach((c, i) => { const el = $('#hw' + i), z = el.clientWidth || 140;
-      const hw = HanziWriter.create(el, c, {width: z, height: z, padding: z * .07, showCharacter: false, showOutline: true, outlineColor: cs.getPropertyValue('--line').trim(), strokeColor: cs.getPropertyValue('--ink').trim(),
-        strokeAnimationSpeed: 1.2, delayBetweenStrokes: 160, delayBetweenLoops: 1400, charDataLoader: (ch, ok) => ok({strokes: CH[ch].s, medians: CH[ch].m, radStrokes: CH[ch].r})});
-      setTimeout(() => hw.loopCharacterAnimation(), 250 + i * 450); wrs.push(hw); }); }
-  if (tap && AMAP?.w[w.h]) play();   // sound only on a click in the row, never on hover
-}
-
 /* ---------- Japanese word list (from the user's Anki deck; known = card in review) ---------- */
 let JA = null, jaP = null;
-const loadJa = () => (loadAmx('ja'), jaP ??= fetch('/l/data/ja_words.json', {cache: 'no-cache'}).then(r => r.json()).then(x => { x.words.sort((a, b) => a.l - b.l); x.chars.sort((a, b) => a.l - b.l); JA = x; akApply(); }).catch(() => {}));
+const loadJa = () => (loadAmx('ja'), jaP ??= fetch('/l/data/ja_words.json', {cache: 'no-cache'}).then(r => r.json()).then(x => { [...x.words, ...x.chars].forEach((w, n) => w.n = n); x.words.sort((a, b) => a.l - b.l); x.chars.sort((a, b) => a.l - b.l); JA = x; akApply(); }).catch(() => {}));
 const jaLessonsDone = () => { let n = 0; for (let l = 1; l <= 23; l++) { const ws = JA.words.filter(w => w.l === l); if (ws.length && ws.every(w => w.s === 'known')) n++; } return n; };
 const JF = {tab: 'w', lesson: 0, st: 'all', q: ''};
 const ST = {known: 'выучено', learning: 'учу', new: 'новое'};
@@ -567,27 +657,6 @@ const ST = {known: 'выучено', learning: 'учу', new: 'новое'};
 const PT = /[(（]((?!=)(?:[~〜～][^()（）]*|[^()（）]*[をにがとの]))[)）]/g;
 const jaE = e => esc(e).replace(PT, (m, x) => `<span class="pt ja">${x.replace(/[~～]/g, '〜')}</span>`);
 const KJ = /[\u3005\u3040-\u30ff\u3400-\u9fff〜～]/;
-function jaCells(h, size){ const z = size || (wide() ? 36 : 28); h = h.replace(PT, '$1').replace(/[~～]/g, '〜');   // every sign in a cell of the same size, long words go on to the next line
-  return `<span class="cells">${(h.match(/[\u3005\u3040-\u30ff\u3400-\u9fff〜～]|[^\u3005\u3040-\u30ff\u3400-\u9fff〜～]+/g) || []).map(c => !KJ.test(c) ? (c.trim() ? `<span class="lat">${esc(c.trim())}</span>` : '') : `<span class="cell" style="width:${z}px;height:${z}px"><svg viewBox="0 0 1024 1024">${G}</svg><span class="t ja" style="font-size:${z * .62}px">${esc(c)}</span></span>`).join('')}</span>`; }
-function jaFly(r, i){
-  clearTimeout(flyT);
-  const tab = WF.ja.tab, key = 'ja' + tab + i; if (key === flyKey) return; flyKey = key;
-  $$('.row.sel').forEach(x => x.classList.remove('sel')); r.classList.add('sel');
-  const w = (tab === 'w' ? JA.words : JA.chars)[i], wasOn = fly.classList.contains('on');
-  fly.innerHTML = `<div class="fh"><div><b class="ja" style="font-family:'Klee One',var(--zh);font-size:22px">${esc((w.r || w.h).replace(PT, '$1'))}</b><span>${jaE(w.e)}</span></div></div>
-    <div style="padding:18px;display:flex;justify-content:center">${jaCells(w.h, 56).replace('class="cells"', 'class="cells" style="justify-content:center"')}</div>
-    ${w.x ? `<div style="padding:0 18px 14px;font-size:13px"><span class="eye">пример</span><p class="ja" style="font-family:'Klee One',var(--zh);font-size:16px;margin-top:4px">${esc(w.x)}</p></div>` : ''}
-    <div style="padding:10px 18px 16px;border-top:1px solid var(--line);font-size:12px;color:var(--mute)">${ST[w.s]}${w.s === 'known' ? ` · интервал ${w.iv} дн.` : ''} · урок ${w.l}</div>`;
-  if (innerWidth > 860) {
-    const L = $('#list').getBoundingClientRect(), R = r.getBoundingClientRect(), hgt = fly.offsetHeight || 260;
-    if (!wasOn) fly.style.transition = 'none';
-    fly.style.left = Math.min(L.right + 20, innerWidth - 356) + 'px';
-    fly.style.top = Math.max(56, Math.min(innerHeight - hgt - 16, R.top - 40)) + 'px';
-    if (!wasOn) { void fly.offsetWidth; fly.style.transition = ''; }
-  }
-  fly.classList.add('on');
-}
-
 /* ---------- German word list (Motive A1–B1, 30 lessons; known comes from the «Знаю» column of the xlsx) ---------- */
 let DE = null, deP = null;
 const deKey = s => strip(s).replace(/ß/g, 'ss');
@@ -595,25 +664,6 @@ const loadDe = () => (loadAmx('de'), deP ??= fetch('/l/data/de_words.json', {cac
 const deLessonsDone = () => { let n = 0; for (let l = 1; l <= 30; l++) { const ws = DE.words.filter(w => w.l === l); if (ws.length && ws.every(w => w.s === 'known')) n++; } return n; };
 const DF = {lesson: 1, st: 'all', q: ''};
 const deW = w => `<span class="dw" lang="de">${w.a ? `<i>${esc(w.a)}</i>` : ''}${esc(w.h)}</span>`;
-function deFly(r, i){
-  clearTimeout(flyT);
-  const key = 'de' + i; if (key === flyKey) return; flyKey = key;
-  $$('.row.sel').forEach(x => x.classList.remove('sel')); r.classList.add('sel');
-  const w = DE.words[i], wasOn = fly.classList.contains('on');
-  const line = (t, v) => v ? `<div style="padding:12px 18px 0;font-size:13.5px"><span class="eye">${t}</span><p style="margin-top:3px;overflow-wrap:anywhere" lang="de">${esc(v)}</p></div>` : '';
-  fly.innerHTML = `<div class="fh"><div style="min-width:0"><b class="dw" lang="de" style="overflow-wrap:anywhere;hyphens:auto">${w.a ? `<i>${esc(w.a)}</i>` : ''}${esc(w.h)}</b><span style="color:var(--ink);font-size:14px">${esc(w.e)}</span></div></div>
-    ${line('мн. число', w.p)}${line('Австрия / Швейцария', w.v)}
-    <div style="padding:12px 18px 16px;${w.p || w.v ? 'margin-top:14px;border-top:1px solid var(--line);' : ''}font-size:12px;color:var(--mute)">${ST[w.s]} · урок ${w.l} · ${esc(w.c)}</div>`;
-  if (innerWidth > 860) {
-    const L = $('#list').getBoundingClientRect(), R = r.getBoundingClientRect(), hgt = fly.offsetHeight || 200;
-    if (!wasOn) fly.style.transition = 'none';
-    fly.style.left = Math.min(L.right + 20, innerWidth - 356) + 'px';
-    fly.style.top = Math.max(56, Math.min(innerHeight - hgt - 16, R.top - 40)) + 'px';
-    if (!wasOn) { void fly.offsetWidth; fly.style.transition = ''; }
-  }
-  fly.classList.add('on');
-}
-
 /* ---------- Lessons: the shell stays, only the centre panel changes ---------- */
 /* ---------- grammar: Genki's system in both languages ----------
    Every topic (zh: a lesson of the 40-day plan, ja: a Genki topic) has an FSRS-5 memory card.
@@ -657,9 +707,9 @@ function migrateZh(){ const m = gMem('zh'); if (m.migrated) return; m.migrated =
   Object.entries(S.tests || {}).forEach(([id, t]) => { if (LES[id] && t.best >= Math.ceil(t.total * .8) && !m.cards[id]) m.cards[id] = fsrs(null, 3, Date.parse((t.date || today()) + 'T12:00:00')); }); }
 
 /* ---------- topics of each language ---------- */
-let JG = null, JQ = null, jgP = null, JT = {}, JFB = {}, JFF = new Set();
-const loadJg = () => jgP ??= Promise.all(['/l/data/ja_grammar.json', '/l/data/ja_questions.json'].map(u => fetch(u, {cache: 'no-cache'}).then(r => r.json()))).then(([g, q]) => {
-  JG = g; JQ = q; g.lessons.forEach(l => l.topics.forEach((t, i) => { t.lesson = l.n; t.num = i + 1; t.title = t.t; t.q = q[t.id] || []; t.eye = `Genki ${l.n <= 12 ? 'I' : 'II'} · урок ${l.n} · ${l.name}`; t.no = t.id; JT[t.id] = t; }));
+let JPX = {}, JGV = {}, JG = null, JQ = null, jgP = null, JT = {}, JFB = {}, JFF = new Set();
+const loadJg = () => jgP ??= Promise.all([...['/l/data/ja_grammar.json', '/l/data/ja_questions.json'].map(u => fetch(u, {cache: 'no-cache'}).then(r => r.json())), ...['/l/data/ja_plus.json', '/l/data/ja_view.json'].map(u => fetch(u, {cache: 'no-cache'}).then(r => r.json()).catch(() => ({})))]).then(([g, q, px, gv]) => {
+  JG = g; JQ = q; JPX = px; JGV = gv; g.lessons.forEach(l => l.topics.forEach((t, i) => { t.lesson = l.n; t.num = i + 1; t.title = t.t; t.q = q[t.id] || []; t.eye = `Genki ${l.n <= 12 ? 'I' : 'II'} · урок ${l.n} · ${l.name}`; t.no = t.id; JT[t.id] = t; }));
   Object.values(JT).forEach(t => (t.from || []).forEach(f => JT[f] && (JT[f].to ??= []).push(t.id)));
   Object.keys(g.furi).sort((a, b) => b.length - a.length).forEach(k => { (JFB[k[0]] ??= []).push(k); JFF.add(k[0]); });
 }).catch(() => { jgP = null; });
@@ -730,7 +780,7 @@ const speak = (text, tag) => { try { const u = new SpeechSynthesisUtterance(text
 /* sound, the same everywhere: recorded neural voices (zh Xiaoxiao, ja Nanami, de Katja) for every word and every phrase of the
    grammar; the system voice only for something that has no recording */
 const AMX = {}, amxP = {};
-const loadAmx = lang => amxP[lang] ??= fetch(`/l/audio/map_${lang}.json`, {cache: 'no-cache'}).then(r => r.json()).then(m => AMX[lang] = m).catch(() => { delete amxP[lang]; });
+const loadAmx = lang => amxP[lang] ??= Promise.all([fetch(`/l/audio/map_${lang}.json`, {cache: 'no-cache'}).then(r => r.json()), lang === 'ja' ? fetch('/l/audio/map_ja_s.json', {cache: 'no-cache'}).then(r => r.json()).catch(() => ({})) : {}]).then(([m, x]) => AMX[lang] = {...x, ...m}).catch(() => { delete amxP[lang]; });
 const say = (text, lang = S.lang, btn) => { text = String(text || '').trim(); if (!text) return;
   if (lang === 'zh') { if (AMAP?.l[text]) return sayT(text, btn); if (AMAP?.w[text]) return sayW(text, btn); return speak(text, 'zh-CN'); }
   const go = () => AMX[lang]?.[text] ? playRef(AMX[lang][text], btn) : speak(text, lang === 'ja' ? 'ja-JP' : 'de-DE');
@@ -797,6 +847,7 @@ function gPlanHead(){
 }
 function gToday(){
   if (!gNeed()) return;
+  if (S.lang === 'ja' && DESK()) return jWork();
   if (S.lang === 'zh') migrateZh();
   const P = gPlanHead(), m = overallMem(), now = Date.now(), cs = Object.values(gMem().cards);
   const later = m === null ? '' : `<dl>${[[1, 'завтра'], [7, 'через неделю'], [30, 'через месяц']].map(([n, l]) => `<div><dt>${l}</dt><dd class="num">${pct(cs.reduce((a, c) => a + memOf(c, now + n * DAYMS), 0) / cs.length)}%</dd></div>`).join('')}</dl>`;
@@ -806,13 +857,149 @@ function gToday(){
   const book = b => { const ids = b.rows.flatMap(r => r.ids), n = ids.filter(id => gMem().cards[id]).length, bm = rowMem(ids);
     return `<section class="card gbook"><h2>${esc(b.name)}<small class="num">${n}/${ids.length} тем${bm === null ? '' : ' · память ' + pct(bm) + '%'}</small></h2><div class="gbar"><i style="width:${n / ids.length * 100}%"></i></div>
       ${b.rows.map(r => { const rm = rowMem(r.ids); return `<div class="grow"><span class="n num">${r.n}</span><span class="nm" title="${esc(r.name)}">${esc(r.name)}</span><span class="gcs">${r.ids.map(cell).join('')}</span><span class="p num">${rm === null ? '' : pct(rm) + '%'}</span></div>`; }).join('')}</section>`; };
-  const extra = S.lang === 'ja' ? '<a class="btn" href="#jsheet">Шпаргалка</a><a class="btn" href="#jmap">Карта форм</a>' : S.lang === 'de' ? '' : '<a class="btn" href="#pinyin">Правила пиньиня</a>';
+  const chip = id => { const c = gMem().cards[id], t = gTopic(id); return `<a class="jt" href="#t-${id}"><span>${rich(t.t)}</span><em>${c ? c.relearn ? 'снова' : pct(memOf(c, now)) + '%' : id}</em></a>`; };
+  const line = (l, L, n) => L.length ? `<div class="jl-t"><small>${l}</small><p>${L.slice(0, n).map(t => chip(t.id)).join('')}${L.length > n ? `<span class="num">+${L.length - n}</span>` : ''}</p></div>` : '';
+  const weak = S.lang === 'ja' && !P.due.length ? gTopics().filter(t => gMem().cards[t.id]).sort((a, b) => memOf(gMem().cards[a.id], now) - memOf(gMem().cards[b.id], now)).slice(0, P.nw.length ? 4 : 6) : [];
+  const jl = S.lang === 'ja' ? line('Повторить', P.due, 6) + line('Новые', P.nw, 4) + line('Слабее всего', weak, 6) : '';
+  const extra = S.lang === 'ja' ? '<a class="btn" href="#jmap">Карта форм</a>' : S.lang === 'de' ? '' : '<a class="btn" href="#pinyin">Правила пиньиня</a>';
   show(`<div class="gk"><div class="gtop" ${m === null ? 'style="grid-template-columns:1fr"' : ''}>
-      <section class="card gplan"><h1>${P.head}</h1><p class="mute">${P.sub}</p>
+      <section class="card gplan${jl ? ' jl' : ''}"><h1>${P.head}</h1><p class="mute">${P.sub}</p>${jl ? `<div class="jl-r">${jl}</div>` : ''}
         <div class="acts">${P.due.length + P.nw.length ? `<a class="btn main" href="#s">${P.did ? 'Продолжить' : 'Начать'}</a>` : ''}${extra}</div></section>
       ${m === null ? '' : `<section class="card gmem">${gRing(m, true)}${later}</section>`}</div>
     <div class="gbooks" ${gBooks().length === 1 ? 'style="grid-template-columns:1fr"' : ''}>${gBooks().map(book).join('')}</div>${gList()}
 </div>`, '', null, 'g');
+}
+/* ---------- Japanese grammar: one workspace (24 Dec) ----------
+   on the left today and every topic, on the right the open topic as ONE page read from top to bottom:
+   what it is, what changes, a sentence taken to pieces (it lights up piece by piece while it sounds), the common mistake, one more thing. */
+let JWT = null, JWS = null, JWH = null, JWN = 0, JWK = 0;   // the open topic, the way on (a new topic inside a session), the page's html, the sentence in pieces, the running light
+const jwRows = () => gBooks().flatMap(b => b.rows), jwDue = c => c && (c.relearn || c.due <= dayNo());
+const jwRun = ids => { SS = newSession(shuffle(ids).map(id => ({id, mode: gMem().cards[id].relearn ? 'relearn' : 'review'})), true); SS.lesson = true; SS.phase = 'quiz'; location.hash = 's'; };
+const jwW = (e, max, min) => { let f = max; for (e.style.fontSize = f + 'px'; f > min && e.scrollWidth > e.clientWidth + 1;) e.style.fontSize = --f + 'px'; };
+const jwHt = (e, max, min, h) => { let f = max; for (e.style.fontSize = f + 'px'; f > min && e.offsetHeight > h;) e.style.fontSize = (f -= .5) + 'px'; };
+const jwN = i => JGV[i]?.w || JT[i].t;
+const jwPlain = t => rich(t).replace(/<rt>.*?<\/rt>/g, '');
+const jwTabs = k => `<div class="sw">${[['lessons', 'Темы', 't'], ['jmap', 'Карта форм', 'm']].map(([h, l, x]) => `<a href="#${h}" class="${x === k ? 'on' : ''}">${l}</a>`).join('')}</div>`;
+/* what he knows. The questions answered here come first, then his own mark, then the lesson itself: a lesson is behind him when Anki has four fifths of its words and two thirds of its kanji */
+const jaPassed = () => { const o = {}; if (JA) for (const [k, L, ok] of [['w', JA.words, x => x.s === 'known'], ['c', JA.chars, x => x.s && x.s !== 'new']]) for (const x of L) { const a = (o[x.l] ??= {w: [0, 0], c: [0, 0]})[k]; a[0]++; if (ok(x)) a[1]++; } return new Set(Object.keys(o).filter(l => o[l].w[1] >= o[l].w[0] * .8 && o[l].c[1] >= o[l].c[0] * .66).map(Number)); };
+let JZ = {}; const jwKnow = () => { const M = gMem(), P = jaPassed(), now = Date.now(); JZ = {}; for (const t of gTopics()) { const c = M.cards[t.id], w = M.own?.[t.id]; JZ[t.id] = w && Math.abs(w) > (c?.last || 0) ? w > 0 ? 'known' : 'new' : c ? c.relearn || memOf(c, now) < .7 ? 'bad' : 'known' : P.has(+t.id.split('.')[0]) ? 'known' : 'new'; } return JZ; };
+/* the filters: what the topic is made with (v a n p) and what it says; the verb forms come from the map */
+const JABOUT = [['base', 'Основа'], ['thing', 'Вещь, место'], ['when', 'Время'], ['num', 'Сколько'], ['ask', 'Просьба'], ['may', 'Можно, надо'], ['why', 'Причина'], ['if', 'Условие'], ['want', 'Хочу, планы'], ['cmp', 'Сравнение'], ['say', 'Думаю, слышал'], ['who', 'Кто для кого']];
+const JTAG = Object.fromEntries(`1.1 n base|1.2 p base|1.3 np thing|2.1 n thing|2.2 n thing|2.3 n thing|2.4 n thing|2.5 p base|2.6 n base|2.7 p base|3.1 v base|3.2 v when|3.3 p base,thing|3.4 p when|3.5 v want,ask|3.6 v num|3.7 v base|3.8 p base|4.1 nv thing|4.2 n thing|4.3 n base|4.4 v base|4.5 p base|4.6 n num,when|4.7 n num|4.8 p base|5.1 a base|5.2 a base|5.3 a thing|5.4 a want|5.5 v want|5.6 n num|6.1 v when|6.2 v ask|6.3 v when|6.4 v may|6.5 v may|6.6 van why|6.7 v ask,who|7.1 v when|7.2 v when|7.3 a thing|7.4 an base|7.5 v want|7.6 n num|8.1 van base|8.2 van base|8.3 van say|8.4 van say|8.5 v ask|8.6 v want|8.7 p base|8.8 n thing|9.1 van base|9.2 van base|9.3 van say|9.4 van say|9.5 v thing|9.6 v when|9.7 van why|10.1 an cmp|10.2 a cmp|10.3 a thing|10.4 v want|10.5 an cmp|10.6 n thing|10.7 p base|11.1 v want|11.2 v when|11.3 v when|11.4 np thing|12.1 van why|12.2 va cmp|12.3 v may|12.4 van why|12.5 v may|12.6 van say|13.1 v may|13.2 van why|13.3 a say|13.4 v want|13.5 n if|13.6 n num|14.1 n want|14.2 van say|14.3 n who|14.4 v ask|14.5 n num|15.1 v want|15.2 v want|15.3 v want|15.4 v thing|16.1 v who|16.2 v ask|16.3 v want,if|16.4 v when|16.5 v why|17.1 van say|17.2 van say|17.3 van if,when|17.4 v may|17.5 vn say|17.6 v when|18.1 v who|18.2 v who|18.3 v when|18.4 va if|18.5 v when|18.6 v if|19.1 v who|19.2 v ask|19.3 v why,who|19.4 v why|19.5 van say|20.1 v who|20.2 v who|20.3 v when|20.4 v say|20.5 n say,thing|20.6 v cmp|21.1 v who|21.2 v when|21.3 v when|21.4 a cmp|21.5 v want,ask|22.1 v who|22.2 v ask,who|22.3 v ask|22.4 va if|22.5 van why|22.6 n cmp|23.1 v who|23.2 va if|23.3 v want|23.4 v want|23.5 v when|23.6 v base`.split('|').map(x => { const [i, p, o] = x.split(' '); return [i, {p, o: o.split(',')}]; }));
+const JFORMS = [['Основа', 'ます', 'Основа: 読み'], ['Словарная', 'る', 'Словарная форма: 読む'], ['ない-форма', 'ない', 'ない-форма: 読まない'], ['て-форма', 'て', 'て-форма: 読んで'], ['た-форма', 'た', 'た-форма: 読んだ'], ['Могу', 'える', 'Могу: 読める'], ['ば-форма', 'ば', 'ば-форма: 読めば'], ['Волевая', 'よう', 'Давай: 読もう'], ['Страдательная', 'られる', 'Со мной сделали: 読まれる'], ['Побудительная', 'させる', 'Заставить, разрешить: 読ませる']];
+let JFT = null; const jwFt = () => JFT ??= (() => { const o = {'18.2': new Set(['て-форма']), '19.2': new Set(['Основа']), '20.2': new Set(['Основа']), '21.2': new Set(['て-форма'])}; for (const r of JG.map.verbs[0].rows) for (const x of r.items) (o[x[2]] ??= new Set()).add(r.name); return o; })();
+const JFL = {q: '', on: {}}, JFR = [[[['known', 'Знаю', 'Вопросы здесь или урок в Anki'], ['bad', 'Забываю', 'Ошибся в вопросах или давно не повторял'], ['new', 'Новые', 'Ещё не проходил']], (i, k) => JZ[i] === k], [JFORMS, (i, k) => !!jwFt()[i]?.has(k)], [[['v', 'Глагол', 'Крепится к глаголу'], ['a', 'Прилаг.', 'Про прилагательные'], ['n', 'Сущ.', 'Про существительные и числа'], ['p', 'Частица', 'Частицы и конец фразы']], (i, k) => JTAG[i].p.includes(k)], [JABOUT, (i, k) => JTAG[i].o.includes(k)]];
+const jwOk = (i, skip) => JFR.every(([K, t], r) => { if (r === skip) return true; const on = K.filter(k => JFL.on[r + k[0]]); return !on.length || on.some(k => t(i, k[0])); });
+const jwFb = (r, K) => K.map(([k, l, h]) => `<button data-r="${r}" data-k="${k}" aria-pressed="${!!JFL.on[r + k]}"${h ? ` title="${esc(h)}"` : ''}>${l}</button>`).join('');
+const JWI = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18.3 6.2a8.2 8.2 0 0 1 0 11.6"/></svg>';
+function jWork(id, sess){
+  const keep = !!$('.gwk') && lastHtml === JWH, C = gMem().cards, P = gPlanHead(); JWS = sess || null; document.body.classList.remove('sess');
+  const was = JWT; if (id) JWT = id; else if (!JWT || !JT[JWT]) JWT = P.nw[0]?.id || P.due[0]?.id || gTopics().filter(t => C[t.id]).pop()?.id || gTopics()[0].id;
+  if (keep) { jwPlan(P); jwList(); jwShow(JWT, was !== JWT); return jwKeys(); }
+  JWH = `<div class="wv gwk">
+    <div class="card wv-l"><label class="wv-q"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4.5 4.5"/></svg><input type="text" id="jwf" placeholder="Поиск" aria-label="Поиск темы" autocomplete="off" spellcheck="false"><em id="jwfn"></em></label><div class="wv-i jw-i" id="jwl">${jwRows().map(x => `<section data-n="${x.n}"><header title="${esc(`Урок ${x.n}. ${x.name}`)}"><b>${x.n}</b><em></em><button title="Повторить урок" aria-label="Повторить урок ${x.n}">${RV}</button></header><div>${x.ids.map(i => `<a class="jw-r" data-id="${i}" href="#t-${i}"><b>${jwPlain(jwN(i))}</b><span>${jwPlain(JGV[i]?.s || JT[i].g || '')}</span></a>`).join('')}</div></section>`).join('')}<div class="cat-0" hidden>Таких тем нет<button>Сбросить</button></div></div></div>
+    <div class="gw-w"><div class="card gw-h" id="jww"></div><div class="gw-b" id="gwb"></div></div>
+    <div class="gw-r"><div class="card gw-f">${jwTabs('t')}
+      <div id="jff">${[[0, 'Статус', JFR[0][0]], [2, 'Часть речи', JFR[2][0]], [1, 'Форма глагола', JFORMS], [3, 'О чём', JABOUT]].map(([r, n, K]) => `<h3>${n}${r ? '' : '<button id="jf0" hidden></button>'}</h3><div class="gw-q q${r}" role="group" aria-label="${n}">${jwFb(r, K)}</div>`).join('')}</div>
+      <div class="wv-g"><div class="hd"><b></b><span></span></div><div id="fg" aria-label="Уроки"></div></div></div>
+      <div class="card gw-d"><div class="hd"><b>Сегодня</b><span></span></div><div class="jw-n" id="jwn"></div><div id="jwb"></div></div></div></div>`;
+  show(JWH, 'wvm', () => {
+    const L = $('#jwl'), q = $('#jwf'), B = $('#gwb'); q.value = JFL.q; jwPlan(gPlanHead()); jwList(); jwShow(JWT, true); jwKeys(); loadAmx('ja'); if (!JA) loadJa().then(() => $('.gwk') && $('#jwl') && jwList());
+    document.fonts?.load('600 21px "Klee One"', [...new Set(JSON.stringify(JPX) + JSON.stringify(JG))].filter(c => c > '\u2e00').join('')).then(() => $('.gwk') && jwShow(JWT)).catch(() => {});
+    L.onclick = e => { const b = e.target.closest('header button'); if (b) return jwRun(jwRows().find(x => x.n == b.closest('section').dataset.n).ids.filter(i => gMem().cards[i])); const a = e.target.closest('.jw-r'); if (!a || e.ctrlKey || e.metaKey) return; e.preventDefault(); jwGo(a.dataset.id); };
+    const press = e => { const b = e.target.closest('.gw-q button'); if (!b || b.disabled) return; const k = b.dataset.r + b.dataset.k; JFL.on[k] = !JFL.on[k]; jwSift(); L.scrollTop = 0; const a = $(`.jw-r[data-id="${JWT}"]`), f = $('.jw-r:not([hidden])', L); if (f && a.hidden) jwGo(f.dataset.id); else if (f) a.scrollIntoView({block: 'nearest'}); }; $('#jff').onclick = press;
+    q.oninput = () => { JFL.q = q.value; jwSift(); L.scrollTop = 0; if (!q.value) $(`.jw-r[data-id="${JWT}"]`).scrollIntoView({block: 'center'}); };
+    q.onkeydown = e => { if (e.key === 'Enter') { const a = $('.jw-r:not([hidden])', L); if (a) { jwGo(a.dataset.id); q.blur(); } } if (e.key === 'Escape') { q.value = ''; q.oninput(); q.blur(); } if (e.key === 'ArrowDown') { e.preventDefault(); q.blur(); const a = $('.jw-r:not([hidden])', L); if (a) jwGo(a.dataset.id); } };
+    $('#jf0').onclick = $('.cat-0 button', L).onclick = () => { JFL.q = q.value = ''; JFL.on = {}; jwSift(); $(`.jw-r[data-id="${JWT}"]`).scrollIntoView({block: 'center'}); };
+    B.onclick = e => { const g = e.target.closest('a[data-id]'); if (g) { e.preventDefault(); return jwGo(g.dataset.id); } const x = e.target.closest('[data-x]'); if (x) return jwSay(+x.dataset.x); if (e.target.closest('#gws')) return jwSay(JWN);
+      const s = e.target.closest('[data-say]'); if (s) { jwDark(); return say(s.dataset.say, 'ja'); } };
+    const g = $('#fg'); g.onclick = e => { const b = e.target.closest('button'); if (!b) return; const x = jwRows().find(x => x.n == b.dataset.g), V = x.ids.filter(i => !$(`.jw-r[data-id="${i}"]`).hidden); if (!V.length) return; jwGo(V[0]); $(`#jwl section[data-n="${x.n}"]`).scrollIntoView(); };
+    g.onpointerover = e => { const b = e.target.closest('button'); jwTell(b ? +b.dataset.g : +JWT.split('.')[0]); }; g.onpointerleave = () => jwTell(+JWT.split('.')[0]);
+  }, 'g');
+}
+const jwGo = id => { if (id === JWT) return; JWT = id; JWS = null; history.replaceState(history.state, '', '#t-' + id); jwShow(id, true); };
+const jwAsk = () => { if (JWS) return JWS(); const c = gMem().cards[JWT]; SS = newSession([{id: JWT, mode: c ? c.relearn ? 'relearn' : 'review' : 'new'}], true); SS.phase = 'quiz'; if (location.hash === '#s') route(); else location.hash = 's'; };
+function jwKeys(){ keys(e => { if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input,textarea')) return; const V = $$('.jw-r:not([hidden])'), i = V.findIndex(a => a.dataset.id === JWT), to = d => { e.preventDefault(); const a = V[i + d]; if (a) jwGo(a.dataset.id); }, n = JPX[JWT]?.x.length || 1;
+  if (e.key === 'ArrowDown') to(1); else if (e.key === 'ArrowUp') to(-1); else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); jwSay((JWN + (e.key === 'ArrowRight' ? 1 : n - 1)) % n); }
+  else if (e.key === ' ') { e.preventDefault(); if (!e.repeat) jwSay(JWN); } else if (e.key === 'Enter' && !e.repeat && !e.target.closest?.('a,button')) { e.preventDefault(); jwAsk(); } }); }
+/* the marks in the list: a green dot is known, a yellow one is being forgotten; the bars of the lessons as in the Word List */
+function jwList(){ jwKnow(); const C = gMem().cards, R = jwRows(), top = Math.max(...R.map(x => x.ids.length)); for (const x of R) { const s = $(`#jwl section[data-n="${x.n}"]`), n = x.ids.filter(i => JZ[i] === 'known').length; $('em', s).textContent = `${n}/${x.ids.length}`; $('button', s).style.visibility = x.ids.some(i => C[i]) ? '' : 'hidden'; for (const i of x.ids) { const a = $(`[data-id="${i}"]`, s); a.classList.toggle('done', JZ[i] === 'known'); a.classList.toggle('due', JZ[i] === 'bad'); } }
+  $('#fg').style.setProperty('--b', '1.5px'); $('#fg').innerHTML = R.map(x => `<button data-g="${x.n}" aria-label="${esc(`Урок ${x.n}, ${x.name}`)}"><i style="height:${Math.round(30 + 70 * x.ids.length / top)}%"><u style="height:${Math.round(x.ids.filter(i => JZ[i] === 'known').length / x.ids.length * 100)}%"></u></i><em>${x.n}</em></button>`).join(''); if (JWT) jwBar(); jwSift(); }
+const jwTell = g => { const x = jwRows().find(x => x.n === g), h = $('.gwk .wv-g .hd'); if (!x || !h) return; h.firstElementChild.innerHTML = `${g}<i>${esc(x.name)}</i>`; h.lastElementChild.textContent = `${x.ids.filter(i => JZ[i] === 'known').length}/${x.ids.length}`; };
+const jwBar = () => { const les = +JWT.split('.')[0]; $$('#fg button').forEach(b => { const g = +b.dataset.g; b.classList.toggle('on', g === les); b.classList.toggle('nm', (g === 1 || g % 5 === 0) && Math.abs(g - les) > 1); }); jwTell(les); };
+/* what is left in the list: the search and the filters together; in a group one hit is enough, the groups add up; what would leave nothing is switched off.
+   The search looks at names and meanings first, at the texts and sentences only when no name fits; romaji finds kana */
+function jwSift(){
+  const L = $('#jwl'); if (!L) return; const A = $$('.jw-r', L), any = Object.values(JFL.on).some(Boolean), v = JFL.q.trim().toLowerCase(), k = romajiToKana(v, true); let n = 0;
+  const hit = (i, all) => { const t = JT[i], p = JPX[i], x = (i + ' ' + plainJ([t.t, JGV[i]?.w, t.g, JGV[i]?.s, all && JGV[i]?.d].join(' ')) + ' ' + (all && p ? p.x.map(y => jxP(y[0]) + ' ' + y[1]).join(' ') : '')).toLowerCase(); return x.includes(v) || /[ぁ-ん]/.test(k) && !/[a-z]/.test(k) && x.includes(k); };
+  const all = v && !A.some(a => hit(a.dataset.id)), F = new Set(A.map(a => a.dataset.id).filter(i => !v || hit(i, all)));
+  $$('section', L).forEach(s => { let m = 0; $$('.jw-r', s).forEach(a => { const h = F.has(a.dataset.id) && jwOk(a.dataset.id); a.hidden = !h; if (h) m++; }); s.hidden = !m; const b = $(`#fg [data-g="${s.dataset.n}"]`); if (b) b.disabled = !m; n += m; }); $('.cat-0', L).hidden = !!n;
+  $('#jwfn').textContent = v || any ? n : ''; const z = $('#jf0'); z.hidden = !any; z.textContent = 'сбросить';
+  $$('#jff .gw-q button').forEach(b => { const r = +b.dataset.r, on = !!JFL.on[r + b.dataset.k]; b.setAttribute('aria-pressed', on); b.disabled = !on && !A.some(a => F.has(a.dataset.id) && jwOk(a.dataset.id, r) && JFR[r][1](a.dataset.id, b.dataset.k)); });
+}
+/* today: what waits, how well it is remembered, the button */
+function jwPlan(P){
+  const C = gMem().cards, m = overallMem(), now = Date.now(), nil = !P.due.length && !P.nw.length, mins = Math.max(1, Math.round(P.nw.length * 3 + P.due.length * 1.5)), old = gTopics().filter(t => C[t.id]);
+  $('#jwn').innerHTML = [[P.nw.length, pl(P.nw.length, 'новая', 'новые', 'новых')], [P.due.length, 'повторить'], [m === null ? '—' : pct(m) + '<i>%</i>', 'память']].map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('');
+  $('.gw-d .hd span').textContent = nil ? 'готово' : `${mins} мин`; $('#jwb').innerHTML = `<button class="btn main">${nil ? 'Повторить слабые' : P.did ? 'Продолжить' : 'Начать'}</button>`; const b = $('#jwb button'); b.disabled = nil && !old.length;
+  b.onclick = () => nil ? jwRun(old.sort((a, b) => memOf(C[a.id], now) - memOf(C[b.id], now)).slice(0, 8).map(t => t.id)) : JWS ? JWS() : location.hash = 's';
+}
+function jwShow(id, move){
+  const t = JT[id], v = JGV[id] || {}, c = gMem().cards[id], p = JPX[id], W = $('#jww'), B = $('#gwb'); if (!t || !W) return; if (move) { JWN = v.i || 0; jwDark(); }
+  $$('.jw-r.on').forEach(a => a.classList.remove('on')); const a = $(`.jw-r[data-id="${id}"]`); a.classList.add('on'); if (move) { const L = $('#jwl'), y = a.getBoundingClientRect(), o = L.getBoundingClientRect(); if (y.top < o.top - 60 || y.bottom > o.bottom + 60) a.closest('section').scrollIntoView(); a.scrollIntoView({block: 'nearest'}); }
+  jwBar();
+  const ja = x => /[А-Яа-яё]/i.test(plainJ(x)) ? '' : plainJ(x).replace(/[()（）]/g, ''), snd = p ? ja(p.m[1]) : '';
+  const hd = (t, r) => `<div class="hd"><b>${t}</b>${r ? `<span>${r}</span>` : ''}</div>`;
+  W.innerHTML = `<h1>${rich(jwN(id))}</h1><em>${rich(v.s || t.g || '')}</em><div class="gw-a"><button class="gw-k" id="jwk" aria-pressed="${JZ[id] === 'known'}" title="${c ? `Помню ${pct(memOf(c, Date.now()))}%. ` : ''}Отметить самому: знаю или нет">Знаю</button><button class="btn main" id="jwq">Вопросы</button></div><p>${rich(v.d || t.r || '')}</p>`;
+  $('#jwk').onclick = () => { const k = JZ[id] !== 'known'; (gMem().own ??= {})[id] = k ? Date.now() : -Date.now(); persist(); jwList(); $('#jwk').setAttribute('aria-pressed', k); };
+  B.className = `gw-b${v.t ? '' : ' not'}`;
+  B.innerHTML = `${v.t ? `<div class="card">${hd(rich(v.T || 'Как меняется'))}<div class="gw-t">${v.t.map(([u, m, d]) => `<div ${ja(m) ? `data-say="${esc(ja(m))}"` : ''}><small>${rich(u)}</small><b>${rich(m)}</b>${d ? `<i>${rich(d)}</i>` : ''}</div>`).join('')}</div></div>` : ''}
+    ${p ? `<div class="card gw-f1">${hd('Во фразе')}<div class="gw-s" id="gws"></div><div class="gw-x">${p.x.map(([j, r], i) => `<button data-x="${i}"><span class="ja" lang="ja">${jxH(j)}</span><em>${esc(r)}</em></button>`).join('')}</div></div>
+    <div class="gw-2${v.n?.length ? '' : ' one'}"><div class="card">${hd('Частая ошибка')}<div class="gw-m"><p class="no"><i>✗</i><span>${rich(p.m[0])}</span></p><p class="yes" ${snd ? `data-say="${esc(snd)}"` : ''}><i>✓</i><span>${rich(p.m[1])}</span></p></div><p class="gw-c">${rich(p.m[2])}</p></div>${v.n?.length ? `<div class="card">${hd('Ещё')}<div class="gw-n">${v.n.map(x => `<p>${rich(x)}</p>`).join('')}</div></div>` : ''}</div>` : ''}`;
+  { const h = $('h1', W), e = $('em', W); let f = 24; for (h.style.fontSize = f + 'px'; f > 15 && (h.scrollWidth > h.clientWidth + 1 || e.offsetHeight > 24);) h.style.fontSize = --f + 'px'; } $('#jwq').onclick = jwAsk; if ($('#gws')) jwCut(); jwTiles($('.gw-t', B)); { const M = $('.gw-2', B), Q = $$('.gw-m p>span', B), fit = () => Q.forEach(e => jwW(e, 15, 11)); fit(); if (Q.some(e => parseFloat(e.style.fontSize) < 14)) { M.classList.add('long'); fit(); } const n = $('.gw-n', B); if (n) jwHt(n, 12.5, 11, 98); }
+  if (move) [...$$('p', W), ...$$('.card>:not(.hd)', B)].forEach((e, k) => { e.classList.add('jw-in'); e.style.animationDelay = Math.min(k, 5) * .03 + 's'; });
+}
+/* the tiles: all of one size, as many in a row as the longest word allows, the rows even */
+function jwTiles(G){ if (!G) return; const A = [...G.children], n = A.length; G.style.setProperty('--n', n); G.classList.add('fit'); const w = Math.max(...A.map(e => e.offsetWidth)); G.classList.remove('fit'); let k = Math.min(n, 6, Math.max(1, Math.floor((G.clientWidth + 8) / (w + 8)))); let f = k; while (f > 1 && n % f) f--; k = f > 1 && n / f <= 5 ? f : Math.ceil(n / Math.ceil(n / k)); if (n > 2 * k) k = Math.ceil(n / 2); G.style.setProperty('--n', k); for (let z = 16; z > 11 && [...G.querySelectorAll('b')].some(e => e.scrollWidth > e.parentNode.clientWidth - 16);) G.style.setProperty('--fz', --z + 'px'); G.closest('.gw-b')?.classList.toggle('two', n > k); }   // full rows first: a pair stands side by side
+/* the sentence in pieces, its meaning under every piece */
+function jwCut(){
+  const x = JPX[JWT].x[JWN], b = JGV[JWT]?.b?.[JWN] || [[x[0], '']], S_ = $('#gws');
+  S_.innerHTML = `<div class="gw-p">${b.map(([s, g, u]) => `<span class="${/^\[[^\]]*\]$/.test(s) ? 'gw-k' : ''}"><b><span class="ja" lang="ja">${jxH(s)}</span></b><i>${esc(g)}</i></span>${u ? `<u>${esc(u)}</u>` : ''}`).join('')}</div><p><button aria-label="Послушать">${JWI}</button>${esc(x[1])}</p>`;
+  { const P = $('.gw-p', S_); let f = 20; for (P.style.setProperty('--f', f + 'px'); f > 13 && P.scrollWidth > P.clientWidth + 1;) P.style.setProperty('--f', --f + 'px'); } $$('.gw-x .ja').forEach(e => jwW(e, 15, 11));
+  $$('.gw-x button').forEach((e, i) => e.classList.toggle('on', i === JWN));
+}
+const jwDark = () => { JWK++; $$('.gw-p .now').forEach(e => e.classList.remove('now')); $('.gw-s')?.classList.remove('run'); };
+/* the sentence sounds, and the piece that is being said lights up: time goes to the pieces by their kana */
+function jwSay(i){
+  const x = JPX[JWT]?.x[i]; if (!x) return; jwDark(); if (i !== JWN) { JWN = i; jwCut(); $$('.gw-p>span').forEach((e, k) => { e.classList.add('jw-in'); e.style.animationDelay = k * .02 + 's'; }); }
+  const S_ = $('.gw-s'), E = $$('.gw-p>span', S_), my = JWK, old = audio, at = performance.now(), b = JGV[JWT]?.b?.[i]; say(jxP(x[0]), 'ja'); if (!b) return; S_.classList.add('run');
+  const W = b.map(([s, , u]) => [[...s.replace(/\[|\]/g, '').replace(/\{[^|{}]*\|([^{}]*)\}/g, '$1').replace(/[ゃゅょぁぃぅぇぉャュョァィゥェォ]/g, '')].length, u ? /、/.test(u) ? 1.6 : 2.6 : 0]); W.at(-1)[1] = 0; const sum = W.reduce((a, w) => a + w[0] + w[1], 0); let lim = null;
+  const tick = () => { if (my !== JWK || !S_.isConnected) return; const a = audio; if (a === old || !a.duration) { if (performance.now() - at > 6000 || a !== old && a.dataset.gone) return jwDark(); return requestAnimationFrame(tick); }
+    if (!lim) { lim = [0, a.duration]; if (a.buf) { const d = a.buf.getChannelData(0), r = a.buf.sampleRate; let p = 0, q = d.length - 1; while (p < q && Math.abs(d[p]) < .02) p += 16; while (q > p && Math.abs(d[q]) < .02) q -= 16; lim = [p / r, q / r]; } }
+    if (a.ended || a.stopped) return jwDark(); const t = (a.currentTime - lim[0]) / (lim[1] - lim[0]) * sum; let s = 0, on = -1; W.forEach(([w, u], k) => { if (t >= s && t < s + w) on = k; s += w + u; }); E.forEach((e, k) => e.classList.toggle('now', k === on)); if (t > sum) return jwDark(); requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+}
+/* ---------- the form map: a table, all of it on one screen; the colour says which forms he knows ---------- */
+let JFG = 0, JFH = false;   // the part of the map that is open; meanings hidden
+function jwForms(){
+  const M = JG.map, jp = x => `<span class="ja" lang="ja">${jwPlain(x)}</span>`, row = r => ({t: `<span class="ja" lang="ja">${furiH(r.title)}</span>`, n: r.name.replace('-', '\u2011').replace('прилагательное', 'прил.'), why: `${rich(r.sub)}. ${rich(M.why[r.name] || '')}`, L: r.items.map(([j, e, id]) => [jp(j), rich(e), id])});
+  const parts = [['Глагол', () => M.verbs[JMV].rows.map(row)], ['Остальное', () => { const L = M.other.flatMap(g => g.rows.map(row)); return [...L.filter(x => x.L.length > 4), ...L.filter(x => x.L.length <= 4)]; }]];
+  show(`<div class="wv gwk gfm"><div class="card wv-w jf-w"><header><div class="seg" id="jfp">${parts.map(([n], i) => `<button data-i="${i}">${n}</button>`).join('')}</div><div class="seg" id="jfv">${M.verbs.map((x, i) => `<button data-v="${i}" class="ja" lang="ja">${esc(x.label)}</button>`).join('')}</div>
+      <button class="jf-e" id="jfx" title="Спрятать значения и вспомнить самому" aria-label="Спрятать значения"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/><path class="no" d="M4 20 20 4"/></svg></button><p class="jf-k" id="jfk"></p>${jwTabs('m')}</header>
+    <div class="jf-g" id="jfg"></div><footer><p id="jfy"></p></footer></div></div>`, 'wvm', () => {
+    const G = $('#jfg'), Y = $('#jfy'); let R = [];
+    const tell = i => { const x = R[i]; Y.innerHTML = x?.why ? `<b>${x.n}</b> ${x.why}` : ''; };
+    const draw = move => { jwKnow(); R = parts[JFG][1](); G.className = `jf-g jf-m${JFH ? ' hide' : ''}`; G.innerHTML = R.map((x, i) => `<section class="${x.L.length <= 4 ? 'jf-2' : ''}" data-i="${i}"><h2>${x.t}<small>${x.n}</small></h2><div>${x.L.map(([j, e, id]) => `<a href="#t-${id}" class="${JZ[id] || 'new'}"><b>${j}</b><span>${e}</span></a>`).join('')}</div></section>`).join('');
+      { const H = $$('.jf-2', G); if (H.length % 2) H.pop().classList.remove('jf-2'); H.forEach((e, i) => e.classList.toggle('jf-a', !(i % 2))); } $$('a', G).forEach(a => { if ([...a.children].some(e => e.scrollWidth > e.clientWidth)) a.classList.add('jf-x'); }); $$('#jfv button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === JMV)); $$('#jfp button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.i === JFG)); $('#jfv').style.visibility = JFG ? 'hidden' : '';
+      const N = k => R.flatMap(x => x.L).filter(x => (JZ[x[2]] || 'new') === k).length; $('#jfk').innerHTML = [['known', 'знаю'], ['bad', 'забываю'], ['new', 'новые']].filter(([k]) => k !== 'bad' || N(k)).map(([k, l]) => `<span class="${k}">${l}<b>${N(k)}</b></span>`).join('');
+      $('#jfx').setAttribute('aria-pressed', JFH); tell(0); if (move) G.classList.add('jw-in'); };
+    G.onpointerover = e => { const x = e.target.closest('section'); if (x) tell(+x.dataset.i); };
+    $('#jfp').onclick = e => { const b = e.target.closest('button'); if (b) { JFG = +b.dataset.i; draw(true); } }; $('#jfv').onclick = e => { const b = e.target.closest('button'); if (b) { JMV = +b.dataset.v; draw(true); } };
+    $('#jfx').onclick = () => { JFH = !JFH; draw(); };
+    G.onclick = e => { const a = e.target.closest('a'); if (a && JFH && !a.classList.contains('see')) { e.preventDefault(); a.classList.add('see'); } };
+    keys(e => { if (e.ctrlKey || e.metaKey || e.altKey) return; const d = {ArrowRight: 1, ArrowLeft: -1}[e.key], n = M.verbs.length; if (d && !JFG) { e.preventDefault(); JMV = (JMV + d + n) % n; draw(true); } if (e.key === 'Escape') location.hash = 'lessons'; });
+    draw(); if (!JA) loadJa().then(() => G.isConnected && draw()); document.fonts?.ready.then(() => G.isConnected && draw());
+  }, 'g');
 }
 const GOPEN = new Set();
 function gList(){
@@ -851,6 +1038,14 @@ document.addEventListener('click', e => { const b = e.target.closest('.grb'); if
   });
   document.addEventListener('mouseout', e => { if (gfId && e.target.closest?.('.gbook a.gc') && !e.relatedTarget?.closest?.('.gbook a.gc')) hide(); });   // off the squares: gone at once (a short grace only for the gap between two squares)
   addEventListener('hashchange', () => hide(true)); document.addEventListener('scroll', () => gfId && hide(true), {passive: true, capture: true}); }
+/* Japanese topics: sentences {漢字|かんじ} with [..] round the key part (data/ja_plus.json) */
+const jxH = s => s.split(/(\[[^\]]*\])/).map(p => { const k = p[0] === '[', h = (k ? p.slice(1, -1) : p).replace(/\{([^|{}]*)\|([^{}]*)\}|([^{}]+)/g, (m, a, b, c) => c !== undefined ? esc(c) : `<ruby>${a}<rt>${b}</rt></ruby>`); return k ? `<span class="hl">${h}</span>` : h; }).join('');
+const jxP = s => s.replace(/\[|\]/g, '').replace(/\{([^|{}]*)\|[^{}]*\}/g, '$1');
+const jxB = t => `<button class="play" data-jsay="${esc(t)}" aria-label="Послушать">${I.play}</button>`;
+document.addEventListener('click', e => { const b = e.target.closest?.('[data-jsay]'); if (b) { e.preventDefault(); e.stopPropagation(); say(b.dataset.jsay, 'ja', b); } });
+const jxEx = id => { const p = S.lang === 'ja' && JPX[id]; return p ? `<section class="jsec jx-s"><span class="eye">Примеры</span>${p.x.map(([j, t]) => `<div class="jx">${jxB(jxP(j))}<p class="ja" lang="ja">${jxH(j)}</p><p class="jx-r">${esc(t)}</p></div>`).join('')}</section>
+    <section class="jsec"><span class="eye">Частая ошибка</span><div class="jx-m"><p class="no"><i>✗</i><span>${rich(p.m[0])}</span></p><p class="yes"><i>✓</i><span>${rich(p.m[1])}</span>${/[А-Яа-яё〜…→]/i.test(p.m[1]) ? '' : jxB(plainJ(p.m[1]).replace(/\[|\]/g, ''))}</p><p class="why">${rich(p.m[2])}</p></div></section>` : ''; };
+const jxNo = id => { const n = S.lang === 'ja' && JPX[id]?.n; return n?.length ? `<section class="jsec"><span class="eye">Тонкости</span><ul>${n.map(x => `<li>${rich(x)}</li>`).join('')}</ul></section>` : ''; };
 /* the topic itself */
 // an ending or prefix alone (-e, -(e)n, ¨-er, un-, ab-…) or a vowel change (a → ä) has no recording: said alone «-e» is the
 // letter name and «-er» the word «er» (16 Dec). Same test as tools/de_speak.py de_cell_silent.
@@ -865,10 +1060,12 @@ function topicBody(id, side = true){
   return `<div class="ph"><span class="eye">${esc(t.eye || '')}${k ? ' · ' + esc(k.name) : ''}</span><h1>${rich(t.t)}</h1>${t.g && plainJ(t.g).replace(/\s/g, '') !== plainJ(t.t).replace(/\s/g, '') ? `<div class="g">${rich(t.g)}</div>` : ''}</div>
   <div class="body jgr ${S.lang === 'de' ? 'dgr' : ''}">
     ${t.r ? `<div class="jrule"><span class="eye">Правило</span>${rich(t.r)}</div>` : ''}
+    ${jxEx(id)}
     ${t.o ? sec('Откуда', `<p>${rich(t.o)}</p>`) : ''}
     ${t.v ? sec('Все варианты', [].concat(t.v).map(jgTable).join('')) : ''}
     ${t.e ? sec('Исключения', `<ul>${t.e.map(x => `<li>${rich(x)}</li>`).join('')}</ul>`) : ''}
     ${t.c ? sec('Сравнение', jgTable(t.c)) : ''}
+    ${jxNo(id)}
     ${side ? topicSide(id) : ''}
     ${t.src ? `<p class="jsrc">${rich(t.src)}</p>` : ''}</div>`;
 }
@@ -882,14 +1079,15 @@ function topicSide(id){
    One scroll for the page; both side columns stay in place. Phones and narrow windows keep the single panel. */
 const DESK = () => matchMedia('(min-width:1100px) and (hover:hover) and (pointer:fine)').matches;
 function panelPage(html, after){ show(`<div class="gkw"><section class="card panel gpanel" id="P"><div class="pv">${html}</div></section></div>`, '', () => { const P = $('#P'); bindPlay(P); bindSay(P); fitPanel(P); after?.(P.firstElementChild); }, 'g'); }
-function gTopicPage(id){
+function gTopicPage(id, sess){
   if (!gNeed()) return;
   const all = gTopics(), i = all.findIndex(t => t.id === id); if (i < 0) { location.hash = 'lessons'; return; }
+  if (S.lang === 'ja' && DESK()) return jWork(id, sess);
   const prev = all[i - 1], next = all[i + 1], c = gMem().cards[id], m = gMem().cards, now = Date.now();
   const n = gTopic(id).q.length, btn = n ? `<button class="btn main" id="gtest">К вопросам · ${Math.min(c ? REV_N : NEW_N, n)}</button>` : `<button class="btn main" id="gtest">${c ? 'Повторил' : 'Прочитал'}</button>`;
   const bind = V => {
     // straight to the questions: the topic is already on the screen, no second reading page
-    const go = () => { SS = newSession([{id, mode: c ? (c.relearn ? 'relearn' : 'review') : 'new'}], true); SS.phase = 'quiz'; location.hash = 's'; if (location.hash === '#s') route(); };
+    const go = sess || (() => { SS = newSession([{id, mode: c ? (c.relearn ? 'relearn' : 'review') : 'new'}], true); SS.phase = 'quiz'; location.hash = 's'; if (location.hash === '#s') route(); });
     $('#gtest', V).onclick = go;
     keys(e => { if (e.target.closest?.('input,textarea')) return; const to = x => x && (location.hash = 't-' + x.id);
       if (e.key === 'Enter') { e.preventDefault(); go(); } else if (e.key === 'ArrowRight') to(next); else if (e.key === 'ArrowLeft') to(prev); else if (e.key === 'Escape') location.hash = 'lessons'; });
@@ -927,12 +1125,14 @@ function gSession(){
   const it = SS.queue[SS.i], t = gTopic(it.id), card = gMem().cards[it.id];
   if (it.mode === 'new' && !card && SS.phase !== 'quiz') {
     SS.phase = 'read';
+    if (S.lang === 'ja' && DESK()) return gTopicPage(it.id, () => { SS.phase = 'quiz'; route(); });
     return panelPage(`<div class="pbar"><span class="mute">Тема ${SS.i + 1} из ${SS.queue.length} · новая</span><a href="#lessons">Выйти</a></div>${topicBody(it.id)}
       <div class="gfoot"><span></span><button class="btn main" id="gq">${t.q.length ? 'К вопросам' : 'Прочитал'} · Enter</button></div>`, V => {
       const go = () => { SS.phase = 'quiz'; route(); };
       $('#gq', V).onclick = go; keys(e => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
     });
   }
+  if (S.lang === 'ja') return jqBlock();
   // the questions: all of a new topic (up to NEW_N), part of them in a review
   const n = it.mode === 'new' ? NEW_N : REV_N, qs = shuffle(t.q).slice(0, n);
   if (!qs.length) { rateTopic(it, 3, 1); toast(`${plainJ(t.t)} · пройдена`); return gNext(); }
@@ -943,12 +1143,115 @@ function gSession(){
     toast(`<b class="${g >= 3 ? 'tok' : 'tbad'}">${ok}/${qs.length} · ${['', 'не закрепилось', 'слабо', 'хорошо', 'отлично'][g]}</b> ${esc(plainJ(t.t))} · ${g === 1 ? 'вернётся в конце' : 'повтор ' + dueLabel(c)}`, true);
     return gNext; }}));
 }
+/* ---------- Japanese questions (23 Dec) ----------
+   A new topic goes from easy to hard: choose, fill the gap, put in order, write. Reviews mix up to four topics; every question is
+   remembered in the topic's card (c.q: key -> [day, right?]): missed ones come first, then unseen, then the oldest, writing before choosing.
+   A missed question comes back in the same session until it is right; the mark of the topic counts the first try only. */
+const JQ_R = {choice: 0, fill: 1, order: 2, write: 3};
+const jqKey = q => { const t = q.k + (q.q || '') + (q.ru || '') + (q.ja || '') + (q.t || []).join(''); let h = 7; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0; return h.toString(36); };
+const jqLen = q => q.k === 'write' ? q.a[0].length : 0;
+function jqPick(it){
+  const t = gTopic(it.id), M = gMem().cards[it.id]?.q || {}, all = shuffle(t.q).map(q => ({q, id: it.id, key: jqKey(q), m: M[jqKey(q)]})), out = [], take = (L, n) => { for (const x of L) if (n > 0 && !out.includes(x)) { out.push(x); n--; } };
+  if (it.mode === 'new') { const by = k => all.filter(x => x.q.k === k); take(by('choice'), 3); take(by('fill'), 1); take(by('order'), 1); take(by('write').sort((a, b) => jqLen(a.q) - jqLen(b.q)).filter((x, i, A) => i % Math.max(1, Math.floor(A.length / 3)) === 0), NEW_N - out.length); take(all, NEW_N - out.length);
+    return out.sort((a, b) => JQ_R[a.q.k] - JQ_R[b.q.k] || jqLen(a.q) - jqLen(b.q)); }
+  const old = all.sort((a, b) => (a.m ? a.m[0] : 0) - (b.m ? b.m[0] : 0)), hard = x => JQ_R[x.q.k] > 1;
+  take(old.filter(x => x.m && !x.m[1]), 3); take(old.filter(hard), 3 - out.filter(hard).length); take(old.filter(x => !hard(x)), REV_N - out.length); take(old, REV_N - out.length);
+  return out.slice(0, REV_N);
+}
+function jqBlock(){
+  const its = [SS.queue[SS.i]]; if (its[0].mode !== 'new') for (let k = SS.i + 1; k < SS.queue.length && its.length < 4 && SS.queue[k].mode !== 'new'; k++) its.push(SS.queue[k]);
+  const sets = its.map(jqPick), items = []; if (its.length === 1) items.push(...sets[0]); else for (let k = 0; k < REV_N; k++) shuffle(sets).forEach(x => x[k] && items.push(x[k]));
+  jaQuiz(items, {mixed: its.length > 1, end: res => {
+    const say = its.map(it => { const R = res.filter(x => x.id === it.id), sc = R.length ? R.filter(x => x.good).length / R.length : 1, fresh = !gMem().cards[it.id], g = sc < 0.6 ? 1 : sc < 0.8 ? 2 : sc < 1 ? 3 : fresh ? 3 : 4;
+      const was = gMem().cards[it.id]?.q, c = rateTopic(it, g, sc); c.q = {...was}; R.forEach(x => c.q[x.key] = [dayNo(), x.good ? 1 : 0]); return {it, g, c, n: R.length, ok: R.filter(x => x.good).length}; });
+    persist();
+    if (say.length === 1) { const x = say[0]; toast(`<b class="${x.g >= 3 ? 'tok' : 'tbad'}">${x.ok}/${x.n} · ${['', 'не закрепилось', 'слабо', 'хорошо', 'отлично'][x.g]}</b> ${esc(plainJ(gTopic(x.it.id).t))} · ${x.g === 1 ? 'вернётся в конце' : 'повтор ' + dueLabel(x.c)}`, true); }
+    else { const ok = say.reduce((a, x) => a + x.ok, 0), n = say.reduce((a, x) => a + x.n, 0), bad = say.filter(x => x.g < 3); toast(`<b class="${bad.length ? 'tbad' : 'tok'}">${ok}/${n}</b> ${bad.length ? 'слабее: ' + bad.map(x => esc(plainJ(gTopic(x.it.id).t))).join(', ') : 'все темы держатся'}`, true); }
+    gNext(); }});
+}
+/* right answers in another word order or in an equally polite form are right too */
+const JQ_ADV = /^(明日|今日|昨日|今朝|今晩|毎日|毎晩|毎朝|週末|今|来年|来週|先週|時々|全然|一緒に|あまり|よく|たくさん|たいてい|もう|まだ|ちょっと|とても|すぐ|もっと)$/;
+function jqFree(a, tiles){
+  const x = plainJ(a).replace(/[。？！\s]+$/, ''); if (/[、。」]|と(思|言)/.test(x)) return [];
+  let C = tiles ? tiles.map(plainJ) : x.replace(/(?<=[ぁ-ん])(?=たけし)/g, '|').replace(/([ぁ-ん])(?=[一-龯々ァ-ヶA-Z])/g, '$1|').split('|').flatMap(c => { const m = c.match(/^(明日|今日|昨日|今朝|今晩|毎日|毎晩|毎朝|週末|来年|来週|先週|時々|全然|今)(?=[一-龯ァ-ヶ])/); return m && !/^今[年月週度]/.test(c) ? [m[1], c.slice(m[1].length)] : [c]; });
+  const last = C.pop(), out = []; let g = '';
+  for (const c of C) { const w = g + c; if (JQ_ADV.test(w)) { out.push(w); g = ''; continue; } if (/[ぁ-ん](んで|いで)$|[一-龯](んで|いで|って|て)$|て[もは]$|んで[もは]$|いで[もは]$/.test(c) || /(こと|よう|ため)に$/.test(c) || (/い$|な$/.test(c) || /[一-龯](い|な|き[なの])[一-龯]/.test(c)) && out.some(w => /が$/.test(w)) || /[うくぐすつぬぶむるたい]の[がはをに]$/.test(c) && out.length) return []; if (/(の|な|と|い)$/.test(c) && !/ない$/.test(c) || /^[^ぁ-ん]*[一-龯][いきぎしちにみりびえけせてねべめれ]に$/.test(c)) { g = w; continue; } if (!/(は|を|に|で|が|も|へ|より|ごろ|ぐらい)$/.test(c)) return []; out.push(w); g = ''; }
+  const fin = normAnswer(g + last); if (!out.length || out.length > 4) return [];
+  const res = [], P = (a, rest) => { if (!rest.length) return res.push(a.join('') + fin); rest.forEach((w, i) => P([...a, w], rest.filter((_, j) => j !== i))); }; P([], out.map(normAnswer)); return res;
+}
+const jqCan = k => jaSame(k).replace(/(く|じゃ|でわ)ありませんでした/g, (m, a) => (a === 'く' ? a : 'じゃ') + 'なかったです').replace(/(く|じゃ|でわ)ありません/g, (m, a) => (a === 'く' ? a : 'じゃ') + 'ないです').replace(/でわな(い|か)/g, 'じゃな$1').replace(/かふぇ/g, 'きっさてん');
+const jqOk = (typed, q) => { if (writeOk(typed, q)) return true; const u = jqCan(normAnswer(typed)), v = jqCan(normAnswer(typed).replace(JA_WHEN_WA, '$1')); return !!u && [...q.a, ...(q.r || [])].some(x => { const w = jqCan(normAnswer(x)); return w === u || w === v; }) || !!u && q.a.some(a => jqFree(a).some(x => { const w = jqCan(x); return w === u || w === v; })); };
+/* what was written against the right answer: the letters that differ are marked in both */
+function jqDiff(got, want){
+  const toks = s => { const o = []; let i = 0; s = String(s).replace(/\[|\]/g, ''); s.replace(JP_RUN, (m, at) => { if (at > i) [...s.slice(i, at)].forEach(c => o.push([c, null])); furiTok(m).forEach(x => o.push(x)); i = at + m.length; return m; }); [...s.slice(i)].forEach(c => o.push([c, null])); return o; };
+  const seq = T => T.flatMap(([t, r], k) => [...(r || t)].filter(c => !/[\s。．、，？！?!]/.test(c)).map(c => [normAnswer(c) || c, k])), A = toks(got), B = toks(want), a = seq(A), b = seq(B), n = a.length, m = b.length, L = Array.from({length: n + 1}, () => new Uint8Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = a[i][0] === b[j][0] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  const xa = new Set(a.map((_, i) => i)), xb = new Set(b.map((_, i) => i)); for (let i = 0, j = 0; i < n && j < m;) if (a[i][0] === b[j][0]) { xa.delete(i++); xb.delete(j++); } else if (L[i + 1][j] >= L[i][j + 1]) i++; else j++;
+  const H = (T, q, X) => { const bad = new Set([...X].map(i => q[i][1])); return T.map(([t, r], k) => { const h = r ? `<ruby>${esc(t)}<rt>${r}</rt></ruby>` : esc(t); return bad.has(k) ? `<u>${h}</u>` : h; }).join(''); };
+  return {got: H(A, a, xa), want: H(B, b, xb), d: xa.size + xb.size};
+}
+/* the task (small) and the phrase itself (large) */
+function jqAsk(q){
+  const t = q.q || q.ru || '', m = t.match(/^([^«»]*?):?\s*«(.+)»\.?\s*(.*)$/), kind = {choice: 'Выбери', fill: 'Вставь пропуск', order: 'Собери фразу', write: 'Напиши по-японски'}[q.k];
+  if (q.k === 'write' && q.ja) return [t.replace(/\.$/, ''), rich(q.ja), 1];
+  if (q.k === 'write' && !m) return [kind, rich(t)];
+  if (q.k === 'fill' || q.k === 'order') return [kind, rich(t)];
+  if (m && !/[«»]/.test(m[2])) return [[m[1].replace(/^Переведи/, kind).trim() || kind, m[3].replace(/^\(|\)$/g, '')].filter(Boolean).map(x => rich(x)).join(' · '), rich(m[2])];
+  return [kind, rich(t)];
+}
+function jaQuiz(items, o){
+  busy = true; const N = items.length, res = []; let i = 0, tm = null;
+  let P; loadAmx('ja');
+  const quit = () => { clearTimeout(tm); keys(null); busy = false; };
+  const step = () => {
+    clearTimeout(tm); if (!P.isConnected) return; if (i >= items.length) { quit(); return o.end(res); }
+    const it = items[i], {q} = it, me = i, t = gTopic(it.id), [lab, big, isJ] = jqAsk(q); let ans = false, picked = false;
+    const right = q.k === 'write' ? q.a[0] : q.k === 'fill' ? q.ja.replace('＿', q.o[q.a]) : q.k === 'order' ? q.t.join('') : q.o[q.a], snd = /[぀-ヿ㐀-鿿]/.test(right) && !/[А-Яа-яё…·→]/i.test(right) ? plainJ(right) : null;
+    const next = () => { if (i !== me) return; i++; step(); };
+    const ord = q.o ? shuffle(q.o.map((x, j) => [x, j])) : [], tiles = q.k === 'order' ? shuffle([...q.t, ...(q.x || [])]) : [];
+    P.innerHTML = `<div class="jq-q"><small>${it.again ? 'Ещё раз · ' : ''}${lab}</small><h2 class="${isJ ? 'j' : ''}">${big}</h2></div>
+      <div class="jq-a k-${q.k}">${q.k === 'fill' ? `<p class="jq-s ja" lang="ja">${rich(q.ja.split('＿')[0])}<b id="jgap"></b>${rich(q.ja.split('＿')[1])}</p>` : ''}
+        ${q.o ? `<div class="jq-o ${q.k === 'fill' || q.o.every(x => plainJ(x).length < 7) ? 'row' : q.o.length % 2 || q.o.some(x => plainJ(x).length > 15) ? 'one' : ''}" style="--n:${q.o.length}">${ord.map(([x, j], n) => `<button data-j="${j}"><kbd>${n + 1}</kbd><span>${rich(x)}</span></button>`).join('')}</div>` : ''}
+        ${q.k === 'order' ? `<div class="jq-t" id="jans"></div><div class="jq-t pool" id="jpool">${tiles.map((x, n) => `<button data-n="${n + 1}"><kbd>${n + 1}</kbd><span class="ja" lang="ja">${rich(x)}</span><i hidden>${esc(x)}</i></button>`).join('')}</div>` : ''}
+        ${q.k === 'write' ? '<input id="jin" class="ja" lang="ja" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="ответ: romaji или かな" aria-label="Ответ">' : ''}</div>
+      <div class="jq-f" id="jfb"></div><footer class="jq-b">${q.o ? '' : '<button class="btn main" id="jok">Проверить</button>'}</footer>`;
+    if (me) $$('.jq-q,.jq-a', P).forEach(e => e.classList.add('jw-in')); { const h = $('.jq-q h2', P); jwHt(h, isJ ? 34 : 26, 15, 82); }
+    const Q = $('#JQS'), sq = $$('.jq-g i', Q); sq.forEach((e, k) => e.className = k < res.length ? res[k].good ? 'ok' : 'no' : k === i ? 'cur' : ''); $('.jq-n b', Q).textContent = Math.min(i + 1, N); $('.jq-i', Q).innerHTML = '';
+    const F = $('#jfb', P), B = $('.jq-b', P);
+    const fin = (good, own) => {
+      if (ans) return; ans = true; const R = {id: it.id, key: it.key, good}; if (!it.again) { res.push(R); $$('#JQS .jq-g i')[i].className = good ? 'ok' : 'no'; } if (!good && (it.again || 0) < 3) items.push({...it, again: (it.again || 0) + 1});
+      let L = ''; if (!good && own) { const best = (q.k === 'write' ? q.a : [right]).map(a => jqDiff(own, a)).sort((x, y) => x.d - y.d)[0]; L = `<p class="no"><i>✗</i><span class="ja" lang="ja">${best.got}</span></p><p class="yes"><i>✓</i><span class="ja" lang="ja">${best.want}</span>${snd ? jxB(snd) : ''}</p>`; }
+      else if (snd) L = `<p class="yes"><i>✓</i><span class="ja" lang="ja">${rich(right)}</span>${jxB(snd)}</p>`;
+      F.innerHTML = L; $('.jq-i', Q).innerHTML = `<h3>${rich(t.t)}</h3><b>${rich(JGV[it.id]?.s || t.g || '')}</b><p>${rich(JGV[it.id]?.d || t.r || '')}</p>`; { const h = $('.jq-i h3', Q); jwHt(h, 18, 13, 46); jwW(h, parseFloat(h.style.fontSize), 12); } $$('.jq-f p>span', P).forEach(e => jwW(e, e.parentNode.className === 'no' ? 16 : 22, 12)); F.className = 'jq-f ' + (good ? 'good' : 'bad');
+      B.innerHTML = `${!good && !q.o ? '<button class="btn" id="jovr" title="Мой ответ тоже правильный">Засчитать</button>' : ''}<button class="btn main" id="jnx">Дальше</button>`;
+      $('#jnx', B).onclick = next;
+      if ($('#jovr', B)) $('#jovr', B).onclick = () => { if (i !== me) return; R.good = true; if (items[items.length - 1].key === it.key && items.length - 1 > i) items.pop(); next(); };
+      if (snd) say(snd, 'ja', $('.play', F)); const a = snd && AMX.ja?.[snd] ? audio : null, t0 = Date.now();
+      if (good) { const w = () => { if (i !== me) return; const dt = Date.now() - t0; if (dt > 900 && (!a || audio !== a || a.ended || a.dataset.gone || dt > 9000)) return tm = setTimeout(next, a ? 350 : 0); tm = setTimeout(w, 100); }; w(); }
+    };
+    const pick = j => { if (ans) return; $$('.jq-o button', P).forEach(b => { b.disabled = true; b.classList.toggle('right', +b.dataset.j === q.a); b.classList.toggle('wrong', +b.dataset.j === j && j !== q.a); }); if (q.k === 'fill') { const g = $('#jgap', P); g.innerHTML = rich(q.o[q.a]); g.className = j === q.a ? 'good' : 'bad'; } fin(j === q.a); };
+    $$('.jq-o button', P).forEach(b => b.onclick = () => pick(+b.dataset.j)); $('#JQS .jq-x').onclick = quit;
+    const move = b => { if (ans || !b) return; const A = $$('.jq-t button', P), at = A.map(x => x.getBoundingClientRect()); ($('#jpool', P).contains(b) ? $('#jans', P) : $('#jpool', P)).appendChild(b);
+      A.forEach((x, k) => { const y = x.getBoundingClientRect(), dx = at[k].left - y.left, dy = at[k].top - y.top; if (dx || dy) x.animate?.([{transform: `translate(${dx}px,${dy}px)`}, {transform: 'none'}], {duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)'}); }); };
+    $$('.jq-t button', P).forEach(b => b.onclick = () => move(b));
+    const check = () => { if (ans) return next(); if (q.k === 'order') { const got = $$('#jans button i', P).map(x => x.textContent).join(''); if (!got) return; const g = normAnswer(got); fin(got === right || jqFree(right, q.t).includes(g) && $$('#jans button', P).length === q.t.length, got); $$('.jq-t button', P).forEach(b => b.disabled = true); return; }
+      const W = $('#jin', P); if (!W) return; if (!W.value.trim()) return W.focus(); W.value = romajiToKana(W.value, true); const good = jqOk(W.value, q); W.readOnly = true; W.className = 'ja ' + (good ? 'good' : 'bad'); fin(good, W.value); };
+    if ($('#jok', B)) $('#jok', B).onclick = check;
+    if (q.k === 'write') { const W = $('#jin', P); W.oninput = e => { if (e.isComposing || !/[a-z]/i.test(W.value)) return; const p = W.selectionStart === W.value.length; W.value = romajiToKana(W.value, false); if (p) W.setSelectionRange(W.value.length, W.value.length); }; setTimeout(() => W.isConnected && W.focus({preventScroll: true}), 40); }
+    keys(e => { if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === 'Enter') { if (e.repeat || e.target.closest?.('a')) return; e.preventDefault(); return ans ? next() : check(); }
+      if (ans) { if (e.key === ' ' && snd) { e.preventDefault(); say(snd, 'ja', $('.play', F)); } return; } if (e.target.id === 'jin') return;
+      if (q.k === 'order') { if (/^[1-9]$/.test(e.key)) move($(`#jpool [data-n="${e.key}"]`, P)); if (e.key === 'Backspace') { e.preventDefault(); move($('#jans', P).lastElementChild); } }
+      else if (ord[+e.key - 1]) pick(ord[+e.key - 1][1]); });
+  };
+  show(`<div class="wv jq-w"><section class="card wv-w jq" id="JQ"></section><aside class="card jq-y" id="JQS"><header class="jq-n"><b></b><span>/ ${N}</span><a href="#lessons" class="jq-x">Выйти</a></header><div class="jq-g">${'<i></i>'.repeat(N)}</div><div class="jq-i"></div></aside></div>`, 'wvm', () => { P = $('#JQ'); step(); }, 'g');
+}
 /* after a topic: the next one of today's queue, or home */
 function gNext(){
-  if (SS && !SS.single && SS.i < SS.queue.length) return route();
+  if (SS && (!SS.single || SS.lesson) && SS.i < SS.queue.length) return route();
+  if (SS?.lesson) { SS = null; location.hash = 'lessons'; return; }
   const left = buildQueue(); SS = null;
   if (left.length) { SS = newSession(left); if (location.hash === '#s') route(); else location.hash = 's'; return; }
-  toast('Грамматика на сегодня готова', true); location.hash = 'home';
+  toast('Грамматика на сегодня готова', true); location.hash = S.lang === 'ja' ? 'lessons' : 'home';
 }
 let toastT = null;
 function toast(html, ok){ const el = $('#toast'); el.innerHTML = html; el.classList.toggle('good', !!ok); el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 3200); }
@@ -960,22 +1263,8 @@ function rateTopic(it, g, sc){
 }
 /* ---------- Japanese cheat sheet and form map ---------- */
 let jsHide = false, jsOpen = new Set(), JMV = 0;
-function jgSheet(){
-  if (S.lang !== 'ja') { location.hash = 'lessons'; return; } if (!gNeed()) return;
-  const total = JG.sheet.reduce((a, g) => a + g.items.length, 0);
-  show(`<div class="gk"><div class="gtop1"><a class="btn" href="#lessons">← Сегодня</a><div><span class="eye">шпаргалка</span><h1>Вся грамматика на одном экране</h1></div><span class="sp"></span><button class="btn" id="jsh"></button><button class="btn" id="jss">Показать всё</button></div>
-    <div class="jsheet jgr">${JG.sheet.map((g, gi) => `<section class="card"><h2>${esc(g.h)}${g.ex ? ` <span class="ja" lang="ja">${furiH(g.ex)}</span>` : ''}</h2>
-      ${g.items.map(([jp, ru, id], ii) => `<div class="r"><a href="#t-${id}">${rich(jp)}</a><button data-k="${gi}:${ii}"></button></div>`).join('')}</section>`).join('')}</div>
-    <div class="jlinks jgr" style="margin-top:18px"><span>Коротко не объяснить, читай целиком</span>${JG.sheetLong.map(([n, id]) => `<a class="jt" href="#t-${id}"><span>${rich(n)}</span><em>${id}</em></a>`).join('')}</div></div>`, '', () => {
-    const X = $('.gk'); bindSay(X);
-    const paint = () => { $('#jsh').textContent = jsHide ? `Открыто ${jsOpen.size} из ${total}` : 'Скрыть значения'; $('#jsh').classList.toggle('main', jsHide); $('#jss').hidden = !jsHide;
-      $$('.r button', X).forEach(b => { const [g, ii] = b.dataset.k.split(':'), on = !jsHide || jsOpen.has(b.dataset.k); b.className = on ? '' : 'closed'; b.innerHTML = on ? rich(JG.sheet[g].items[ii][1]) : '?'; }); };
-    $('#jsh').onclick = () => { jsHide = !jsHide; jsOpen.clear(); paint(); }; $('#jss').onclick = () => { jsHide = false; jsOpen.clear(); paint(); };
-    $$('.r button', X).forEach(b => b.onclick = () => { if (!jsHide) return; jsOpen.has(b.dataset.k) ? jsOpen.delete(b.dataset.k) : jsOpen.add(b.dataset.k); paint(); });
-    paint(); }, 'g');
-}
 function jgMap(){
-  if (S.lang !== 'ja') { location.hash = 'lessons'; return; } if (!gNeed()) return;
+  if (S.lang !== 'ja') { location.hash = 'lessons'; return; } if (!gNeed()) return; if (DESK()) return jwForms();
   const M = JG.map;
   const base = r => `<section class="card base"><div class="bh"><b class="ja" lang="ja">${furiH(r.title)}</b><span><strong>${esc(r.name)}</strong> — ${rich(r.sub)}</span></div>
     ${M.why[r.name] ? `<p class="why">${rich(M.why[r.name])}</p>` : ''}<div class="forms">${r.items.map(([jp, ru, id]) => `<a href="#t-${id}"><span class="ja" lang="ja">${furiH(jp)}</span><small>${rich(ru)}</small></a>`).join('')}</div></section>`;
@@ -1142,6 +1431,7 @@ function mergeS(a, b){
   for (const [l, m] of Object.entries(b.mem || {})) { if (!obj(m)) continue; const x = (o.mem ??= {})[l] ??= {cards: {}, log: {}, start: m.start, perDay: m.perDay}; x.cards ??= {}; x.log ??= {};
     for (const [id, c] of Object.entries(m.cards || {})) { const y = x.cards[id]; if (!y || (c.last || 0) > (y.last || 0)) x.cards[id] = c; }
     for (const [d, g] of Object.entries(m.log || {})) { const y = x.log[d] || {n: 0, r: 0}; x.log[d] = {n: Math.max(y.n || 0, g.n || 0), r: Math.max(y.r || 0, g.r || 0)}; }
+    for (const [id, w] of Object.entries(m.own || {})) if (Math.abs(w) > Math.abs(x.own?.[id] || 0)) (x.own ??= {})[id] = w;   // «знаю» marked by hand: the later mark wins
     if (m.migrated) x.migrated = true; if (m.start && (!x.start || m.start < x.start)) x.start = m.start; }
   if ((b.tv || 0) >= 3) for (const [d, ls] of Object.entries(b.time || {})) for (const [l, ks] of Object.entries(ls || {})) { if (!obj(ks)) continue;
     const t = ((o.time ??= {})[d] ??= {})[l] ??= {}; if (!obj(t)) continue; for (const [k, v] of Object.entries(ks)) if (!(t[k] >= v)) t[k] = v; }
@@ -1152,7 +1442,7 @@ function mergeS(a, b){
   o.ts = {...ta}; for (const k in tb) if ((tb[k] || 0) > (ta[k] || 0)) o.ts[k] = tb[k];
   for (const [l, ds] of Object.entries(b.dd || {})) for (const [k, v] of Object.entries(ds || {})) { const x = (o.dd ??= {})[l] ??= {}; if (!x[k] || v < x[k]) x[k] = v; }
   if ((b.setAt || 0) > (a.setAt || 0)) { o.settings = {...o.settings, ...b.settings}; o.setAt = b.setAt; }
-  if (b.wsel && (b.wsel.at || 0) > (o.wsel?.at || 0)) o.wsel = b.wsel;
+  for (const k of ['wsel', 'wselJ']) if (b[k] && (b[k].at || 0) > (o[k]?.at || 0)) o[k] = b[k];
   for (const [c, n] of Object.entries(b.wr || {})) if ((b.wrT?.[c] || 0) > (o.wrT?.[c] || 0) || (o.wr?.[c] === undefined)) { (o.wr ??= {})[c] = n; (o.wrT ??= {})[c] = b.wrT?.[c] || 0; }   // each character's count: the newer one
   for (const [l, w] of Object.entries(b.wk || {})) if (!o.wk?.[l] || (w.at || 0) > (o.wk[l].at || 0)) (o.wk ??= {})[l] = w;   // Anki word numbers: the newer snapshot
   o.tv = Math.max(a.tv || 0, b.tv || 0); o.lang = a.lang;   // each device keeps the language it is on
@@ -1186,7 +1476,7 @@ async function stPush(){
 window.stSchedule = (ms = 800) => { if (!akCode || stApplying) return; stDirty = true; clearTimeout(stT); stT = setTimeout(() => { stT = null; stPush(); }, ms); };
 /* NO background redraw (asked many times, 4 Dec): synced or Anki data only mark the page stale; it is redrawn when the user
    opens another page (route draws from fresh data) or comes back to the tab. Never on a timer while the user looks at it. */
-let bgStale = false; const BOOT = Date.now(); const bgRedraw = () => { if (Date.now() - BOOT < 20000) { bgStale = false; stApplyNow(); } else bgStale = true; };   // the first data right after opening the page is drawn at once; later only marked
+let bgStale = false; const BOOT = Date.now(); const bgRedraw = () => { if (location.hash === '#lq') lqFit?.words?.(lqWords()); if (Date.now() - BOOT < 20000) { bgStale = false; stApplyNow(); } else bgStale = true; };   // the first data right after opening the page is drawn at once; later only marked
 function bgFlush(){ if (!bgStale) return; bgStale = false; stApplyNow(); }
 function stApply(){ bgRedraw(); }
 function stApplyNow(){ if (!busy && !SS && PLAN && /^#?(home|words.*|lessons)?$/.test(location.hash.replace('#', ''))) { stApplying = true; try { refresh(); } finally { stApplying = false; } } }
@@ -1411,7 +1701,7 @@ async function txFetch(lang, full){
   txDB.set('tx:' + lang, D).catch(() => {});
 }
 async function txLoad(mode){
-  if (TX.busy) return; TX.busy = true; TX.fresh = false; txStatus();
+  if (TX.busy) return; TX.busy = true; TX.quiet = mode === 'auto'; TX.fresh = false; txStatus();
   const l = S.lang;
   try {
     if (!TX.data[l]) { const c = await txDB.get('tx:' + l).catch(() => null); if (c?.v === 1) TX.data[l] = c; }
@@ -1534,7 +1824,7 @@ const sxWhen = dn => { const n = dn - dayNo(), d = dayDate(dn); return n < 45 ? 
 
 /* ---------- what he REMEMBERS: retention, stock, forgetting, load. Two groups that are never mixed: w = words, k = the kanji deck.
    Retention = the share of right answers among the real repetitions (type 1), the same as Anki's own «true retention»; strong = holds 21 days and more ---------- */
-const SXB = [[1, '1 день'], [3, '2–3'], [7, '4–7'], [14, '8–14'], [30, '15–30'], [60, '1–2 мес.'], [120, '2–4 мес.'], [1e9, 'дольше']];
+const SXB = [[1, '1 день'], [3, '2–3'], [7, '4–7'], [14, '8–14'], [30, '15–30'], [60, '1–2 мес'], [120, '2–4 мес'], [1e9, 'дольше']];
 function sxRev(P){ if (P.R) return P.R; const td = P.C.td, N = P.N, d0 = P.d0; return P.R = Object.fromEntries(['w', 'k'].map(g => { const cs = P.cs.filter(c => !!c.kan === (g === 'k')), z = () => new Float64Array(N), G = {cs, y0: z(), y1: z(), m0: z(), m1: z(), young: z(), strong: z(), ev: [], fc: new Array(31).fill(0), over: 0, today: 0};
   for (const c of cs) { let s = 0; for (const e of c.L) { const i = dayNo(e[0]) - d0; if (i < 0 || i >= N) continue; if (e[6] === 1) { const ok = e[1] > 1 ? 1 : 0; if (e[3] >= 21) { G.m0[i]++; G.m1[i] += ok; } else { G.y0[i]++; G.y1[i] += ok; } G.ev.push([i, e[3], ok, c]); } const n = e[2] >= 21 ? 2 : e[2] > 0 || s ? 1 : 0; if (n !== s) { if (s) G[s === 2 ? 'strong' : 'young'][i]--; if (n) G[n === 2 ? 'strong' : 'young'][i]++; s = n; } } const k = c.due - td; if (k < 0) G.over++; else if (!k) G.today++; else if (k <= 30) G.fc[k]++; }
   for (const k of ['young', 'strong']) for (let i = 1; i < N; i++) G[k][i] += G[k][i - 1]; return [g, G]; })); }
@@ -1552,9 +1842,14 @@ const SXD = {
   time(el, P){ const W = el.clientWidth, H = el.clientHeight, PR = 46, PB = 24, PT = 10, {wk, L} = sxBins(P), ks = SXC.map(c => c[0]).filter(k => !SX.iso || k === SX.iso), val = s => ks.reduce((a, k) => a + (s.c[k] || 0), 0) / 6e4, mx = Math.max(5, ...L.map(x => val(x.s))) * 1.04, y = v => (H - PB - PT) * v / mx, st = (W - PR) / L.length, bw = Math.min(24, Math.max(2, st * (st > 14 ? .6 : .72))), base = H - PB, hrs = mx > 130; let g = '', lx = -99;
     for (const t of sxTick(mx)) g += `<line class="gln" x1="0" x2="${W - PR}" y1="${f1(base - y(t))}" y2="${f1(base - y(t))}"/>${t ? `<text x="${W}" y="${f1(base - y(t) + 4)}" text-anchor="end">${hrs ? txN(t / 60, t % 60 ? 1 : 0) + ' ч' : t + ' мин'}</text>` : ''}`;
     L.forEach((x, i) => { const cx = st * (i + .5), X = cx - bw / 2, on = ks.filter(k => x.s.c[k] > 0); let yy = base, s = ''; on.forEach((k, j) => { const h = y(x.s.c[k] / 6e4), top = j === on.length - 1, gap = !top && h > 4 ? 1.5 : 0, r = top ? Math.min(4, bw / 2, h) : 0; s += `<path d="M${f1(X)} ${f1(yy)}V${f1(yy - h + gap + r)}Q${f1(X)} ${f1(yy - h + gap)} ${f1(X + r)} ${f1(yy - h + gap)}H${f1(X + bw - r)}Q${f1(X + bw)} ${f1(yy - h + gap)} ${f1(X + bw)} ${f1(yy - h + gap + r)}V${f1(yy)}Z" fill="var(--k-${k})"/>`; yy -= h; });
-      const d = dayDate(x.b), lb = wk ? (d.getDate() <= 7 ? d.toLocaleDateString('ru', {month: 'short'}).replace('.', '') : '') : (P.C.td - x.a) % (L.length > 45 ? 14 : 7) === 0 ? x.a === P.C.td ? 'сегодня' : txDay(x.a) : ''; if (lb && cx - lx > 46) { lx = cx; g += `<text x="${f1(Math.max(lb === 'сегодня' ? 0 : 16, Math.min(W - PR, cx)))}" y="${H - 5}" text-anchor="${lb === 'сегодня' ? 'end' : 'middle'}" ${lb === 'сегодня' ? `class="b" dx="${f1(bw / 2)}"` : ''}>${lb}</text>`; }
+      const d = dayDate(x.b), lb = wk ? (d.getDate() <= 7 ? d.toLocaleDateString('ru', {month: 'short'}).replace('.', '') : '') : (P.C.td - x.a) % (L.length > 45 ? 14 : L.length > 8 ? 7 : 1) === 0 ? x.a === P.C.td ? 'сегодня' : txDay(x.a) : ''; if (lb && cx - lx > 46) { lx = cx; g += `<text x="${f1(Math.max(lb === 'сегодня' ? 0 : 16, Math.min(W - PR, cx)))}" y="${H - 5}" text-anchor="${lb === 'сегодня' ? 'end' : 'middle'}" ${lb === 'сегодня' ? `class="b" dx="${f1(bw / 2)}"` : ''}>${lb}</text>`; }
       g += `<g class="bar" style="animation-delay:${Math.round(i / L.length * 380)}ms">${s}</g><rect class="ht" data-i="${i}" x="${f1(st * i)}" y="0" width="${f1(st)}" height="${base}" fill="transparent"/>`; });
     sxSvg(el, g, 'Время занятий по видам'); el.tip = i => { const x = L[i], s = x.s; return `<b>${x.a === x.b ? sxLD(x.a) : `${txDay(x.a)} – ${txDay(x.b)}`}</b>${ks.filter(k => s.c[k] >= 3e4).map(k => `<p><i style="background:var(--k-${k})"></i>${SXC.find(c => c[0] === k)[1]}<b>${sxS(sxTm(s.c[k]))}</b></p>`).join('') || '<p>занятий не было</p>'}${ks.filter(k => s.c[k] >= 3e4).length > 1 ? `<p>всего<b>${sxS(sxTm(s.ms))}</b></p>` : ''}`; }; },
+  /* how many words of which difficulty; the chosen word stands on the curve */
+  dens(el, P){ const W = el.clientWidth, H = el.clientHeight, PB = 26, PT = 26, n = 100, V = new Float64Array(n + 1), bw = .32; for (const c of P.cs) for (let i = Math.max(0, Math.floor((c.d - 1.2) * 10)); i <= Math.min(n, Math.ceil((c.d + 1.2) * 10)); i++) { const z = (i / 10 - c.d) / bw; V[i] += Math.exp(-z * z / 2); }
+    const mx = Math.max(...V), X = d => W * d / 10, Y = v => H - PB - (H - PB - PT) * Math.pow(v / mx, .62), d = [...V].map((v, i) => `${i ? 'L' : 'M'}${f1(X(i / 10))} ${f1(Y(v))}`).join(''), bot = H - PB, hx = X(SXH), K = `<linearGradient id="ID" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${W}" y2="0"><stop offset="0" stop-color="var(--ink)" stop-opacity="A0"/><stop offset=".42" stop-color="var(--ink)" stop-opacity="A1"/><stop offset=".56" stop-color="var(--k-back)" stop-opacity="A2"/><stop offset=".78" stop-color="var(--bad)" stop-opacity="A3"/></linearGradient>`; SX.dv = {X, Y, V};
+    sxSvg(el, `<defs>${K.replace('ID', 'sxgc').replace('A0', '.1').replace('A1', '.13').replace('A2', '.34').replace('A3', '.5')}${K.replace('ID', 'sxgd').replace('A0', '1').replace('A1', '1').replace('A2', '1').replace('A3', '1')}</defs><path class="fade" d="${d}L${W} ${bot}L0 ${bot}Z" fill="url(#sxgc)"/><path class="draw" pathLength="1" d="${d}" fill="none" stroke="url(#sxgd)" stroke-width="2.6" stroke-linejoin="round"/><line class="gln" x1="0" x2="${W}" y1="${bot}" y2="${bot}"/><line x1="${f1(hx)}" x2="${f1(hx)}" y1="${f1(Y(V[50]) - 30)}" y2="${bot}" stroke="var(--mute)" stroke-dasharray="2 5"/><text x="${f1(hx + 9)}" y="${f1(Y(V[50]) - 22)}">отсюда трудные</text>${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(v => `<text class="${v === 5 ? 'b' : ''}" x="${f1(X(v))}" y="${H - 5}" text-anchor="${v ? v === 10 ? 'end' : 'middle' : 'start'}">${v}</text>`).join('')}<g class="cr" style="display:none"><line y1="${PT}" y2="${bot}" stroke="var(--ink)" stroke-width="1"/></g><g class="me"></g><rect class="hx" x="0" y="0" width="${W}" height="${bot}" fill="transparent"/>`, 'Сколько слов какой сложности');
+    el.at = x => { const v = Math.max(0, Math.min(9, Math.floor(x / W * 10))), m = P.cs.filter(c => c.d >= v && (c.d < v + 1 || v === 9)).length, cr = $('.cr', el); cr.style.display = ''; cr.firstChild.setAttribute('transform', `translate(${f1(x)} 0)`); return `<b>от ${v} до ${v + 1}</b><p>${sxW(m)}<b>${txN(m)}</b></p><p>из всех<b>${txN(m / Math.max(1, P.cs.length) * 100)}%</b></p>`; }; sxDot(); },
   /* after how many days a hard word falls out */
   fall(el, P){ const W = el.clientWidth, H = el.clientHeight, B = SX.fb, PB = 22, PT = 20, mx = Math.max(1, ...B.map(b => b[2])), st = W / B.length, bw = Math.min(30, st * .62), all = Math.max(1, B.reduce((a, b) => a + b[2], 0)); sxSvg(el, B.map((b, i) => { const h = Math.max(3, (H - PB - PT) * b[2] / mx), x = st * (i + .5), top = b[2] === mx; return `<g class="bar" style="animation-delay:${i * 50}ms"><rect x="${f1(x - bw / 2)}" y="${f1(H - PB - h)}" width="${f1(bw)}" height="${f1(h)}" rx="${f1(Math.min(8, h / 2))}" fill="${top ? 'var(--k-back)' : 'color-mix(in srgb,var(--ink) 20%,transparent)'}"/></g>${top ? `<text class="b" x="${f1(x)}" y="${f1(H - PB - h - 7)}" text-anchor="middle">${txN(b[2] / all * 100)}%</text>` : ''}<text x="${f1(x)}" y="${H - 5}" text-anchor="middle">${b[0]}</text><rect class="ht" data-i="${i}" x="${f1(st * i)}" y="0" width="${f1(st)}" height="${H}" fill="transparent"/>`; }).join(''), 'Через сколько дней выпадают трудные слова'); el.tip = i => `<b>${B[i][1]}</b><p>выпало<b>${txN(B[i][2])} ${pl(B[i][2], 'раз', 'раза', 'раз')}</b></p>`; },
   /* which share of the started words was hard, week by week */
@@ -1565,7 +1860,7 @@ const SXD = {
     sxSvg(el, `<line class="gln" x1="0" x2="${W}" y1="${H - PB}" y2="${H - PB}"/><path d="${f}" stroke="var(--bad)" stroke-width="2" fill="none"/><path d="${d}" fill="none" stroke="var(--ink)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>${dots}<circle cx="${W - 6}" cy="${f1(y)}" r="4.5" fill="var(--ink)" stroke="var(--c1)" stroke-width="2"/>${mv ? `<text class="b" x="${f1(Math.max(0, Math.min(W - 62, hxx)))}" y="${f1(Y(mv) - 8)}">${sxS(sxFor(mv))}</text>` : ''}<text x="0" y="${H - 3}">${txDay(dayNo(a))}</text><text x="${W}" y="${H - 3}" text-anchor="end">сегодня</text>`, 'Путь слова'); }
 };
 const sxPaint = one => { const P = SX.P; if (!P) return; $$('.sx .ch').forEach(el => { if (one && el.dataset.c !== one || !el.clientWidth) return; el.tip = el.at = null; SXD[el.dataset.c]?.(el, P); }); };
-const sxDot = () => { const g = $('.sx .me'), c = SX.sel, v = SX.dv; if (!g || !v) return; if (!c) return void (g.innerHTML = ''); const x = v.X(c.d), y = v.Y(v.V[Math.round(c.d * 10)] || 0), w = c.w.length > 14 ? c.w.slice(0, 13) + '…' : c.w; g.innerHTML = `<circle cx="${f1(x)}" cy="${f1(y)}" r="7" fill="${sxLv(c.d)[1]}" stroke="var(--c1)" stroke-width="3"/><text class="b" x="${f1(x)}" y="${f1(y - 16)}" text-anchor="${c.d > 9 ? 'end' : c.d < 1 ? 'start' : 'middle'}" style="font-size:14px;paint-order:stroke;stroke:var(--c1);stroke-width:5px;stroke-linejoin:round">${esc(w)}</text>`; };
+const sxDot = () => { const g = $('.sx .me'), c = SX.sel, v = SX.dv; if (!g || !v) return; if (!c) return void (g.innerHTML = ''); const x = v.X(c.d), y = v.Y(v.V[Math.round(c.d * 10)] || 0), w = c.w.length > 14 ? c.w.slice(0, 13) + '…' : c.w; g.innerHTML = `<circle cx="${f1(x)}" cy="${f1(y)}" r="7" fill="${sxLv(c.d)[1]}" stroke="var(--c1)" stroke-width="3"/><text class="b" x="${f1(x + (c.d > 9 ? 6 : 0))}" y="${f1(y - 24)}" text-anchor="${c.d > 9 ? 'end' : c.d < 1 ? 'start' : 'middle'}" style="font-size:14px;paint-order:stroke;stroke:var(--c1);stroke-width:5px;stroke-linejoin:round">${esc(w)}</text>`; };
 
 
 /* ---------- the charts of the language ---------- */
@@ -1583,11 +1878,11 @@ Object.assign(SXD, {
   path(el, P){ const G = P.G, W = el.clientWidth, H = el.clientHeight, PB = 46, PT = 30, L = G.LV, n = L.length, sg = W / n, ix = L.indexOf(G.cur), me = (ix + G.cur.p) / n, q = u => .07 + .84 * Math.pow(u, 1.25) + .03 * Math.sin(u * 12.5 + .8), X = u => W * u, Y = u => H - PB - (H - PB - PT) * q(u), line = (a, b) => { const o = [], k = Math.max(2, Math.ceil((b - a) * W / 5)); for (let i = 0; i <= k; i++) { const u = a + (b - a) * i / k; o.push(`${i ? 'L' : 'M'}${f1(X(u))} ${f1(Y(u))}`); } return o.join(''); }, bot = H - PB, mx = X(me), my = Y(me), flip = mx > W - 150;
     sxSvg(el, `<defs><linearGradient id="sxp1" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="var(--ink)" stop-opacity=".55"/><stop offset="1" stop-color="var(--ink)"/></linearGradient><linearGradient id="sxp2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--ink)" stop-opacity=".1"/><stop offset="1" stop-color="var(--ink)" stop-opacity=".03"/></linearGradient></defs>
       <path d="${line(me, 1)}L${W} ${bot}L${f1(mx)} ${bot}Z" fill="url(#sxp2)"/><path d="${line(me, 1)}" fill="none" stroke="var(--mute)" stroke-width="1.6" stroke-dasharray="1 6" stroke-linecap="round"/><path class="fade" d="${line(0, me)}L${f1(mx)} ${bot}L0 ${bot}Z" fill="url(#sxp1)"/>
-      ${L.map((x, i) => `${i ? `<line x1="${f1(sg * i)}" x2="${f1(sg * i)}" y1="${f1(Y(i / n))}" y2="${H - 2}" stroke="${sxInk(12)}"/>` : ''}${sxT(sg * i + (i ? 10 : 0), H - 22, x.name, 'start', SXN + (i > ix ? ';fill:var(--mute)' : ''))}${sxT(sg * i + (i ? 10 : 0), H - 5, x.on != null ? 'с ' + txDay(x.on) + ' позади' : x === G.cur ? txN(x.p * 100) + '%, до конца ' + txN(x.b - G.n) : x.eta != null && sxWhen(x.eta) !== 'не скоро' ? '≈ ' + sxWhen(x.eta) : txN(x.n) + ' ' + sxW(x.n))}<rect class="ht" data-i="${i}" x="${f1(sg * i)}" y="0" width="${f1(sg)}" height="${H}" fill="transparent"/>`).join('')}
+      ${L.map((x, i) => `${i ? `<line x1="${f1(sg * i)}" x2="${f1(sg * i)}" y1="${f1(Y(i / n))}" y2="${H - 2}" stroke="${sxInk(12)}"/>` : ''}${sxT(sg * i + (i ? 10 : 0), H - 22, x.name, 'start', SXN + (i > ix ? ';fill:var(--mute)' : ''))}${sxT(sg * i + (i ? 10 : 0), H - 5, x.on != null ? 'с ' + txDay(x.on) + ' позади' : x === G.cur ? (sg < 125 ? '' : txN(x.p * 100) + '%, ') + 'до конца ' + txN(x.b - G.n) : x.eta != null && sxWhen(x.eta) !== 'не скоро' ? '≈ ' + sxWhen(x.eta) : txN(x.n) + ' ' + sxW(x.n))}<rect class="ht" data-i="${i}" x="${f1(sg * i)}" y="0" width="${f1(sg)}" height="${H}" fill="transparent"/>`).join('')}
       <line x1="${f1(mx)}" x2="${f1(mx)}" y1="${f1(my)}" y2="${bot}" stroke="var(--c1)" stroke-width="2"/><circle cx="${f1(mx)}" cy="${f1(my)}" r="15" fill="var(--ink)" fill-opacity=".13"/><circle cx="${f1(mx)}" cy="${f1(my)}" r="7" fill="var(--ink)" stroke="var(--c1)" stroke-width="3"/>${sxT(mx + (flip ? -4 : 0), my - 38, txN(G.n), flip ? 'end' : ix ? 'middle' : 'start', 'font:800 20px var(--display);letter-spacing:-.05em;fill:var(--ink)')}${sxT(mx + (flip ? -4 : 0), my - 22, sxW(G.n), flip ? 'end' : ix ? 'middle' : 'start')}`, 'Путь по уровням');
     el.tip = i => { const x = L[i]; return `<b>${x.name}</b><p>слов в уровне<b>${txN(x.n)}</b></p><p>уже знаю<b>${txN(x.p * x.n)}</b></p>${x.on != null ? `<p>пройден<b>${sxLD(x.on)}</b></p>` : `<p>в этом темпе<b>${x.eta != null ? sxWhen(x.eta) : '—'}</b></p>`}`; }; },
   /* how far along the great list of characters */
-  ladder(el, P){ const W = el.clientWidth, H = el.clientHeight, G = P.G, L = G.lang === 'ja' ? [['N5', 80], ['N4', 250], ['N3', 620], ['N2', 1000], ['дзёё', 2136]] : [['1', 300], ['2', 600], ['3', 900], ['4', 1200], ['5', 1500], ['6', 1800], ['7–9', 3000]], b = G.C.filter(x => x.fl != null).length, a = G.lang === 'ja' ? b : G.kK, n = L.length, X = v => { let p = 0; for (let i = 0; i < n; i++) { const [, e] = L[i], s = i ? L[i - 1][1] : 0; if (v <= e) return W * (i + (v - s) / (e - s)) / n; } return W; }, y = H - 42, h = Math.min(130, H - 52);
+  ladder(el, P){ const W = el.clientWidth, H = el.clientHeight, G = P.G, L = G.lang === 'ja' ? [['N5', 80], ['N4', 250], ['N3', 620], ['N2', 1000], ['дзёё', 2136]] : [['1', 300], ['2', 600], ['3', 900], ['4', 1200], ['5', 1500], ['6', 1800], ['7–9', 3000]], b = G.lang === 'ja' ? G.kL : G.C.filter(x => x.fl != null).length, a = G.kK, n = L.length, X = v => { let p = 0; for (let i = 0; i < n; i++) { const [, e] = L[i], s = i ? L[i - 1][1] : 0; if (v <= e) return W * (i + (v - s) / (e - s)) / n; } return W; }, y = H - 42, h = Math.min(130, H - 52);
     sxSvg(el, `<defs><clipPath id="sxlc"><rect x="0" y="${f1(y - h)}" width="${W}" height="${h}" rx="${f1(Math.min(16, h / 2.4))}"/></clipPath><pattern id="sxlp" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(28)"><rect width="3" height="7" fill="var(--k-kan)" fill-opacity=".45"/></pattern></defs><g clip-path="url(#sxlc)"><rect x="0" y="${f1(y - h)}" width="${W}" height="${h}" fill="${sxInk(7)}"/>${b > a ? `<rect x="0" y="${f1(y - h)}" width="${f1(X(b))}" height="${h}" fill="url(#sxlp)"/>` : ''}<rect class="xgr" x="0" y="${f1(y - h)}" width="${f1(X(a))}" height="${h}" fill="var(--k-kan)"/>${L.slice(0, -1).map((x, i) => `<line x1="${f1(W * (i + 1) / n)}" x2="${f1(W * (i + 1) / n)}" y1="${f1(y - h)}" y2="${f1(y)}" stroke="var(--c1)" stroke-width="2"/>`).join('')}</g>${L.map(([t, v], i) => sxT(W * (i + 1) / n - 2, y + 19, t, 'end', 'font:800 13px var(--display);letter-spacing:-.03em;fill:' + ((b > a ? b : a) >= v ? 'var(--ink)' : 'var(--mute)')) + sxT(W * (i + 1) / n - 2, y + 35, txN(v), 'end')).join('')}`, 'Сколько знаков из большого списка'); },
   /* grammar: the way to the last day of the plan. Solid = passed, dashed = what is needed */
   gplan(el, P){ const o = SX.gp, W = el.clientWidth, H = el.clientHeight, PB = 18, PT = 24, a0 = o.a, b0 = Math.max(o.end, P.C.td + 1), X = d => 3 + (W - 9) * (d - a0) / (b0 - a0), Y = v => H - PB - (H - PB - PT) * v / Math.max(1, o.all), bot = H - PB, td = P.C.td; let d = '', v = 0; for (let i = a0; i <= td; i++) { v = sxIn(P.G.gd, 0, i); d += `${i > a0 ? 'L' : 'M'}${f1(X(i))} ${f1(Y(v))}`; } const x = X(td), y = Y(v), g = 'var(--k-gram)'; sxSvg(el, `<path d="M${f1(x)} ${f1(y)}L${f1(X(b0))} ${f1(Y(o.all))}L${f1(X(b0))} ${bot}L${f1(x)} ${bot}Z" fill="${g}" fill-opacity=".09"/><line class="gln" x1="0" x2="${W}" y1="${bot}" y2="${bot}"/><path d="M${f1(x)} ${f1(y)}L${f1(X(b0))} ${f1(Y(o.all))}" stroke="${g}" stroke-width="2.2" stroke-dasharray="1 6" stroke-linecap="round" fill="none"/>${v ? `<path class="fade" d="${d}L${f1(x)} ${bot}L${f1(X(a0))} ${bot}Z" fill="${g}" fill-opacity=".24"/>` : ''}<path class="draw" pathLength="1" d="${d}" fill="none" stroke="${g}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${f1(x)}" cy="${f1(y)}" r="6" fill="${g}" stroke="var(--c1)" stroke-width="2.5"/><circle cx="${f1(X(b0))}" cy="${f1(Y(o.all))}" r="4.5" fill="var(--c1)" stroke="${g}" stroke-width="2.4"/>${sxT(x, H - 3, 'сегодня', x < 40 ? 'start' : 'middle', '', 'b')}${sxT(W, H - 3, txDay(b0), 'end')}${sxT(W, Y(o.all) - 11, txN(o.all) + ' ' + pl(o.all, 'тема', 'темы', 'тем'), 'end', 'font-weight:800;fill:var(--ink)')}`, 'Грамматика до последнего дня плана'); },
@@ -1596,9 +1891,9 @@ Object.assign(SXD, {
   /* retention by days: SX.re = {a: first day index, L: [{n, c, v: [per cent or null]}], all: average of the whole history} */
   ret(el, P){ const o = SX.re, W = el.clientWidth, H = el.clientHeight, PR = 48, PB = 22, PT = 12, n = o.L[0].v.length, V = o.L.flatMap(l => l.v).filter(v => v != null); if (!V.length) return void (el.innerHTML = '<p class="s" style="margin:auto">За это время повторений почти не было.</p>'); const lo = Math.max(0, Math.min(80, Math.floor((Math.min(...V) - 3) / 10) * 10)), X = i => (W - PR) * i / Math.max(1, n - 1), Y = v => H - PB - (H - PB - PT) * (v - lo) / (100 - lo), bot = H - PB; let g = '', lx = -99;
     for (let v = lo; v <= 100; v += 100 - lo > 50 ? 20 : 10) g += `<line class="gln" x1="0" x2="${W - PR}" y1="${f1(Y(v))}" y2="${f1(Y(v))}"/>${sxT(W, Y(v) + 4, v + '%', 'end')}`;
-    for (let i = 0; i < n; i++) { const D = dayDate(P.d0 + o.a + i), last = i === n - 1; if (!last && (n > 120 ? D.getDate() !== 1 : (n - 1 - i) % (n > 45 ? 14 : 7))) continue; const x = X(i); if (!last && (x - lx < 52 || x > W - PR - 60)) continue; lx = x; g += sxT(last ? W - PR : Math.max(x, 0), H - 4, last ? 'сегодня' : n > 120 ? D.toLocaleDateString('ru', {month: 'short'}).replace('.', '') : txDay(P.d0 + o.a + i), last ? 'end' : i && x > 20 ? 'middle' : 'start', '', last ? 'b' : ''); }
+    for (let i = 0; i < n; i++) { const D = dayDate(P.d0 + o.a + i), last = i === n - 1; if (!last && (n > 120 ? D.getDate() !== 1 : (n - 1 - i) % (n > 45 ? 14 : n > 8 ? 7 : X(1) - X(0) < 62 ? 2 : 1))) continue; const x = X(i); if (!last && (x - lx < 52 || x > W - PR - 60)) continue; lx = x; g += sxT(last ? W - PR : Math.max(x, 0), H - 4, last ? 'сегодня' : n > 120 ? D.toLocaleDateString('ru', {month: 'short'}).replace('.', '') : txDay(P.d0 + o.a + i), last ? 'end' : i && x > 20 ? 'middle' : 'start', '', last ? 'b' : ''); }
     const seg = l => { const S = []; let c = null; l.v.forEach((v, i) => { if (v == null) return void (c = null); if (!c) S.push(c = []); c.push([X(i), Y(v)]); }); return S; }, pd = s => s.map((p, i) => `${i ? 'L' : 'M'}${f1(p[0])} ${f1(p[1])}`).join('');
-    sxSvg(el, `<defs><linearGradient id="sxrt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${o.L[0].c}" stop-opacity=".2"/><stop offset="1" stop-color="${o.L[0].c}" stop-opacity="0"/></linearGradient></defs>${g}${o.all != null && o.all > lo ? `<line x1="0" x2="${W - PR}" y1="${f1(Y(o.all))}" y2="${f1(Y(o.all))}" stroke="var(--mute)" stroke-dasharray="2 5"/>` : ''}${seg(o.L[0]).map(s => `<path class="fade" d="${pd(s)}L${f1(s[s.length - 1][0])} ${bot}L${f1(s[0][0])} ${bot}Z" fill="url(#sxrt)"/>`).join('')}${o.L.slice().reverse().map(l => seg(l).map(s => s.length < 2 ? `<circle cx="${f1(s[0][0])}" cy="${f1(s[0][1])}" r="2.5" fill="${l.c}"/>` : `<path class="draw" pathLength="1" d="${pd(s)}" fill="none" stroke="${l.c}" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>`).join('') + (l.v[n - 1] != null ? `<circle cx="${f1(X(n - 1))}" cy="${f1(Y(l.v[n - 1]))}" r="5" fill="${l.c}" stroke="var(--c1)" stroke-width="2"/>` : '')).join('')}<g class="cr" style="display:none"><line y1="${PT}" y2="${bot}" stroke="var(--ink)" stroke-width="1"/>${o.L.map(l => `<circle r="4.5" fill="${l.c}" stroke="var(--c1)" stroke-width="2"/>`).join('')}</g><rect class="hx" x="0" y="0" width="${W - PR}" height="${bot}" fill="transparent"/>`, 'Удержание по дням');
+    sxSvg(el, `<defs><linearGradient id="sxrt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${o.L[0].c}" stop-opacity=".2"/><stop offset="1" stop-color="${o.L[0].c}" stop-opacity="0"/></linearGradient></defs>${g}${o.all != null && o.all > lo ? `<line x1="0" x2="${W - PR}" y1="${f1(Y(o.all))}" y2="${f1(Y(o.all))}" stroke="var(--mute)" stroke-dasharray="2 5"/>` : ''}${[seg(o.L[0]).flat()].map(s => `<path class="fade" d="${pd(s)}L${f1(s[s.length - 1]?.[0] ?? 0)} ${bot}L${f1(s[0]?.[0] ?? 0)} ${bot}Z" fill="url(#sxrt)"/>`).join('')}${o.L.slice().reverse().map(l => seg(l).slice(1).map((s, i) => { const a = seg(l)[i].at(-1), b = s[0]; return `<path class="fade" d="M${f1(a[0])} ${f1(a[1])}L${f1(b[0])} ${f1(b[1])}" fill="none" stroke="${l.c}" stroke-opacity=".5" stroke-width="2.4" stroke-dasharray=".1 7" stroke-linecap="round"/>`; }).join('') + seg(l).map(s => s.length < 2 ? `<circle cx="${f1(s[0][0])}" cy="${f1(s[0][1])}" r="2.5" fill="${l.c}"/>` : `<path class="draw" pathLength="1" d="${pd(s)}" fill="none" stroke="${l.c}" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>`).join('') + (l.v[n - 1] != null ? `<circle cx="${f1(X(n - 1))}" cy="${f1(Y(l.v[n - 1]))}" r="5" fill="${l.c}" stroke="var(--c1)" stroke-width="2"/>` : '')).join('')}<g class="cr" style="display:none"><line y1="${PT}" y2="${bot}" stroke="var(--ink)" stroke-width="1"/>${o.L.map(l => `<circle r="4.5" fill="${l.c}" stroke="var(--c1)" stroke-width="2"/>`).join('')}</g><rect class="hx" x="0" y="0" width="${W - PR}" height="${bot}" fill="transparent"/>`, 'Удержание по дням');
     el.at = x => { const i = Math.max(0, Math.min(n - 1, Math.round(x / (W - PR) * (n - 1)))), cr = $('.cr', el); cr.style.display = ''; cr.children[0].setAttribute('transform', `translate(${f1(X(i))} 0)`); o.L.forEach((l, k) => { const e = cr.children[k + 1]; e.style.display = l.v[i] == null ? 'none' : ''; if (l.v[i] != null) e.setAttribute('transform', `translate(${f1(X(i))} ${f1(Y(l.v[i]))})`); }); return `<b>${sxLD(P.d0 + o.a + i)}</b>${o.L.map(l => `<p><i style="background:${l.c}"></i>${l.n}<b>${l.v[i] == null ? '—' : txN(l.v[i]) + '%'}</b></p>`).join('')}`; }; },
   /* the day as a dial: the longer the ray, the better he remembers at that hour. Hours with few answers stay dots */
   clock(el, P){ const W = el.clientWidth, H = el.clientHeight, c = SX.hr, cx = W / 2, cy = H / 2, R1 = Math.min(W, H) / 2 - 15, R0 = R1 * .3, lo = Math.max(0, Math.floor(((c.wp ?? 60) - 14) / 10) * 10), q = (r, h) => { const a = h / 12 * Math.PI - Math.PI / 2; return `${f1(cx + r * Math.cos(a))} ${f1(cy + r * Math.sin(a))}`; }, w = R0 * .24;
@@ -1616,7 +1911,7 @@ Object.assign(SXD, {
   /* retention lesson by lesson. SX.ls = {c, L: [{n, name, p, q, on, all}]} */
   less(el, P){ const {c, L} = SX.ls, W = el.clientWidth, H = el.clientHeight, PB = 18, PT = 17, K = L.filter(x => x.p != null).map(x => x.p).sort((a, b) => a - b), bad = K[Math.min(2, K.length - 1)], lo = Math.max(0, Math.min(50, Math.floor(((K[0] ?? 50) - 8) / 10) * 10)), st = W / L.length, bw = Math.min(30, st * .72), h = H - PB - PT, r = Math.min(7, bw / 2.5), num = st > 23; sxSvg(el, `<defs>${L.map((x, i) => `<clipPath id="sxl${i}"><rect x="${f1(st * (i + .5) - bw / 2)}" y="${PT}" width="${f1(bw)}" height="${f1(h)}" rx="${f1(r)}"/></clipPath>`).join('')}</defs>` + L.map((x, i) => { const X = st * (i + .5) - bw / 2, w = K.length > 5 && x.p != null && x.p <= bad, q = x.p == null ? 0 : Math.max(3, h * (x.p - lo) / (100 - lo)); return `<g clip-path="url(#sxl${i})"><rect x="${f1(X)}" y="${PT}" width="${f1(bw)}" height="${f1(h)}" fill="${sxInk(7)}"/>${q ? `<g class="bar" style="animation-delay:${i * 14}ms"><rect x="${f1(X)}" y="${f1(PT + h - q)}" width="${f1(bw)}" height="${f1(q)}" fill="${w ? 'var(--k-back)' : c}"/></g>` : ''}</g>${x.p != null && (num || w) ? sxT(X + bw / 2, 11, txN(x.p), 'middle', `font-weight:800;fill:${w ? 'var(--k-back)' : 'var(--ink)'}`) : ''}${sxT(X + bw / 2, H - 3, x.n, 'middle')}<rect class="ht" data-i="${i}" x="${f1(st * i)}" y="0" width="${f1(st)}" height="${H}" fill="transparent"/>`; }).join(''), 'Удержание по урокам'); el.tip = i => { const x = L[i]; return `<b>${x.n}${x.name ? ' · ' + esc(x.name) : ''}</b><p>удержание<b>${x.p == null ? '—' : txN(x.p) + '%'}</b></p><p>повторений<b>${txN(x.q)}</b></p><p>знаю<b>${x.on} из ${x.all}</b></p>`; }; },
   /* answers day by day: right below, wrong on top */
-  answ(el, P){ const W = el.clientWidth, H = el.clientHeight, {wk, L} = sxBins(P), v = L.map(x => { let n = 0, bad = 0; for (let d = x.a; d <= x.b; d++) { const q = P.days[d - P.d0]; if (q) { n += q.n; bad += q.bad || 0; } } return {n, bad}; }), PB = 20, PT = 16, mx = Math.max(5, ...v.map(x => x.n)), st = W / L.length, bw = Math.min(20, Math.max(2, st * .66)), hi = v.reduce((a, x, i) => x.n > v[a].n ? i : a, 0), Y = n => (H - PB - PT) * n / mx; let lx = -99; sxSvg(el, `<line class="gln" x1="0" x2="${W}" y1="${H - PB}" y2="${H - PB}"/>` + v.map((x, i) => { const X = st * (i + .5) - bw / 2, a = Y(x.n - x.bad), b = Y(x.bad), last = i === L.length - 1, d = dayDate(L[i].b), lb = last ? 'сегодня' : wk ? (d.getDate() <= 7 ? d.toLocaleDateString('ru', {month: 'short'}).replace('.', '') : '') : (P.C.td - L[i].a) % (L.length > 45 ? 14 : 7) === 0 ? txDay(L[i].a) : ''; let t = ''; if (lb && (last || X - lx > 46 && X < W - 90)) { lx = X; t = sxT(last ? W : Math.max(14, X + bw / 2), H - 4, lb, last ? 'end' : 'middle', '', last ? 'b' : ''); } return `<g class="bar" style="animation-delay:${Math.round(i / L.length * 380)}ms">${x.n - x.bad ? `<rect x="${f1(X)}" y="${f1(H - PB - a)}" width="${f1(bw)}" height="${f1(Math.max(1.5, a - .5))}" rx="${f1(Math.min(3, a / 2, bw / 2))}" fill="var(--ink)"/>` : ''}${x.bad ? `<rect x="${f1(X)}" y="${f1(H - PB - a - b)}" width="${f1(bw)}" height="${f1(Math.max(1.5, b - 1))}" rx="${f1(Math.min(3, b / 2, bw / 2))}" fill="var(--bad)"/>` : ''}</g>${i === hi && x.n ? sxT(X + bw / 2, H - PB - a - b - 6, txN(x.n), 'middle', '', 'b') : ''}${t}<rect class="ht" data-i="${i}" x="${f1(st * i)}" y="0" width="${f1(st)}" height="${H}" fill="transparent"/>`; }).join(''), 'Ответы по дням'); el.tip = i => `<b>${L[i].a === L[i].b ? sxLD(L[i].a) : `${txDay(L[i].a)} – ${txDay(L[i].b)}`}</b><p>ответов<b>${txN(v[i].n)}</b></p><p>ошибок<b>${txN(v[i].bad)}</b></p>`; }
+  answ(el, P){ const W = el.clientWidth, H = el.clientHeight, {wk, L} = sxBins(P), v = L.map(x => { let n = 0, bad = 0; for (let d = x.a; d <= x.b; d++) { const q = P.days[d - P.d0]; if (q) { n += q.n; bad += q.bad || 0; } } return {n, bad}; }), PB = 20, PT = 16, mx = Math.max(5, ...v.map(x => x.n)), st = W / L.length, bw = Math.min(20, Math.max(2, st * .66)), hi = v.reduce((a, x, i) => x.n > v[a].n ? i : a, 0), Y = n => (H - PB - PT) * n / mx; let lx = -99; sxSvg(el, `<line class="gln" x1="0" x2="${W}" y1="${H - PB}" y2="${H - PB}"/>` + v.map((x, i) => { const X = st * (i + .5) - bw / 2, a = Y(x.n - x.bad), b = Y(x.bad), last = i === L.length - 1, d = dayDate(L[i].b), lb = last ? 'сегодня' : wk ? (d.getDate() <= 7 ? d.toLocaleDateString('ru', {month: 'short'}).replace('.', '') : '') : (P.C.td - L[i].a) % (L.length > 45 ? 14 : L.length > 8 ? 7 : 1) === 0 ? txDay(L[i].a) : ''; let t = ''; if (lb && (last || X - lx > 46 && X < W - 90)) { lx = X; t = sxT(last ? W : Math.max(14, X + bw / 2), H - 4, lb, last ? 'end' : 'middle', '', last ? 'b' : ''); } return `<g class="bar" style="animation-delay:${Math.round(i / L.length * 380)}ms">${x.n - x.bad ? `<rect x="${f1(X)}" y="${f1(H - PB - a)}" width="${f1(bw)}" height="${f1(Math.max(1.5, a - .5))}" rx="${f1(Math.min(3, a / 2, bw / 2))}" fill="var(--ink)"/>` : ''}${x.bad ? `<rect x="${f1(X)}" y="${f1(H - PB - a - b)}" width="${f1(bw)}" height="${f1(Math.max(1.5, b - 1))}" rx="${f1(Math.min(3, b / 2, bw / 2))}" fill="var(--bad)"/>` : ''}</g>${i === hi && x.n ? sxT(X + bw / 2, H - PB - a - b - 6, txN(x.n), 'middle', '', 'b') : ''}${t}<rect class="ht" data-i="${i}" x="${f1(st * i)}" y="0" width="${f1(st)}" height="${H}" fill="transparent"/>`; }).join(''), 'Ответы по дням'); el.tip = i => `<b>${L[i].a === L[i].b ? sxLD(L[i].a) : `${txDay(L[i].a)} – ${txDay(L[i].b)}`}</b><p>ответов<b>${txN(v[i].n)}</b></p><p>ошибок<b>${txN(v[i].bad)}</b></p>`; }
 });
 Object.assign(SXD, {
   /* the melody of a word: Chinese tones, Japanese accent. SX.tn = [{n: name, p, q, on, d: points or path}] */
@@ -1631,18 +1926,18 @@ Object.assign(SXD, {
   /* kinds of words: how well each is remembered, the dashed line = the average. SX.kn = {avg, L} */
   kinds(el, P){ const {avg, L} = SX.kn, W = el.clientWidth, H = el.clientHeight, n = L.length, LW = 158, RW = 66, w = W - LW - RW, st = H / n, bh = Math.min(16, st * .44), K = L.filter(x => x.p != null), lo = Math.min(...K.map(x => x.p)); sxSvg(el, L.map((x, i) => { const y = st * (i + .5), bad = K.length > 2 && x.p === lo; return `${sxT(0, y + 4.5, x.k, 'start', 'font-size:13px;font-weight:700;fill:var(--ink)')}<rect x="${LW}" y="${f1(y - bh / 2)}" width="${f1(w)}" height="${f1(bh)}" rx="${f1(bh / 2)}" fill="${sxInk(8)}"/>${x.p == null ? '' : `<rect class="xgr" style="transform-origin:${LW}px 0" x="${LW}" y="${f1(y - bh / 2)}" width="${f1(Math.max(bh, w * x.p / 100))}" height="${f1(bh)}" rx="${f1(bh / 2)}" fill="${bad ? 'var(--k-back)' : 'var(--ink)'}"/>`}${sxT(W, y + 5.5, x.p == null ? '—' : txN(x.p) + '%', 'end', `font:800 16px var(--display);letter-spacing:-.05em;fill:${bad ? 'var(--k-back)' : 'var(--ink)'}`)}<rect class="ht" data-i="${i}" x="0" y="${f1(st * i)}" width="${W}" height="${f1(st)}" fill="transparent"/>`; }).join('') + (avg == null ? '' : `<line x1="${f1(LW + w * avg / 100)}" x2="${f1(LW + w * avg / 100)}" y1="0" y2="${H}" stroke="var(--c1)" stroke-width="3"/><line x1="${f1(LW + w * avg / 100)}" x2="${f1(LW + w * avg / 100)}" y1="0" y2="${H}" stroke="var(--mute)" stroke-dasharray="2 4"/>`), 'Виды слов'); el.tip = i => sxGT(L[i]); },
   /* better or worse than his average: to the left = forgotten more often. SX.lo = {avg, L} */
-  loll(el, P){ const {avg, L} = SX.lo, W = el.clientWidth, H = el.clientHeight, n = L.length, LW = 122, st = (H - 4) / n, K = L.filter(x => x.p != null); if (avg == null || !K.length) return void (el.innerHTML = '<p class="s" style="margin:auto">Пока мало повторений.</p>'); const mx = Math.max(4, ...K.map(x => Math.abs(x.p - avg))), cx = LW + (W - LW) / 2, hw = (W - LW) / 2 - 46; sxSvg(el, `<line class="gln" x1="${f1(cx)}" x2="${f1(cx)}" y1="0" y2="${H}"/>` + L.map((x, i) => { const y = st * (i + .5) + 2, d = x.p == null ? 0 : x.p - avg, X = cx + hw * d / mx, c = d < -.5 ? 'var(--k-back)' : 'var(--ink)'; return `${sxT(0, y + 4.5, x.k, 'start', 'font-size:12.5px;font-weight:700;fill:var(--ink)')}${x.p == null ? sxT(cx, y + 4, '—', 'middle') : `<line class="fade" x1="${f1(cx)}" x2="${f1(X)}" y1="${f1(y)}" y2="${f1(y)}" stroke="${c}" stroke-width="4" stroke-linecap="round"/><circle cx="${f1(X)}" cy="${f1(y)}" r="6.5" fill="${c}" stroke="var(--c1)" stroke-width="2"/>${sxT(X + (d < 0 ? -12 : 12), y + 4.5, txN(x.p) + '%', d < 0 ? 'end' : 'start', `font-size:12.5px;font-weight:800;fill:${c}`)}`}<rect class="ht" data-i="${i}" x="0" y="${f1(st * i + 2)}" width="${W}" height="${f1(st)}" fill="transparent"/>`; }).join(''), 'Лучше и хуже среднего'); el.tip = i => sxGT(L[i]); },
+  loll(el, P){ const {avg, L} = SX.lo, W = el.clientWidth, H = el.clientHeight, n = L.length, LW = 122, st = (H - 4) / n, K = L.filter(x => x.p != null); if (avg == null || !K.length) return void (el.innerHTML = '<p class="s" style="margin:auto">Пока мало повторений.</p>'); const mx = Math.max(4, ...K.map(x => Math.abs(x.p - avg))), cx = LW + (W - LW) / 2, hw = (W - LW) / 2 - 46; sxSvg(el, `<line class="gln" x1="${f1(cx)}" x2="${f1(cx)}" y1="0" y2="${H}"/>` + L.map((x, i) => { const y = st * (i + .5) + 2, d = x.p == null ? 0 : x.p - avg, X = cx + hw * d / mx, c = x.p != null && Math.round(x.p) < Math.round(avg) ? 'var(--k-back)' : 'var(--ink)'; return `${sxT(0, y + 4.5, x.k, 'start', 'font-size:12.5px;font-weight:700;fill:var(--ink)')}${x.p == null ? sxT(cx, y + 4, '—', 'middle') : `<line class="fade" x1="${f1(cx)}" x2="${f1(X)}" y1="${f1(y)}" y2="${f1(y)}" stroke="${c}" stroke-width="4" stroke-linecap="round"/><circle cx="${f1(X)}" cy="${f1(y)}" r="6.5" fill="${c}" stroke="var(--c1)" stroke-width="2"/>${sxT(X + (d < 0 ? -12 : 12), y + 4.5, txN(x.p) + '%', d < 0 ? 'end' : 'start', `font-size:12.5px;font-weight:800;fill:${c}`)}`}<rect class="ht" data-i="${i}" x="0" y="${f1(st * i + 2)}" width="${W}" height="${f1(st)}" fill="transparent"/>`; }).join(''), 'Лучше и хуже среднего'); el.tip = i => sxGT(L[i]); },
   /* a few big groups side by side. SX.gc = [{k, s, p, q}] */
   gcol(el, P){ const L = SX.gc, W = el.clientWidth, H = el.clientHeight, gap = 14, w = (W - gap * (L.length - 1)) / L.length, h = H - 40, K = L.filter(x => x.p != null), lo = K.length > 1 ? Math.min(...K.map(x => x.p)) : null; sxSvg(el, L.map((x, i) => { const X = (w + gap) * i, bad = x.p != null && x.p === lo, fh = x.p == null ? 0 : h * x.p / 100, c = bad ? 'var(--k-back)' : 'var(--ink)'; return `<defs><clipPath id="sxq${i}"><rect x="${f1(X)}" y="0" width="${f1(w)}" height="${f1(h)}" rx="16"/></clipPath></defs><g clip-path="url(#sxq${i})"><rect x="${f1(X)}" y="0" width="${f1(w)}" height="${f1(h)}" fill="${sxInk(7)}"/><g class="bar"><rect x="${f1(X)}" y="${f1(h - fh)}" width="${f1(w)}" height="${f1(fh)}" fill="${c}"/></g></g>${sxT(X + w / 2, h - 14, x.p == null ? '—' : txN(x.p) + '%', 'middle', `font:800 ${w > 84 ? 22 : 17}px var(--display);letter-spacing:-.055em;fill:${fh > 40 ? 'var(--c1)' : 'var(--ink)'}`)}${sxT(X + w / 2, H - 22, x.k, 'middle', 'font-size:13px;font-weight:800;fill:var(--ink)')}${sxT(X + w / 2, H - 5, x.s, 'middle', 'font-size:12px')}<rect class="ht" data-i="${i}" x="${f1(X)}" y="0" width="${f1(w)}" height="${H}" fill="transparent"/>`; }).join(''), 'Группы'); el.tip = i => sxGT(L[i]); }
 });
 
 const stStatus = () => { const D = TX.data[S.lang];
   const t = TX.busy ? (TX.msg || 'смотрю, что нового в Anki…') : TX.msg ? TX.msg : TX.ok === false ? `Anki закрыт${!D?.at ? '' : dayNo(D.at) === dayNo(Date.now()) ? ', данные на ' + txHM(D.at) : ', данные от ' + txDay(dayNo(D.at))}` : TX.live ? (TX.stale ? 'есть новые ответы' : 'обновлено в ' + txHM(TX.live)) : '';
-  return `<span class="akdot ${TX.ok ? 'on' : ''}"></span><span class="tx">${esc(t)}</span>${TX.busy ? '' : ` <button class="sxup" data-a="live" aria-label="Обновить из Anki" title="Обновить из Anki"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9L20 8.5"/><path d="M20 3.5v5h-5"/></svg></button>`}`; };
-function txStatus(){ const el = $('#axst'); if (el) el.innerHTML = stStatus(); }
+  return `<button class="sxup${TX.busy && !TX.quiet ? ' busy' : ''}${TX.ok === false ? ' off' : TX.ok && TX.live && !TX.stale && (!TX.busy || TX.quiet) ? ' ok' : ''}" data-a="live" aria-label="Обновить из Anki" title="${esc('Обновить из Anki' + (t ? ': ' + t : ''))}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9L20 8.5"/><path d="M20 3.5v5h-5"/></svg></button>`; };   // the point: green = the answers are here, orange = being read or new ones wait, red = Anki is closed; the words are in the tip
+function txStatus(){ const el = $('#axst'); if (!el) return; const d = document.createElement('div'); d.innerHTML = stStatus(); const a = $('.sxup', el), b = $('.sxup', d); if (!a) return void (el.innerHTML = d.innerHTML); a.className = b.className; a.title = b.title; }
 /* ---------- the pages: boards that fit the window, nothing scrolls (version 7: retention and load first, no toys) ---------- */
 const SXP = () => [['all', 'Обзор'], ['w', 'Слова'], ...(SXNAME[S.lang] ? [['k', SXNAME[S.lang]]] : []), ['g', 'Грамматика'], ['t', 'Время'], ['z', 'Забываю'], ['h', 'Трудные']];
-const sxHead = (seg = '') => `<div class="sxhd"><div class="xtb" role="tablist" aria-label="Разделы статистики">${SXP().map(([k, n]) => `<button role="tab" data-t="${k}" aria-selected="${SX.t === k}">${n}</button>`).join('')}</div><div class="rt">${seg}<span id="axst">${stStatus()}</span></div></div>`;
+const sxHead = (seg = '') => `<div class="sxhd"><div class="sxsw"><span id="axst">${stStatus()}</span><div class="sw" role="tablist" aria-label="Разделы статистики">${SXP().map(([k, n]) => `<button role="tab" data-t="${k}" aria-selected="${SX.t === k}">${n}</button>`).join('')}</div></div>${seg}</div>`;
 const sxC = (area, title, body, o = {}) => `<section class="card ${o.c || ''}" style="grid-area:${area}">${title ? `<div class="xh"><h2>${title}</h2>${o.r ? `<span>${o.r}</span>` : ''}</div>` : ''}${body}</section>`;
 const sxCh = (k, st = '') => `<div class="ch" data-c="${k}"${st ? ` style="${st}"` : ''}></div>`, sxB = (v, u = '') => `<div class="v">${v}${u ? `<small>${u}</small>` : ''}</div>`, sxSig = (n, d = 0) => n > 0 ? '+' + txN(n, d) : n < 0 ? '−' + txN(-n, d) : '0';
 const sxN1 = v => v < .05 ? '0' : txN(v, 1), sxF = (v, t, c = '') => `<div${c ? ` class="${c}"` : ''}><b>${v}</b><span>${t}</span></div>`, sxZ = w => S.lang === 'de' ? '' : ' class="zh"', sxKey1 = (c, t) => `<i style="background:${c}"></i>${t}`;
@@ -1650,10 +1945,10 @@ const sxPer = () => SX.r ? `за ${SX.r} дней` : 'за всё время';
 /* retention of the chosen period with the change against the period before */
 function sxRh(P, gs){ const e = P.N - 1, a = sxFrom(P) - P.d0, sum = (x, y) => gs.reduce((o, g) => { const r = sxRs(P.R[g], x, y); o.n += r.n; o.k += r.k; return o; }, {n: 0, k: 0}), now = sum(a, e), was = SX.r ? sum(a - SX.r, a - 1) : {n: 0}, p = now.n ? now.k / now.n * 100 : null, d = p != null && was.n >= 30 ? p - was.k / was.n * 100 : null; return {p, n: now.n, d}; }
 const sxDl = (d, w) => d == null || Math.abs(d) < .5 ? '' : `<span class="${d > 0 ? 'up' : 'dn'}" title="к прошлым ${SX.r} дням">${sxSig(d)}%</span>${w ? ` к прошлым ${SX.r} дням` : ''}`;
-const sxWin = () => SX.r === 30 ? 7 : SX.r === 90 ? 14 : 28;
-function sxLines(P, L){ const a = Math.max(0, sxFrom(P) - P.d0), win = sxWin(); const line = (g, w) => { let v; for (const k of [win, 14, 28]) { if (k < win) continue; v = sxRoll(P.R[g], a, P.N, k, w, w === 'm' ? 8 : 12); if (v.filter(x => x != null).length > v.length * .92) break; } return v; }; SX.re = {a, L: L.map(([g, w, n, c]) => ({n, c, v: line(g, w)}))}; const r = sxRs(P.R[L[0][0]], 0, P.N - 1, L[0][1]); SX.re.all = r.n > 50 ? r.p : null; }
+const sxWin = () => SX.r === 7 ? 3 : SX.r === 30 ? 7 : SX.r === 90 ? 14 : 28;
+function sxLines(P, L){ const a = Math.max(0, sxFrom(P) - P.d0), win = sxWin(); const line = (g, w) => { let v; for (const k of [win, 7, 14, 28]) { if (k < win) continue; v = sxRoll(P.R[g], a, P.N, k, w, w === 'm' ? 8 : 12); if (v.filter(x => x != null).length > v.length * .92) break; } return v; }; SX.re = {a, L: L.map(([g, w, n, c]) => ({n, c, v: line(g, w)}))}; const r = sxRs(P.R[L[0][0]], 0, P.N - 1, L[0][1]); SX.re.all = r.n > 50 ? r.p : null; }
 /* the table of retention by term, like Anki's own */
-const sxRT = (P, g) => { const G = P.R[g], e = P.N - 1, q = r => r.p == null ? '—' : txN(r.p) + '%'; return `<table class="xrt"><thead><tr><th></th><th>всего</th><th>молодые</th><th>крепкие</th><th>ответов</th></tr></thead><tbody>${[['сегодня', 0], ['7 дней', 6], ['30 дней', 29], ['90 дней', 89], ['всё время', 1e6]].map(([t, k]) => { const [a, y, m] = ['a', 'y', 'm'].map(w => sxRs(G, e - k, e, w)); return `<tr><td>${t}</td><td><b>${q(a)}</b><u><i class="xgr" style="width:${a.p == null ? 0 : a.p.toFixed(1)}%;background:${g === 'k' ? 'var(--k-kan)' : 'var(--ink)'}"></i></u></td><td>${q(y)}</td><td>${q(m)}</td><td>${txN(a.n)}</td></tr>`; }).join('')}</tbody></table>`; };
+const sxRT = (P, g) => { const G = P.R[g], e = P.N - 1, q = r => r.p == null ? '—' : txN(r.p) + '%'; return `<table class="xrt"><thead><tr><th></th><th>всего</th><th>молодые</th><th>крепкие</th><th>ответов</th></tr></thead><tbody>${[['сегодня', 0], ['7 дней', 6], ['30 дней', 29], ['90 дней', 89], ['всё время', 1e6]].map(([t, k]) => { const [a, y, m] = ['a', 'y', 'm'].map(w => sxRs(G, e - k, e, w)); return `<tr${a.p == null ? ' class="z"' : ''}><td>${t}</td><td>${a.p == null ? '<span>—</span>' : `<b>${q(a)}</b><u><i class="xgr" style="width:${a.p.toFixed(1)}%;background:${g === 'k' ? 'var(--k-kan)' : 'var(--ink)'}"></i></u>`}</td><td>${q(y)}</td><td>${q(m)}</td><td>${txN(a.n)}</td></tr>`; }).join('')}</tbody></table>`; };
 const sxForget = (P, g) => { const B = SXB.map(([m, l], i) => ({m, l, t: i ? i === SXB.length - 1 ? 'дольше 4 месяцев' : 'через ' + l.replace('мес.', 'месяца') + (/мес/.test(l) ? '' : ' дней') : 'через 1 день', n: 0, k: 0})); for (const [, iv, ok] of P.R[g].ev) { if (iv < 1) continue; const b = B.find(b => iv <= b.m); b.n++; b.k += ok; } B.forEach(b => b.p = b.n >= 12 ? b.k / b.n * 100 : null); SX.cv = {c: g === 'k' ? 'var(--k-kan)' : 'var(--ink)', L: B}; };
 const sxLoadC = (P, gs) => { SX.fc = gs.map(g => ({c: g === 'k' ? 'var(--k-kan)' : 'var(--ink)', n: g === 'k' ? 'кандзи' : 'слова', v: P.R[g].fc})); const s = k => gs.reduce((a, g) => a + P.R[g][k], 0), wk = gs.reduce((a, g) => a + P.R[g].fc.reduce((x, v) => x + v, 0), 0); return {over: s('over'), today: s('today'), now: s('over') + s('today'), avg: wk / 30}; };
 const sxLessR = (P, g) => { const a = P.N - 90, m = new Map(); for (const [i, , ok, c] of P.R[g].ev) { let x = m.get(c); if (!x) m.set(c, x = [0, 0, 0, 0]); x[2]++; x[3] += ok; if (i >= a) { x[0]++; x[1] += ok; } } const L = P.G.U.filter(u => u[g].length).map(u => { const q = [0, 0, 0, 0]; u[g].forEach(w => { const x = w.c && m.get(w.c); if (x) x.forEach((v, i) => q[i] += v); }); const o = q[0] >= 12 ? [q[0], q[1]] : [q[2], q[3]]; return {n: u.n, name: u.name, all: u[g].length, on: u[g].filter(w => w.s === 'known').length, q: o[0], p: o[0] >= 8 ? o[1] / o[0] * 100 : null}; }), K = L.filter(x => x.p != null).sort((x, y) => x.p - y.p); SX.ls = {c: g === 'k' ? 'var(--k-kan)' : 'var(--ink)', L}; return K.length > 5 ? K.slice(0, 3) : []; };
@@ -1665,7 +1960,7 @@ function sxAll(P){
   const G = P.G, td = P.C.td, ja = G.lang === 'ja', gs = ja ? ['w', 'k'] : ['w'], h = sxRh(P, gs), q = sxLoadC(P, gs), s = SX.s = sxSum(P, sxFrom(P), td), tn = G.T.filter(x => x.c).length, cur = G.cur, no = !P.cs.length; let st = 0; for (let i = P.N - 1; i >= 0; i--) { if (P.days[i].ms >= 6e4) st++; else if (i < P.N - 1) break; }
   sxLines(P, ja ? [['w', 'a', 'слова', 'var(--ink)'], ['k', 'a', 'кандзи', 'var(--k-kan)']] : [['w', 'a', 'слова', 'var(--ink)']]); const hw = sxRh(P, ['w']), hk = ja ? sxRh(P, ['k']) : null; const fact = (v, t, u) => `<div><b>${v}</b><span>${t}</span><em>${u}</em></div>`;
   return `<div class="sxb" style="grid-template-rows:minmax(0,.46fr) minmax(0,1.38fr) minmax(0,1.14fr)">
-    ${sxC('1/1/2/25', '', fact(txN(G.n), 'слов знаю', `из ${txN(G.W.length)}`) + (ja ? fact(no ? '—' : txN(G.kK), 'кандзи знаю', `из ${txN(G.kN)}`) : G.lang === 'zh' ? fact(no ? '—' : txN(G.kK), 'иероглифов знаю', `из ${txN(G.kN)}`) : '') + fact(tn, pl(tn, 'тема пройдена', 'темы пройдены', 'тем пройдено'), `из ${G.T.length}`) + fact(no ? '—' : txN(P.R.w.strong[P.N - 1]), 'слов крепко', 'держатся от 21 дня') + fact(no ? '—' : txN(P.hard.length), 'трудных', no ? 'сложность от 5' : `из ${txN(P.cs.length)}`) + fact(no ? '—' : sxU(sxDy(s)), 'в день', no ? 'времени' : sxPer()) + fact(no ? '—' : txN(st), `${sxD(st)} подряд`, no ? 'без пропуска' : st ? 'без пропуска' : 'сегодня ещё не занимался'), {c: 'sxfa xf7'})}
+    ${sxC('1/1/2/25', '', fact(txN(G.n), 'слов знаю', `из ${txN(G.W.length)}`) + (ja ? fact(no ? '—' : txN(G.kL), 'кандзи выучено', no ? `из ${txN(G.kN)}` : `из ${txN(G.kN)}, твёрдо ${txN(G.kK)}`) : G.lang === 'zh' ? fact(no ? '—' : txN(G.kK), 'иероглифов знаю', `из ${txN(G.kN)}`) : '') + fact(tn, pl(tn, 'тема пройдена', 'темы пройдены', 'тем пройдено'), `из ${G.T.length}`) + fact(no ? '—' : txN(P.R.w.strong[P.N - 1]), 'слов крепко', 'держатся от 21 дня') + fact(no ? '—' : txN(P.hard.length), 'трудных', no ? 'сложность от 5' : `из ${txN(P.cs.length)}`) + fact(no ? '—' : sxU(sxDy(s)), 'в день', no ? 'времени' : sxPer()) + fact(no ? '—' : txN(st), `${sxD(st)} подряд`, no ? 'без пропуска' : st ? 'без пропуска' : 'сегодня ещё не занимался'), {c: 'sxfa xf7'})}
     ${sxC('2/1/3/16', '', `<div class="xp"><div><h2>Удержание</h2>${sxB(h.p == null ? '—' : txN(h.p), h.p == null ? '' : `% ${sxDl(h.d, 1)}`)}</div><div class="xs">${hk ? sxF(sxPc(hw.p), sxKey1('var(--ink)', 'слова')) + sxF(sxPc(hk.p), sxKey1('var(--k-kan)', 'кандзи')) : ''}${sxF(txN(h.n), 'повторений')}</div></div>${sxEm(P) || sxCh('ret', 'margin-top:12px')}`)}
     ${sxC('2/16/3/25', '', `<div class="xp"><div><h2>Ждут сейчас</h2>${sxB(P.cs.length ? txN(q.now) : '—')}</div><div class="xs">${sxF(txN(q.over), 'просрочено', q.over ? 'bad' : '')}${sxF('≈ ' + txN(q.avg), 'в день дальше')}</div></div>${sxEm(P) || sxCh('load', 'margin-top:12px')}`)}
     ${sxC('3/1/4/14', '', `<div class="xp"><div><h2>Уровень</h2>${sxB(cur.name, `${txN(cur.p * 100)}%`)}</div><div class="xs">${sxF(txN(cur.b - G.n), `слов до конца ${cur.name}`)}${sxF(sxN1(G.pace), 'новых в день')}${cur.eta != null ? sxF('≈ ' + sxWhen(cur.eta), 'в этом темпе') : ''}</div></div>${sxCh('path')}`)}
@@ -1684,17 +1979,17 @@ function sxWords(P){
 }
 const sxHsk = n => { const L = [300, 600, 900, 1200, 1500, 1800, 3000], i = L.findIndex(v => n < v), a = i ? L[i - 1] : 0; return i < 0 ? ['HSK 9', 'все знаки'] : ['HSK ' + (i > 5 ? '7–9' : i + 1), `${txN((n - a) / (L[i] - a) * 100)}%`]; };
 function sxKan(P){
-  const G = P.G, td = P.C.td, H = sxHeld(P), e = P.N - 1, off = !P.cs.length, ja = G.lang === 'ja', stock = `<div class="xs">${ja ? sxF(off ? '—' : txN(H.cards), 'слов с ними') : ''}${sxF(off ? '—' : txN(H.young[e]), sxKey1('color-mix(in srgb,var(--k-kan) 30%,transparent)', 'ещё учу'))}</div>`, wk = G.W.filter(w => sxHan(w.h).length), wr = wk.filter(w => sxHan(w.h).every(c => G.ch.get(c)?.fl != null)).length; SX.mt = {G: H, k: 1, c: 'var(--k-kan)', a: Math.max(0, P.C.d0 - P.d0)};
-  if (G.lang === 'ja') { const h = sxRh(P, ['k']), q = sxLoadC(P, ['k']), bad = sxLessR(P, 'k'); sxLines(P, [['k', 'a', 'кандзи', 'var(--k-kan)']]); sxForget(P, 'k'); const hard = P.R.k.cs.filter(c => c.f).sort((a, b) => b.f - a.f || b.d - a.d).slice(0, 12);
-    return `<div class="sxb" style="grid-template-rows:minmax(0,1.16fr) minmax(0,1.02fr) minmax(0,.84fr)">
-    ${sxC('1/1/2/9', '', `<div class="xp"><div><h2>Знаю кандзи</h2>${sxB(off ? '—' : txN(G.kK), `из ${txN(G.kN)}`)}</div>${stock}</div>${sxEm(P) || sxCh('mat', 'margin-top:12px')}`)}
-    ${sxC('1/9/2/17', '', `<div class="xp"><div><h2>Удержание</h2>${sxB(h.p == null ? '—' : txN(h.p), h.p == null ? '' : `% ${sxDl(h.d)}`)}</div><div class="xs">${sxF(txN(h.n), 'повторений')}</div></div>${sxEm(P) || sxCh('ret', 'margin-top:12px')}`)}
-    ${sxC('1/17/2/25', 'По срокам', sxRT(P, 'k'))}
-    ${sxC('2/1/3/9', '', `<div class="xp"><div><h2>Ждут сейчас</h2>${sxB(P.cs.length ? txN(q.now) : '—')}</div><div class="xs">${sxF(txN(q.over), 'просрочено', q.over ? 'bad' : '')}${sxF('≈ ' + txN(q.avg), 'в день')}</div></div>${sxEm(P) || sxCh('load', 'margin-top:10px')}`)}
-    ${sxC('2/9/3/17', 'Кривая забывания', sxCh('forget', 'margin-top:8px'))}
-    ${sxC('2/17/3/25', 'Сколько нужно для JLPT', `<div class="xl">${sxB(...(off ? ['—'] : G.kK < 80 ? ['N5', txN(G.kK / .8) + '%'] : G.kK < 250 ? ['N4', txN((G.kK - 80) / 1.7) + '%'] : G.kK < 620 ? ['N3', txN((G.kK - 250) / 3.7) + '%'] : ['N2', txN(Math.min(100, (G.kK - 620) / 3.8)) + '%']))}<p class="s">знаков<br>по уровням</p></div>${sxCh('ladder')}`)}
-    ${sxC('3/1/4/14', 'Удержание по урокам', sxCh('less', 'margin-top:8px'), {r: bad.length ? `повторить: урок <b class="or">${bad.map(x => x.n).join(', ')}</b>` : ''})}
-    ${sxC('3/14/4/25', 'Забываю чаще всего', hard.length ? `<div class="xhk x6">${hard.map(c => `<p title="${esc(c.r)}, ${esc(c.m)}"><b class="say zh${c.w.length > 3 ? ' sm' : ''}">${esc(c.w)}</b><span>${c.f} ${pl(c.f, 'раз', 'раза', 'раз')}</span></p>`).join('')}</div>` : '<p class="s" style="margin:auto">Пока ничего.</p>', {r: '<a href="#hard">все трудные</a>'})}</div>`; }
+  const G = P.G, td = P.C.td, H = sxHeld(P), e = P.N - 1, off = !P.cs.length, ja = G.lang === 'ja', stock = `<div class="xs">${ja ? sxF(off ? '—' : txN(G.kK), sxKey1('var(--k-kan)', 'твёрдо')) : ''}${sxF(off ? '—' : txN(H.young[e]), sxKey1('color-mix(in srgb,var(--k-kan) 30%,transparent)', 'ещё учу'))}</div>`, wk = G.W.filter(w => sxHan(w.h).length), wr = wk.filter(w => sxHan(w.h).every(c => G.ch.get(c)?.fl != null)).length; SX.mt = {G: H, k: 1, c: 'var(--k-kan)', a: Math.max(0, P.C.d0 - P.d0)};
+  if (G.lang === 'ja') { const h = sxRh(P, ['k']), q = sxLoadC(P, ['k']), bad = sxLessR(P, 'k'); sxLines(P, [['k', 'a', 'все кандзи', 'var(--k-kan)'], ['k', 'm', 'крепкие', 'var(--k-new)']]); sxForget(P, 'k'); const hard = P.R.k.cs.filter(c => c.f).sort((a, b) => b.f - a.f || b.d - a.d).slice(0, 8);
+    return `<div class="sxb" style="grid-template-rows:minmax(0,1.2fr) minmax(0,1.12fr) minmax(0,.76fr)">
+    ${sxC('1/1/2/15', '', `<div class="xp"><div><h2>Удержание кандзи</h2>${sxB(h.p == null ? '—' : txN(h.p), h.p == null ? '' : `% ${sxDl(h.d, 1)}`)}</div><div class="xs">${sxF(txN(h.n), 'повторений')}<div class="lg"><p>${sxKey1('var(--k-kan)', 'все кандзи')}</p><p>${sxKey1('var(--k-new)', 'крепкие')}</p></div></div></div>${sxEm(P) || sxCh('ret', 'margin-top:12px')}`)}
+    ${sxC('1/15/2/25', 'По срокам', sxRT(P, 'k'), {r: 'крепкие держатся от 21 дня'})}
+    ${sxC('2/1/3/10', '', `<div class="xp"><div><h2>Выучено кандзи</h2>${sxB(off ? '—' : txN(G.kL), `из ${txN(G.kN)}`)}</div>${stock}</div>${sxEm(P) || sxCh('mat', 'margin-top:12px')}`)}
+    ${sxC('2/10/3/18', 'Кривая забывания', sxCh('forget', 'margin-top:8px'), {r: 'вспоминаю через … дней'})}
+    ${sxC('2/18/3/25', '', `<div class="xp"><div><h2>Ждут сейчас</h2>${sxB(P.cs.length ? txN(q.now) : '—')}</div><div class="xs">${sxF(txN(q.over), 'просрочено', q.over ? 'bad' : '')}${sxF('≈ ' + txN(q.avg), 'в день')}</div></div>${sxEm(P) || sxCh('load', 'margin-top:10px')}`)}
+    ${sxC('3/1/4/11', 'Удержание по урокам', sxCh('less', 'margin-top:8px'), {r: bad.length ? `повторить: урок <b class="or">${bad.map(x => x.n).join(', ')}</b>` : ''})}
+    ${sxC('3/11/4/18', 'Забываю чаще всего', hard.length ? `<div class="xhk x4">${hard.map(c => `<p title="${esc(c.r)}, ${esc(c.m)}"><b class="say zh">${esc(c.w)}</b><span>${c.f} ${pl(c.f, 'раз', 'раза', 'раз')}</span></p>`).join('')}</div>` : '<p class="s" style="margin:auto">Пока ничего.</p>', {r: '<a href="#hard">все трудные</a>'})}
+    ${sxC('3/18/4/25', 'Знаков для JLPT', sxCh('ladder', 'margin-top:4px'), {r: off ? '' : (([a, b]) => `<b>${a}</b> ${b}`)(G.kL < 80 ? ['N5', txN(G.kL / .8) + '%'] : G.kL < 250 ? ['N4', txN((G.kL - 80) / 1.7) + '%'] : G.kL < 620 ? ['N3', txN((G.kL - 250) / 3.7) + '%'] : ['N2', txN(Math.min(100, (G.kL - 620) / 3.8)) + '%'])})}</div>`; }
   const weak = G.C.filter(x => x.q[0] >= 8 && x.w.length).map(x => ({...x, r: x.q[1] / x.q[0] * 100})).sort((a, b) => a.r - b.r).slice(0, 16), nx = []; for (const w of G.W) for (const c of sxHan(w.h)) if (!G.ch.get(c)?.lr && !nx.some(x => x.c === c) && nx.length < 12) nx.push({c, w}); const need = G.kP > .03 ? Math.ceil((G.kN - G.kL) / G.kP) : null;
   return `<div class="sxb" style="grid-template-rows:minmax(0,1fr) minmax(0,1fr)">
     ${sxC('1/1/2/14', '', `<div class="xp"><div><h2>Знаю иероглифов</h2>${sxB(off ? '—' : txN(G.kK), `из ${txN(G.kN)} в курсе`)}</div>${stock}</div>${sxEm(P) || sxCh('mat', 'margin-top:12px')}`)}
@@ -1704,14 +1999,14 @@ function sxKan(P){
 }
 function sxGram(P){
   const G = P.G, td = P.C.td, lang = G.lang, T = G.T, on = T.filter(x => x.c), tid = new Map(T.map(x => [x.t.id, x])), mem = on.length ? on.reduce((a, x) => a + x.r, 0) / on.length * 100 : null, grp = lang === 'de' ? (DG?.sections || []).map((s, i) => ({n: i + 1, name: s.name, t: s.topics.map(t => t.id)})) : G.U.filter(u => u.t.length); SX.ug = grp.map(u => { const L = u.t.map(i => tid.get(i)).filter(Boolean), o = L.filter(x => x.c); return {n: u.n, name: u.name, all: L.length, on: o.length, strong: o.filter(x => x.r >= .8).length, rt: o.length ? o.reduce((a, x) => a + x.r, 0) / o.length * 100 : null}; });
-  const end = isoDn(LP()[lang].end || (lang === 'zh' ? addDays(PLAN_START, 39) : lang === 'ja' ? JA_END : DE_END)), left = Math.max(0, end - td), rest = T.length - on.length, w14 = sxIn(G.gd, td - 13, td) / 14, nxt = T.filter(x => !x.c).slice(0, on.length ? 4 : 5), weak = on.slice().sort((a, b) => a.r - b.r).slice(0, 5), due = on.filter(x => x.c.relearn || x.c.due <= td).length, ex = t => { if (t.ex) return t.ex; const L = (Array.isArray(t.v) ? t.v : [t.v]).flatMap(v => v?.r || []).flat().map(x => plainJ(String(x))).filter(x => /[\u3040-\u9fff]/.test(x)); return L.find(x => /[。？！]/.test(x) && x.length < 26) || (t.q || []).map(q => q.k === 'order' && q.t ? q.t.join('').replace(/\s/g, '') : q.ja && q.o ? plainJ(q.ja.replace(/＿+/, q.o[q.a] ?? '')) : '').find(x => x && x.length < 26) || L.sort((a, b) => b.length - a.length)[0] || ''; }, lvl = lang === 'de' ? ['A1', 'A2', 'B1'].map(l => { const L = T.filter(x => x.t.lv === l); return {l, all: L.length, on: L.filter(x => x.c).length}; }).filter(x => x.all) : null;
+  const end = isoDn(LP()[lang].end || (lang === 'zh' ? addDays(PLAN_START, 39) : lang === 'ja' ? JA_END : DE_END)), left = Math.max(0, end - td), rest = T.length - on.length, w14 = sxIn(G.gd, td - 13, td) / 14, nxt = T.filter(x => !x.c).slice(0, on.length ? 4 : 5), weak = on.slice().sort((a, b) => a.r - b.r).slice(0, 5), due = on.filter(x => x.c.relearn || x.c.due <= td).length, ex = t => { const V = lang === 'ja' && JGV[t.id]; if (V) return (V.b[V.i] || V.b[0]).map(p => p[0].replace(/[\[\]]/g, '').replace(/\{([^|}]*)\|[^}]*\}/g, '$1') + (p[2] || '')).join(''); if (t.ex) return t.ex; const L = (Array.isArray(t.v) ? t.v : [t.v]).flatMap(v => v?.r || []).flat().map(x => plainJ(String(x))).filter(x => /[\u3040-\u9fff]/.test(x)); return L.find(x => /[。？！]/.test(x) && x.length < 26) || (t.q || []).map(q => q.k === 'order' && q.t ? q.t.join('').replace(/\s/g, '') : q.ja && q.o ? plainJ(q.ja.replace(/＿+/, q.o[q.a] ?? '')) : '').find(x => x && x.length < 26) || L.sort((a, b) => b.length - a.length)[0] || ''; }, lvl = lang === 'de' ? ['A1', 'A2', 'B1'].map(l => { const L = T.filter(x => x.t.lv === l); return {l, all: L.length, on: L.filter(x => x.c).length}; }).filter(x => x.all) : null;
   const okS = G.R.filter(x => x.fl != null).length, near = G.R.filter(x => x.miss.length === 1 && x.s.length < (lang === 'de' ? 46 : 17)).sort((a, b) => a.s.length - b.s.length).filter((x, i, L) => L.findIndex(y => y.miss[0] === x.miss[0]) === i).slice(0, 5), sxMiss = x => lang === 'de' ? esc(x.s).replace(new RegExp('(^|[^A-Za-zÄÖÜäöüß])(' + x.miss[0] + ')(?![A-Za-zÄÖÜäöüß])', 'i'), '$1<b>$2</b>') : esc(x.s).replaceAll(x.miss[0], `<b>${x.miss[0]}</b>`);
   SX.gp = {a: Math.min(td - 6, ...G.gd.filter(x => x != null)), end, all: T.length};
   { const v = new Array(31).fill(0); for (const x of on) { const d = x.c.due - td; if (d > 0 && d <= 30) v[d]++; } SX.fc = [{c: 'var(--k-gram)', n: 'темы', v}]; }
-  const rp = on.reduce((a, x) => a + (x.c.reps || 0), 0), lp = on.reduce((a, x) => a + (x.c.lapses || 0), 0), li = (x, b) => { const t = tTitle(x.t), g = plainJ(x.t.g || ''); return `<a href="#t-${x.t.id}"><b>${t}</b>${g && g.replace(/\s/g, '') !== t.replace(/<[^>]+>|\s/g, '') ? `<span>${esc(g)}</span>` : ''}${b}</a>`; };
+  const rp = on.reduce((a, x) => a + (x.c.reps || 0), 0), lp = on.reduce((a, x) => a + (x.c.lapses || 0), 0), gv = x => lang === 'ja' ? JGV[x.t.id] : null, li = (x, b) => { const t = gv(x)?.w ? rich(gv(x).w) : tTitle(x.t), g = gv(x)?.s || plainJ(x.t.g || ''); return `<a href="#t-${x.t.id}"><b${lang === 'de' && t.length > 38 ? ' style="font-size:.95em;letter-spacing:-.02em"' : ''}>${t}</b>${g && g.replace(/\s/g, '') !== t.replace(/<[^>]+>|\s/g, '') ? `<span>${esc(g)}</span>` : ''}${b}</a>`; };
   return `<div class="sxb" style="grid-template-rows:minmax(0,1fr) minmax(0,1.06fr)">
     ${sxC(on.length ? '1/1/2/9' : '1/1/3/9', 'Пройдено тем', `${sxB(txN(on.length), `из ${txN(T.length)}`)}<div class="xpl">${rest ? `<p class="s">${left ? `до ${sxLD(end)} <b>${left} ${sxD(left)}</b>` : `срок был ${sxLD(end)}`}</p>` : '<p class="s">Вся грамматика пройдена.</p>'}</div>${rest && left ? sxCh('gplan', 'margin:14px 0 18px') : ''}<div class="x2">${sxF(sxN1(w14), 'тем в день сейчас')}${sxF(rest && left ? txN(Math.ceil(rest / left)) : '—', 'нужно в день')}</div>`, {c: 'xgh'})}
-    ${sxC(G.R.length ? '1/9/2/18' : '1/9/2/25', lang === 'de' ? 'По разделам' : lang === 'zh' ? 'По дням курса' : 'По урокам', sxCh('gunits', 'margin-top:12px'), {r: lvl ? lvl.map(x => `${x.l} <b>${x.on} из ${x.all}</b>`).join(', ') : ''})}
+    ${sxC(G.R.length ? '1/9/2/18' : '1/9/2/25', lang === 'de' ? 'По разделам' : lang === 'zh' ? 'По дням курса' : 'По урокам', sxCh('gunits', 'margin-top:12px'), {r: lvl ? lvl.map(x => `${x.l} <b>${x.on} из ${x.all}</b>`).join(', ') : 'сколько тем'})}
     ${G.R.length ? sxC('1/18/2/25', '', `<div class="xp"><div><h2>Читаю без словаря</h2>${sxB(txN(okS), `из ${txN(G.R.length)} фраз`)}</div></div>${near.length ? `<p class="s xnr">Не хватает одного ${lang === 'de' ? 'слова' : 'знака'}:</p><div class="xrd">${near.map(x => `<p class="${lang === 'de' ? '' : 'zh'}">${sxMiss(x)}</p>`).join('')}</div>` : ''}`) : ''}
     ${!on.length ? '' : sxC('2/1/3/9', '', `<div class="xp"><div><h2>Удержание</h2>${sxB(mem == null ? '—' : txN(mem), mem == null ? '' : '%')}</div><div class="xs">${sxF(txN(due), 'пора повторить', due ? 'bad' : '')}${sxF(rp ? txN(100 - lp / rp * 100) + '%' : '—', 'верных ответов')}</div></div>${sxCh('load', 'margin-top:12px')}`)}
     ${sxC(weak.length ? '2/9/3/17' : '2/9/3/25', on.length ? 'Дальше' : 'С чего начать', `<div class="xnx${weak.length ? '' : ' w'}">${nxt.map(x => li(x, ex(x.t) ? `<em class="${lang === 'de' ? '' : 'zh'}">${esc(plainJ(ex(x.t)))}</em>` : '')).join('') || '<p class="s">Новых тем нет.</p>'}</div>`)}
@@ -1726,7 +2021,7 @@ function sxTime(P){
   return `<div class="sxb" style="grid-template-rows:minmax(0,1.3fr) minmax(0,.4fr) minmax(0,1.04fr)">
     ${sxC('1/1/2/18', '', `<div class="l"><h2>Время</h2>${sxB(...sxTm(s.ms))}<p class="s">${SX.r ? `за ${n} ${sxD(n)}` : `с ${sxLD(a)}`}${dt != null && Math.abs(dt) >= 1 ? `<br><span class="${dt > 0 ? 'up' : 'dn'}">${sxSig(dt)}%</span> к прошлым ${SX.r} дням` : ''}</p><div class="sxct${SX.iso ? ' iso' : ''}">${sxCats(P)}</div></div>${sxCh('time')}`, {c: 'sxtm'})}
     ${sxC('1/18/2/25', 'Удержание по часам', `<div class="xl">${sxB(h.best == null ? '—' : h.best + ':00')}<p class="s">${h.best == null ? 'пока мало<br>повторений' : `лучше всего, <span class="up">${txN(h.bp)}%</span>,<br>а в ${h.bad}:00 <span class="dn">${txN(h.wp)}%</span>`}</p></div>${sxCh('clock', 'margin-top:10px')}`, {r: SX.hall ? 'за всё время' : ''})}
-    ${sxC('2/1/3/25', '', fact(sxU(sxTm(A.ms)), 'за всё время') + fact(sxU(sxDy(s)), 'в среднем за день') + fact(`${txN(s.act)}<small>из ${n}</small>`, 'дней занимался') + fact(txN(st), `${sxD(st)} подряд`) + fact(txN(mxs), `${sxD(mxs)}, рекорд`) + fact(sxU(sxTm(A.best)), A.bd ? `лучший день, ${txDay(A.bd)}` : 'лучший день') + fact(P.G.n && P.cs.length ? sxU([txN(['new', 'rep', 'back'].reduce((x, k) => x + (A.c[k] || 0), 0) / 6e4 / P.G.n, 1), 'мин']) : '—', 'стоит одно слово'), {c: 'sxfa'})}
+    ${sxC('2/1/3/25', '', fact(sxU(sxTm(A.ms)), 'за всё время') + fact(sxU(sxDy(s)), 'в среднем за день') + fact(`${txN(s.act)}<small>из ${n}</small>`, 'дней занимался') + fact(txN(st), `${sxD(st)} подряд`) + fact(txN(mxs), `${sxD(mxs)}, рекорд`) + fact(sxU(sxTm(A.best)), A.bd ? `лучший день, ${txDay(A.bd)}` : 'лучший день') + fact(P.G.n && P.cs.length ? sxU([txN(['new', 'rep', 'back'].reduce((x, k) => x + (A.c[k] || 0), 0) / 6e4 / P.G.n, 1), 'мин']) : '—', 'стоит одно слово'), {c: 'sxfa xf7 xft'})}
     ${sxC('3/1/4/13', '', `<table class="xrt k7"><thead><tr><th><h2>По видам</h2></th><th>сегодня</th><th>7 дней</th><th>30 дней</th><th>всё время</th></tr></thead><tbody>${ks.map(([k, nm]) => `<tr><td><i style="background:var(--k-${k})"></i>${nm}</td>${T.map((x, i) => `<td${i === 3 ? ' class="b"' : ''}>${cell(x.c[k])}</td>`).join('')}</tr>`).join('')}<tr class="sum"><td>Всего</td>${T.map(x => `<td>${cell(x.ms)}</td>`).join('')}</tr></tbody></table>`)}
     ${sxC('3/13/4/25', '', `<div class="xp"><div><h2>Ответы</h2>${sxB(txN(s.n), sxPer())}</div><div class="xs">${sxF(txN(s.n / s.len), 'в день')}${sxF(s.n ? txN(s.at / s.n / 1e3, 1) + '<small>сек</small>' : '—', 'на ответ')}${sxF(s.n ? txN(bad / s.n * 100) + '%' : '—', sxKey1('var(--bad)', 'ошибок'))}</div></div>${sxCh('answ', 'margin-top:10px')}`)}</div>`;
 }
@@ -1744,10 +2039,11 @@ function sxHard(P){
     <section class="card sxw1" id="sxw1" style="grid-area:1/18/4/25">${SX.sel ? '' : '<p class="s" style="margin:auto;text-align:center;font-size:13px;line-height:1.6">Слова появятся здесь,<br>когда откроется Anki.</p>'}</section></div>`;
 }
 const SXF = {all: ['трудные', c => c.d >= SXH], very: ['очень', c => c.d >= SXV], due: ['ждут сегодня', (c, t) => c.d >= SXH && c.due <= t]};
+const sxSh = (m, n) => { const t = String(m || '').trim(), a = t.split(/\s*[(（][2-9][)）]\s*/)[0].replace(/^[(（]1[)）]\s*/, ''), k = a.replace(/\s*[(（][^()（）]*[\u3040-\u30ff～〜~+][^()（）]*[)）]/g, ''), b = k.replace(/\s*[(（\[][^()（）\[\]]*[)）\]]\s*/g, ' ').replace(/\s+/g, ' ').trim(); const L = [t, a, k.trim(), b, b.split(/\s*;\s*/)[0], b.split(/\s*[;,]\s*/)[0]].filter(Boolean); return L.find(x => x.length <= n) || L.at(-1) || t; };
 function sxTable(){ const P = SX.P, el = $('#sxt'), td = P?.C.td; if (!el) return; const q = SX.q.trim().toLowerCase(), val = {d: c => c.d, w: c => c.w, f: c => c.f, t: c => c.t, due: c => c.due}[SX.k], RH = 48;
   $('#sxfl').innerHTML = Object.entries(SXF).map(([k, [n, f]]) => `<button data-f="${k}" aria-pressed="${!q && SX.f === k}">${n}<span>${P.cs.filter(c => f(c, td)).length}</span></button>`).join('');
   const rows = Math.max(3, Math.floor((el.parentNode.clientHeight - 44) / RH)), L = P.cs.filter(c => q ? (c.w + ' ' + c.r + ' ' + c.m).toLowerCase().includes(q) : SXF[SX.f][1](c, td)).sort((x, y) => { const a = val(x), z = val(y); return (a < z ? -1 : a > z ? 1 : 0) * SX.dir || y.d - x.d; }), pn = Math.max(1, Math.ceil(L.length / rows)), cols = [['d', 'сложность', 'l'], ['w', 'слово', 'l'], ['f', 'забыто'], ['t', 'время'], ['due', 'снова']]; SX.pg = Math.max(0, Math.min(pn - 1, SX.pg));
-  el.innerHTML = `<thead><tr>${cols.map(([k, n, c]) => `<th data-s="${k}" class="${c || ''}${SX.k === k ? ' on' : ''}">${n}${SX.k === k ? SX.dir < 0 ? ' ↓' : ' ↑' : ''}</th>`).join('')}</tr></thead><tbody>${L.slice(SX.pg * rows, (SX.pg + 1) * rows).map(c => `<tr data-w="${c.id}" class="${SX.sel === c ? 'on' : ''}"><td class="l"><div class="kf"><b>${txN(c.d, 1)}</b><u><i style="width:${c.d * 10}%;background:${sxLv(c.d)[1]}"></i></u></div></td><td class="l"><b class="w ${sxCls(c.w)}">${esc(c.w)}</b><span class="rr">${esc(c.m)}</span></td><td>${c.f ? c.f + ' ' + pl(c.f, 'раз', 'раза', 'раз') : '—'}</td><td>${txN(c.t / 6e4, 1)} мин</td><td>${sxNext(c, td)}</td></tr>`).join('')}</tbody>`;
+  el.innerHTML = `<thead><tr>${cols.map(([k, n, c]) => `<th data-s="${k}" class="${c || ''}${SX.k === k ? ' on' : ''}">${n}${SX.k === k ? SX.dir < 0 ? ' ↓' : ' ↑' : ''}</th>`).join('')}</tr></thead><tbody>${L.slice(SX.pg * rows, (SX.pg + 1) * rows).map(c => `<tr data-w="${c.id}" class="${SX.sel === c ? 'on' : ''}"><td class="l"><div class="kf"><b>${txN(c.d, 1)}</b><u><i style="width:${c.d * 10}%;background:${sxLv(c.d)[1]}"></i></u></div></td><td class="l"><b class="w ${sxCls(c.w)}${sxCls(c.w) && c.w.length > 11 ? ' sm' : ''}">${esc(c.w.length > 28 ? c.w.split(',')[0] : c.w)}</b><span class="rr${sxSh(c.m, 28).length > 27 ? ' sm' : ''}" title="${esc(c.m)}">${esc(sxSh(c.m, 28))}</span></td><td>${c.f ? c.f + ' ' + pl(c.f, 'раз', 'раза', 'раз') : '—'}</td><td>${txN(c.t / 6e4, 1)} мин</td><td>${sxNext(c, td)}</td></tr>`).join('')}</tbody>`;
   $('#sxpg').innerHTML = pn > 1 ? `<button data-g="-1" aria-label="Назад"${SX.pg ? '' : ' disabled'}>←</button><span>${SX.pg + 1} из ${pn}</span><button data-g="1" aria-label="Дальше"${SX.pg < pn - 1 ? '' : ' disabled'}>→</button>` : ''; if (!L.length) el.innerHTML = `<tbody><tr style="pointer-events:none"><td style="width:auto;text-align:center;color:var(--mute)">${q ? 'Такого слова среди начатых нет.' : 'Здесь пусто.'}</td></tr></tbody>`; }
 /* ---------- «Забываю»: WHAT exactly he forgets. The same retention, but by tone, accent, article, ending, sound, kind of word; and similar words that are forgotten together ---------- */
 /* card -> [repetitions, right] inside the chosen period */
@@ -1763,7 +2059,7 @@ function sxTwins(P, max){ const l = P.G.lang; if (P.tw) return P.tw.slice(0, max
   const L = P.G.W.filter(w => w.c && w.c.f && !(l === 'de' && / /.test(w.h.replace(/^sich /, '')))).map(w => ({w, f: w.c.f, d: new Set(w.c.L.filter(e => e[1] === 1).map(e => dayNo(e[0]))), z: l === 'de' ? [] : sxHan(nk(w.h)), r: l === 'ja' ? nk(w.r || w.h) : l === 'zh' ? flat(w.r) : w.h.toLowerCase()})), o = [];
   for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j]; if (a.w.h === b.w.h) continue; let c = 0; for (const d of a.d) if (b.d.has(d)) c++; if (!c) continue; const n = Math.min(a.r.length, b.r.length), s = a.z.some(x => b.z.includes(x)) ? 'z' : l === 'zh' ? a.r === b.r ? 'r' : '' : l === 'ja' ? n >= 3 && sxLev(a.r, b.r, 1) <= 1 ? 'r' : '' : n >= 5 && (sxLev(a.r, b.r, n > 6 ? 2 : 1) <= (n > 6 ? 2 : 1) || pre(a.r) === pre(b.r)) ? 'r' : ''; if (s) o.push({a: a.w, b: b.w, c, v: c * 3 + Math.min(a.f, b.f)}); }
   o.sort((x, y) => y.v - x.v); const used = new Set(); P.tw = o.filter(x => !used.has(x.a) && !used.has(x.b) && used.add(x.a) && used.add(x.b)); return P.tw.slice(0, max); }
-const sxTwC = (P, area, n, cols) => { const T = sxTwins(P, n); if (cols > 3 && T.length < 7) cols = 3; const z = S.lang === 'de' ? '' : ' zh', one = w => `<span title="${esc(w.r)}"><b class="say${z}${w.h.length > (z ? 5 : 13) ? ' sm' : ''}">${esc(w.h)}</b><em>${esc(w.m)}</em></span>`; return sxC(area, 'Похожие, забываю вместе', T.length ? `<div class="xtw" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${T.map(x => `<div>${one(x.a)}${one(x.b)}<u title="столько дней забыты оба">${x.c} ${pl(x.c, 'раз', 'раза', 'раз')}</u></div>`).join('')}</div>` : '<p class="s" style="margin:auto">Таких пар пока нет.</p>', {r: 'сколько раз в один день'}); };
+const sxTwC = (P, area, n, cols) => { const T = sxTwins(P, n); if (cols > 3 && T.length < 7) cols = 3; const z = S.lang === 'de' ? '' : ' zh', fz = Math.max(z ? 15 : 12, Math.min(z ? 23 : 17, Math.floor((z ? 106 : 210) / Math.max(1, ...T.flatMap(x => [x.a.h.length, x.b.h.length]))))), one = w => `<span title="${esc([w.r, w.m].filter(Boolean).join(', '))}"><b class="say${z}" style="font-size:${fz}px">${esc(w.h)}</b><em${sxSh(w.m, z ? 18 : 26).length > (z ? 17 : 25) ? ' class="sm"' : ''}>${esc(sxSh(w.m, z ? 18 : 26))}</em></span>`; return sxC(area, 'Похожие, забываю вместе', T.length ? `<div class="xtw" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${T.map(x => `<div>${one(x.a)}${one(x.b)}<u title="столько дней забыты оба">${x.c} ${pl(x.c, 'раз', 'раза', 'раз')}</u></div>`).join('')}</div>` : '<p class="s" style="margin:auto">Таких пар пока нет.</p>', {r: 'сколько раз в один день'}); };
 const sxAvT = v => v == null ? '' : `среднее <b>${txN(v)}%</b>`;
 /* the ends of nouns that give the article away */
 const SXGC = {der: 'var(--k-new)', die: 'var(--k-back)', das: 'var(--k-gram)'};
@@ -1800,7 +2096,7 @@ function sxWeak(P){
     ${sxC('1/1/2/10', 'Артикли', sxCh('genus', 'margin-top:12px'), {r: 'удержание слов'})}
     ${sxC('1/10/3/17', 'Окончание подсказывает артикль', `<div class="xen">${EN.map(x => `<div><b>-${x.s}</b><u>${['der', 'die', 'das'].map(a => x.c[a] ? `<i class="xgr" style="width:${f1(x.c[a] / x.n * 100)}%;background:${SXGC[a]}"></i>` : '').join('')}</u><em>${x.t}</em><span>${txN(x.p)}%</span></div>`).join('')}</div>`)}
     ${kinds('1/17/2/25')}
-    ${sxC('2/1/3/10', 'Существительные, которые забываю', `<div class="xnn">${wk.map(({w, r}) => `<p><b class="say"><i style="color:${SXGC[w.a]}">${w.a}</i> ${esc(w.h)}</b><span>${esc(w.m)}</span><em>${txN(r)}%</em></p>`).join('') || '<p class="s">Пока мало повторений.</p>'}</div>`)}
+    ${sxC('2/1/3/10', 'Существительные, которые забываю', `<div class="xnn">${wk.map(({w, r}) => `<p><b class="say"><i style="color:${SXGC[w.a]}">${w.a}</i> ${esc(w.h)}</b><span${sxSh(w.m, 27).length > 25 ? ' class="sm"' : ''} title="${esc(w.m)}">${esc(sxSh(w.m, 27))}</span><em>${txN(r)}%</em></p>`).join('') || '<p class="s">Пока мало повторений.</p>'}</div>`)}
     ${sxC('2/17/3/25', 'Приставки глаголов', sxCh('loll', 'margin-top:8px'), {r: sxAvT(avg)})}
     ${sxTwC(P, '3/1/4/25', 8, 4)}</div>`;
 }
@@ -1820,12 +2116,14 @@ const sxHash = () => /^#(stats|hard)$/.test(location.hash), sxKey = () => locati
 const sxData = () => { const C = txCalc(S.lang); return C && Object.keys(C.D.rl).length ? C : SXNUL[S.lang] ??= {D: {rl: {}, lang: S.lang}, td: dayNo(), d0: dayNo(), N: 1, K: [[0, 0]], ev: []}; };
 const sxNeed = () => Promise.all(S.lang === 'ja' ? [loadJa(), loadJg(), JP ? 0 : fetch('/l/data/ja_pitch.json').then(r => r.json()).then(x => { JP = x.a; }).catch(() => {})] : S.lang === 'de' ? [loadDe(), loadDg()] : [loadChars()]).catch(() => {});
 const SXPG = {all: sxAll, w: sxWords, k: sxKan, g: sxGram, t: sxTime, z: sxWeak, h: sxHard};
+/* week, month, 90 days, all the time: a line with points; SX.tp = the point he comes from */
+const sxTl = L => { const i = Math.max(0, L.findIndex(o => o[0] === SX.r)), p = SX.tp ?? i; SX.tp = null; return `<div class="sxtl" role="group" aria-label="За какое время" style="--n:${L.length - 1};--i:${i};--p:${Math.min(p, L.length - 1)}"><i></i><u></u>${L.map((o, k) => `<button data-r="${o[0]}" aria-pressed="${k === i}"${k < i ? ' class="bf"' : ''}>${o[1]}</button>`).join('')}<b></b></div>`; };
 /* fill the page with the newest numbers; anim = the charts grow once */
 function sxFill(anim){ const el = $('.sx'), C = sxData(); if (!el || !C) return; if (location.hash === '#hard') SX.t = 'h'; else if (SX.t === 'h' || !SXP().some(x => x[0] === SX.t)) SX.t = 'all'; const P = SX.P = sxPrep(C); SX.C = C; SX.key = sxKey(); sxLang(P); sxRev(P); if (P.cs.length) sxHn(S.lang, P.hard.length); if (SX.iso && !P.days.some(d => d.c[SX.iso])) SX.iso = null; if (SX.r0 == null) { const n = k => P.days.slice(-k).reduce((a, x) => a + x.y[0] + x.m[0], 0); SX.r = [30, 90].find(k => k < P.N && n(k) >= (SX.t === 'z' ? 600 : 60)) || 0; } else if (SX.r >= P.N) SX.r = 0;
-  const opt = [[30, '30 дней'], [90, '90 дней'], [0, 'всё время']].filter(o => !o[0] || o[0] < P.N), seg = /^(all|w|k|t|z)$/.test(SX.t) && !(SX.t === 'k' && S.lang === 'zh') && opt.length > 1 ? `<div class="seg">${opt.map(o => `<button data-r="${o[0]}" aria-pressed="${o[0] === SX.r}">${o[1]}</button>`).join('')}</div>` : '';
+  const opt = [[7, 'неделя'], [30, 'месяц'], [90, '90 дней'], [0, 'всё время']].filter(o => !o[0] || o[0] < P.N), seg = /^(all|w|k|t|z)$/.test(SX.t) && !(SX.t === 'k' && S.lang === 'zh') && opt.length > 1 ? sxTl(opt) : '';
   clearTimeout(SX.go); el.classList.toggle('go', !!anim && !QUIET); if (anim) SX.go = setTimeout(() => el.classList.remove('go'), 1700); el.innerHTML = sxHead(seg) + SXPG[SX.t](P) + '<div class="sxq"></div>';
   if (SX.t === 'h') { sxTable(); sxCard(); const i = $('#sxsr'); i.oninput = () => { SX.q = i.value; SX.pg = 0; sxTable(); }; i.onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); if (SX.q) { SX.q = i.value = ''; sxTable(); } else i.blur(); } }; } sxPaint(); if (anim) el.scrollTop = 0; }
-const sxGo = k => { if (!SXP().some(x => x[0] === k) || k === SX.t) return; SX.t = k; try { sessionStorage.setItem('lcm-stt', k === 'h' ? 'all' : k); } catch (e) {} history.replaceState(history.state, '', k === 'h' ? '#hard' : '#stats'); sxFill(true); $(`.xtb [data-t="${k}"]`)?.focus({preventScroll: true}); };
+const sxGo = k => { if (!SXP().some(x => x[0] === k) || k === SX.t) return; SX.t = k; try { sessionStorage.setItem('lcm-stt', k === 'h' ? 'all' : k); } catch (e) {} history.replaceState(history.state, '', k === 'h' ? '#hard' : '#stats'); sxFill(true); $(`.sxhd [data-t="${k}"]`)?.focus({preventScroll: true}); };
 document.addEventListener('click', e => { const a = e.target.closest?.('a[data-st]'); if (a) SX.t = a.dataset.st; }, true);
 function stDraw(){ if (!sxHash()) return; const C = sxData(), key = sxKey();
   if ($('.sx.ok') && SX.key === key) { if (SX.C !== C && (TX.fresh || SX.C.td !== C.td || !Object.keys(SX.C.D.rl).length)) sxFill(); return; }
@@ -1839,8 +2137,8 @@ function sxBind(){ const el = $('.sx'); if (!el) return; bindSay(el);
   keys(e => { if (e.ctrlKey || e.altKey || e.metaKey || e.target.closest?.('input,textarea') || !/^Arrow(Left|Right)$/.test(e.key)) return; const L = SXP().map(x => x[0]), i = L.indexOf(SX.t) + (e.key === 'ArrowRight' ? 1 : -1); if (L[i]) { e.preventDefault(); sxGo(L[i]); } });
   el.addEventListener('click', e => { const q = s => e.target.closest(s), P = SX.P; let b;
     if (b = q('[data-a]')) { if (!TX.busy) txLoad('live'); return; }
-    if (b = q('.xtb [data-t]')) return sxGo(b.dataset.t);
-    if (b = q('.sxhd [data-r]')) { const r = +b.dataset.r; if (r === SX.r) return; SX.r = r; SX.r0 = 1; return sxFill(true); }
+    if (b = q('.sxhd [data-t]')) return sxGo(b.dataset.t);
+    if (b = q('.sxhd [data-r]')) { const r = +b.dataset.r; if (r === SX.r) return; SX.tp = $$('.sxtl button', el).findIndex(x => +x.dataset.r === SX.r); SX.r = r; SX.r0 = 1; sxFill(true); return $(`.sxtl [data-r="${r}"]`, el)?.focus({preventScroll: true}); }
     if (b = q('[data-k]')) { SX.iso = SX.iso === b.dataset.k ? null : b.dataset.k; const c = $('.sxct', el); c.classList.toggle('iso', !!SX.iso); c.innerHTML = sxCats(P); el.classList.remove('go'); void el.offsetWidth; el.classList.add('go'); clearTimeout(SX.go); SX.go = setTimeout(() => el.classList.remove('go'), 1200); return sxPaint('time'); }
     if (b = q('[data-f]')) { SX.f = b.dataset.f; SX.q = ''; $('#sxsr').value = ''; SX.pg = 0; return sxTable(); }
     if (b = q('[data-g]')) { SX.pg += +b.dataset.g; return sxTable(); }
@@ -1878,7 +2176,7 @@ const LBASE = /^\/lang\//.test(location.pathname) ? '/lang/' : '/l/';   // Lang 
 const STANDALONE = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 function calm(){ return matchMedia('(prefers-reduced-motion: reduce)').matches || document.hidden; }
 function setLang(k){
-  S.lang = LANGS[k] ? k : 'zh';
+  S.lang = LANGS[k] ? k : 'zh'; document.documentElement.dataset.l = S.lang;
   document.title = LANGS[S.lang][0].toUpperCase() + LANGS[S.lang].slice(1);
   $$('.lang[data-lang]').forEach(a => a.classList.toggle('on', a.dataset.lang === S.lang));
 }
@@ -1906,20 +2204,22 @@ function switchLang(k, push){
     mapShut = [k, push]; return; }
   if (k === S.lang && !switching) { if (push) { if (location.hash && location.hash !== '#home') location.hash = 'home'; else route(); } return; }
   const dir = LK.indexOf(k) > LK.indexOf(S.lang) ? 1 : -1, me = ++swN, soft = !calm() && !!document.startViewTransition && !!window.LB?.turn && innerWidth > 860, here = !!$('.hello') && app.classList.contains('home');
-  window.LB?.stop?.(); clearTimeout(shotT); switching = true; setLang(k); persist(); brandTo(LANGS[k], here ? 0 : dir); hideFly(true); keys(null);
+  window.LB?.stop?.(); clearTimeout(shotT); primeMap(k); switching = true; setLang(k); persist(); brandTo(LANGS[k], here ? 0 : dir); keys(null);
   if (push && !STANDALONE) try { history.pushState(null, '', (SITE ? LBASE + LANGS[k] + '/' : location.pathname + location.search) + (SITE ? '' : '#home')); } catch (e) {}
   else if (push && location.hash && location.hash !== '#home') try { history.replaceState(null, '', location.pathname + location.search + '#home'); } catch (e) {}
   const stay = soft && here && /^#?(home)?$/.test(location.hash), need = k === 'ja' ? Promise.all([loadJa(), loadJg()]) : k === 'de' ? Promise.all([loadDe(), loadDg()]) : Promise.resolve();
-  Promise.all([need.catch(() => {}), coverFrom(k), stay ? lqLib().catch(() => {}) : 0]).then(([, cover]) => { if (me !== swN) return;
-    const draw = () => { if (me !== swN) return false; switching = false; swUntil = 0; cover(); if (stay) QUIET = true; try { route(stay); } finally { QUIET = false; } first = false; swUntil = Date.now() + 1400; };   // draw first, then hold off background redraws
+  Promise.all([need.catch(() => {}), coverFrom(k), stay ? lqLib().catch(() => {}) : 0, stay ? mapSoon(k) : 0]).then(([, cover]) => { if (me !== swN) return;
+    const draw = () => { if (me !== swN) return false; switching = false; swUntil = 0; const up = stay && mapHere(k); if (up) COVER = coverJw = null; else cover(); if (stay) QUIET = true; try { route(stay); } finally { QUIET = false; } if (up && $('#wslot')) LangWorld.here($('#wslot'), wordStats(k).known, k, () => !!COVER || holdWorld); else if (stay) { const c = COVER, go = () => { if (me !== swN || COVER !== c || !holdWorld) return; if (!mapHere(k)) return setTimeout(go, 16); const s = $('#wslot'), v = s && LangWorld.here(s, wordStats(k).known, k, () => !!COVER || holdWorld); if (v) uncover(v, 1); }; go(); } first = false; swUntil = Date.now() + 1400; };   // draw first, then hold off background redraws
     if (!stay) { holdWorld = false; return draw(); }
     holdWorld = true; window.LB.turn(dir, draw, () => { if (me === swN) { holdWorld = false; world(k); } });
   });
 }
 $$('.lang[data-lang]').forEach(a => { const k = a.dataset.lang; a.href = SITE && !STANDALONE ? LBASE + LANGS[k] + '/' : '#home';
+  a.addEventListener('pointerenter', () => primeMap(k)); a.addEventListener('focus', () => primeMap(k));
   a.addEventListener('click', e => { if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return; e.preventDefault(); $('.bw').blur?.(); document.activeElement?.blur(); switchLang(k, true); }); });
 if (SITE) addEventListener('popstate', () => { const k = LK.find(x => location.pathname.startsWith(LBASE + LANGS[x])); if (k && k !== S.lang) switchLang(k, false); });
 setLang((STANDALONE ? S.lang : SITE) || S.lang || 'zh'); brandTo(LANGS[S.lang]);
+if (/^#?(home)?$/.test(location.hash) && innerWidth > 860) worldJs().then(() => { const k = S.lang, c = COVER; LangWorld.prime(k); if (!c || !$('#wslot') || document.prerendering || FROM) return; const go = () => { if (COVER !== c || S.lang !== k || !$('#wslot') || window.LangWorld.view) return; if (!LangWorld.ready(k)) return setTimeout(go, 16); let n = null; try { n = localStorage.getItem(k === 'ja' ? 'lcm-world' : 'lcm-world-' + k); } catch (e) {} const v = n !== null && LangWorld.here($('#wslot'), +n || 0, k, () => !!COVER); if (v) uncover(v); }; go(); }).catch(() => {});
 /* Lang 2.0 (2026-12-21): only the owner (the Patriarch of cave) sees it. One button goes between lang and Lang 2.0 on the
    same language and the same page, to compare them (also Numpad 0 on the computer). Both keep one progress (localStorage). */
 { const OWNER = '6cb182ec-1141-4d99-bff6-c6c9aa7941f2', V2 = /^\/lang\/|\/v2\.html$/.test(location.pathname);
@@ -1937,43 +2237,21 @@ setLang((STANDALONE ? S.lang : SITE) || S.lang || 'zh'); brandTo(LANGS[S.lang]);
   } }
 
 
-// Word List (zh): the ↓ key brings today's plan day to the top, just under the column header; once there, ↓ scrolls as usual
-function wlToday(){
-  let d; try { d = planCur('zh'); } catch (e) { return false; }   // the plan may still be loading
-  const hs = $$('.dh[data-g]'), h = hs.filter(x => +x.dataset.g <= d).pop() || hs[0]; if (!h || !h.offsetParent) return false;
-  // whichever box really scrolls in this layout: the list itself, the Word List block, or the whole page
-  let sc = h.parentElement;
-  while (sc && !(sc.scrollHeight > sc.clientHeight + 2 && (sc === document.documentElement || /(auto|scroll)/.test(getComputedStyle(sc).overflowY)))) sc = sc.parentElement;
-  sc = sc || document.scrollingElement || document.documentElement; const page = sc === document.body || sc === document.documentElement;
-  // where the day header must stop: under the top bar (page scroll) and under the sticky column header
-  let top = page ? 0 : sc.getBoundingClientRect().top;
-  const nav = $('nav'); if (page && nav && /sticky|fixed/.test(getComputedStyle(nav).position)) top = Math.max(top, nav.getBoundingClientRect().bottom);
-  // the column header counts only where it really sticks: its scrolling box is the one we move
-  let lh = $('.lh'), lp = lh?.parentElement; while (lp && lp !== document.documentElement && getComputedStyle(lp).overflowY === 'visible') lp = lp.parentElement;
-  if (!lh || !lh.offsetParent || getComputedStyle(lh).position !== 'sticky' || !(lp === sc || (page && (lp === document.body || lp === document.documentElement)))) lh = null;
-  if (lh) top += lh.getBoundingClientRect().height + (parseFloat(getComputedStyle(lh).top) || 0);
-  const y = Math.round(h.getBoundingClientRect().top - top);
-  if (y <= 2) return false;
-  sc.scrollTo({top: sc.scrollTop + y, behavior: 'smooth'});
-  // when the scroll stops: line it up exactly (the list moves by a few pixels once its header sticks)
-  let done = false; const fix = () => { if (done) return; done = true; const t = lh ? lh.getBoundingClientRect().bottom : top, z = Math.round(h.getBoundingClientRect().top - t); if (Math.abs(z) > 1) sc.scrollBy({top: z, behavior: 'instant'}); };
-  (sc === document.documentElement ? window : sc).addEventListener('scrollend', fix, {once: true}); setTimeout(fix, 1500);
-  return true;
-}
-addEventListener('keydown', e => { if (e.key !== 'ArrowDown' || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || S.lang !== 'zh' || !location.hash.startsWith('#words') || e.target.closest?.('input,textarea,select')) return; if (wlToday()) e.preventDefault(); });
+/* Word List: ↑ ↓ go from word to word (also from the search), Space and Enter play the word again */
+addEventListener('keydown', e => { if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || busy || !location.hash.startsWith('#words') || !wlOn() || !pop.classList.contains('hide')) return; const inp = e.target.closest?.('input,textarea,select'); if (inp && inp.id !== 'fq') return;
+  if (/^Arrow(Up|Down)$/.test(e.key)) { e.preventDefault(); wlStep(e.key === 'ArrowDown' ? 1 : -1); } else if ((e.key === 'Enter' || e.key === ' ' && !inp) && !e.target.closest?.('a,button')) { e.preventDefault(); wlPlay(); } });
 addEventListener('keydown', e => { if (busy || location.hash === '#write' || e.target.closest?.('input,textarea,select')) return; const k = {Numpad7: 'zh', Numpad8: 'de', Numpad9: 'ja'}[e.code]; if (k) { e.preventDefault(); switchLang(k, true); } });   // numpad 7 8 9 = languages (kept on the computer: the user wants it)
 
 /* ---------- settings ---------- */
 const pop = $('#pop');
 $('#gear').onclick = e => { e.stopPropagation(); if (pop.classList.contains('hide')) { const b = $('#gear').getBoundingClientRect(), n = $('#gear').closest('.hnav')?.getBoundingClientRect() || b, right = Math.max(16, innerWidth - n.right), top = n.bottom + 8; if (b.width && innerWidth > 860) { pop.style.right = right + 'px'; pop.style.top = top + 'px'; pop.style.maxHeight = innerHeight - top - 16 + 'px'; } else pop.removeAttribute('style'); } pop.classList.toggle('hide'); akUI(); };   // opens right under the panel it belongs to
-$$('#th button').forEach(b => b.onclick = () => { S.settings.theme = b.dataset.v; S.setAt = Date.now(); theme(); persist(); hideFly(true); });
+$$('#th button').forEach(b => b.onclick = () => { S.settings.theme = b.dataset.v; S.setAt = Date.now(); theme(); persist(); if (wlOn() && WLC) { $('#wbig').dataset.k = ''; wlShow(WLC, false, true); } });
 $$('#gi button').forEach(b => { b.setAttribute('aria-pressed', (b.dataset.v === '1') === (S.settings.girl !== false)); b.onclick = () => setGirl(b.dataset.v === '1'); });
-document.addEventListener('click', e => { if (!pop.contains(e.target) && e.target.id !== 'gear') pop.classList.add('hide');
-  if (innerWidth <= 860 && fly.classList.contains('on') && !fly.contains(e.target) && !e.target.closest('.row')) hideFly(true); });
+document.addEventListener('click', e => { if (!pop.contains(e.target) && e.target.id !== 'gear') pop.classList.add('hide'); });
 document.addEventListener('keydown', e => {
   const h = location.hash.slice(1), inp = e.target.closest?.('input,textarea,select');
   if (e.key === 'Escape') {
-    const open = !pop.classList.contains('hide') || fly.classList.contains('on'); pop.classList.add('hide'); hideFly(true); if (open || e.defaultPrevented) return;
+    const open = !pop.classList.contains('hide'); pop.classList.add('hide'); if (open || e.defaultPrevented) return;
     if (inp?.id === 'fq') { if (inp.value) { inp.value = ''; inp.oninput({target: inp}); } else inp.blur(); return; }
     if (inp) return; if (/^(stats|hard)$/.test(h) && sxEsc()) return; if (/^(words|lessons|stats|hard)/.test(h)) location.hash = 'home'; else if (/^(jsheet|jmap|pinyin)/.test(h)) location.hash = 'lessons'; return; }
   if (h.startsWith('words') && !inp && !e.ctrlKey && !e.metaKey && !e.altKey && !e.code.startsWith('Numpad') && (e.key === '/' || e.key.length === 1 && /\p{L}/u.test(e.key))) { const q = $('#fq'); if (!q) return; if (e.key === '/') e.preventDefault(); q.focus({preventScroll: true}); q.select(); }
@@ -1982,55 +2260,63 @@ document.addEventListener('keydown', e => {
 /* ---------- прописи: free writing on Chinese practice paper (田字格) over the whole screen ----------
    No checking: you write anywhere, as much as you like. Every cell of the grid you write in counts once for the character
    (S.wr[char], synced). The hint (a faint character in each cell + the stroke order on the left) goes on and off with H. */
-const wSel = () => S.wsel?.list || [];
-const wChars = () => { const o = []; for (const w of wSel()) for (const c of w) if (/[\u3400-\u9fff]/.test(c) && !o.includes(c)) o.push(c); return o; };
-function wPick(h, on){ const L = wSel().filter(x => x !== h); if (on) L.push(h); S.wsel = {list: L, at: Date.now()}; persist(); }
+const wSK = () => S.lang === 'ja' ? 'wselJ' : 'wsel', wSel = () => S[wSK()]?.list || [], wKey = x => S.lang === 'ja' ? x.w.h : x.k;   // Chinese and Japanese are kept apart
+const wCan = x => S.lang === 'zh' || S.lang === 'ja' && /[\u3400-\u9fff]/.test(jaPlain(x.w.h));
+const wChars = () => { const o = []; for (const w of wSel()) for (const c of S.lang === 'ja' ? jaPlain(w) : w) if (/[\u3400-\u9fff]/.test(c) && !o.includes(c)) o.push(c); return o; };
+function wPick(h, on){ const L = wSel().filter(x => x !== h); if (on) L.push(h); S[wSK()] = {list: L, at: Date.now()}; persist(); }
 const writeBtn = () => { const n = wChars().length; return `<a class="hardb wrb" href="${n ? '#write' : '#words'}"><i class="off"></i>учить иероглифы${n ? `<b>${n}</b>` : ''}</a>`; };
+/* the strokes of the Japanese kanji in the Japanese order (data/ja_chars.json, from the same source as the Anki cards) */
+let JCH = null, jchP; const loadJch = () => jchP ??= fetch('/l/data/ja_chars.json').then(r => r.json()).then(x => JCH = x).catch(() => { jchP = null; });
 const WR = {c: null, ink: {}, cur: null, model: null};
 let routeCur = '', routeLast = 'home';
 function writePage(){
-  const lang = S.lang, back = () => { location.hash = routeLast && routeLast !== 'write' ? routeLast : 'home'; };
-  if (lang !== 'zh') { location.hash = 'home'; return; }
-  if (!CH) { loadChars().then(() => location.hash === '#write' && writePage()); return; }
-  const chars = wChars();
+  const lang = S.lang, ja = lang === 'ja', back = () => { location.hash = routeLast && routeLast !== 'write' ? routeLast : 'home'; };
+  if (lang === 'de') { location.hash = 'home'; return; }
+  if (ja ? !JCH || !JA : !CH) { Promise.all(ja ? [loadJch(), loadJa()] : [loadChars()]).then(() => (ja ? JCH && JA : CH) && location.hash === '#write' && S.lang === lang && writePage()); return; }
+  const chars = wChars(), D = ja ? JCH : CH, arrow = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg>';
   if (!chars.length) {
-    show(`<div class="wpe"><div><p>Отметь слова в Word List — их иероглифы появятся здесь.</p><a class="btn main" href="#words">Открыть Word List</a></div></div>`, '', () => keys(e => { if (e.key === 'Escape') back(); }));
+    show(`<div class="wrp"><div class="card wrp-0"><h2>Прописи пустые</h2><p>Отметь слова галочкой в Word List, и их ${ja ? 'кандзи' : 'иероглифы'} появятся здесь.</p><div><a class="btn main" href="#words">Открыть Word List</a><button class="btn" id="wke">Назад</button></div></div></div>`, '', () => { $('#wke').onclick = back; keys(e => { if (e.key === 'Escape') back(); }); });
     return;
   }
   if (!chars.includes(WR.c)) WR.c = chars[0];
   const st = S.settings, COLS = 10, hint = () => st.wrHint !== false;   // always 10 cells in a row; as many rows as the height holds
-  show(`<div class="wp">
-    <aside class="wpl"><div class="wpm" id="wpm"><svg class="gr" viewBox="0 0 100 100" preserveAspectRatio="none"><line class="g" x1="50" y1="0" x2="50" y2="100"/><line class="g" x1="0" y1="50" x2="100" y2="50"/></svg><div class="hw" id="wph"></div></div>
-      <div class="wpi" id="wpi" title="послушать"></div>
-      <div class="wps" id="wps"></div>
-      <div class="wpk"><button id="wkh">H подсказка</button> · <button id="wkc">C стереть</button><br><kbd>Ctrl Z</kbd> назад · <kbd>↑ ↓</kbd> знак<br><button id="wke">Esc выход</button></div></aside>
-    <div class="wpz" id="wpz"><svg id="wpg"></svg><canvas id="wpc"></canvas></div></div>`, '', () => {
+  show(`<div class="wrp">
+    <aside class="card wrp-l"><header><button id="wke" title="Выйти (Esc)">${arrow}</button><h2>Прописи</h2></header>
+      <div class="wrp-m" id="wpm"><svg viewBox="0 0 1024 1024">${WQL}</svg><div class="hw" id="wph"></div></div>
+      <div class="wrp-i" id="wpi"></div>
+      <div class="wrp-h"><span>${chars.length} ${ja ? 'кандзи' : pl(chars.length, 'иероглиф', 'иероглифа', 'иероглифов')}</span><button id="wkx" title="Снять все галочки в Word List">убрать все</button></div>
+      <div class="wrp-s" id="wps"></div>
+      <footer><button id="wkh" title="Бледный образец в клетках">Подсказка<kbd>H</kbd></button><button id="wku" title="Убрать последнюю черту">Отменить<kbd>Ctrl Z</kbd></button><button id="wkc" title="Стереть весь лист">Стереть<kbd>C</kbd></button></footer></aside>
+    <div class="card wpz" id="wpz"><svg id="wpg"></svg><canvas id="wpc"></canvas></div></div>`, '', () => {
     const Z = $('#wpz'), cv = $('#wpc'), ctx = cv.getContext('2d'), G = $('#wpg');
     let geo = {z: 100, ox: 0, oy: 0, w: 0, h: 0}, drawing = null;
-    const ink = () => WR.ink[WR.c] ??= [];
+    const kc = c => (ja ? 'j' : '') + c, ink = () => WR.ink[kc(WR.c)] ??= [];   // the sheets and the counts of the two languages are kept apart
     const cellsOf = L => new Set(L.map(k => { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const [x, y] of k.p) { a = Math.min(a, x); b = Math.max(b, x); c = Math.min(c, y); d = Math.max(d, y); } return Math.floor((a + b) / 2) + ',' + Math.floor((c + d) / 2); }));
-    const cnt = c => (S.wr || {})[c] || 0;
-    const bump = (c, d) => { if (!d) return; (S.wr ??= {})[c] = Math.max(0, cnt(c) + d); (S.wrT ??= {})[c] = Date.now(); persist(); list(); };   // wrT: when each count changed (sync keeps the newer)
+    const cnt = c => (S.wr || {})[kc(c)] || 0;
+    const bump = (c, d) => { if (!d) return; (S.wr ??= {})[kc(c)] = Math.max(0, cnt(c) + d); (S.wrT ??= {})[kc(c)] = Date.now(); persist(); list(); };   // wrT: when each count changed (sync keeps the newer)
     function list(){
-      $('#wps').innerHTML = chars.map(c => `<button class="wpr ${c === WR.c ? 'on' : ''}" data-c="${c}"><b>${c}</b><span>${esc((CH[c]?.py || [])[0] || '')}</span><em class="${cnt(c) ? 'n' : ''}">${cnt(c)}</em></button>`).join('');
-      $$('#wps .wpr').forEach(b => b.onclick = () => pick(b.dataset.c));
+      $('#wps').innerHTML = chars.map(c => `<button class="${c === WR.c ? 'on' : ''}" data-c="${c}" title="${cnt(c) ? `написан ${cnt(c)} ${pl(cnt(c), 'раз', 'раза', 'раз')}` : 'ещё не написан'}">${ja ? `<b class="ja">${c}</b>` : zhWz(c)}<em>${cnt(c) || ''}</em></button>`).join('');
+      $$('#wps button').forEach(b => b.onclick = () => pick(b.dataset.c));
     }
     function info(){
-      const c = WR.c, w = WORDS.find(x => x.h.includes(c));
-      $('#wpi').innerHTML = `<b>${esc((CH[c]?.py || []).join(', '))}</b><span>${esc(CH[c]?.def || '')}</span>${w && w.h !== c ? `<span>${esc(w.h)} · ${esc(w.p)} · ${esc(w.e)}</span>` : ''}`;
-      $('#wpi').onclick = () => { const ww = WORDS.find(x => x.h === c) || w; if (ww) sayW(ww.h); };
-      try { WR.model?.pauseAnimation(); } catch (e) {} $('#wph').innerHTML = ''; $('#wpm').style.visibility = hint() ? '' : 'hidden';
-      if (window.HanziWriter && CH[c] && hint()) { const el = $('#wph'), z = el.clientWidth || 190, cs = getComputedStyle(document.documentElement);
-        WR.model = HanziWriter.create(el, c, {width: z, height: z, padding: z * .08, showCharacter: false, showOutline: true, outlineColor: cs.getPropertyValue('--line').trim(), strokeColor: cs.getPropertyValue('--ink').trim(),
-          strokeAnimationSpeed: 1, delayBetweenStrokes: 220, delayBetweenLoops: 1600, charDataLoader: (ch, ok) => ok({strokes: CH[ch].s, medians: CH[ch].m, radStrokes: CH[ch].r})});
+      const c = WR.c, own = ja ? JA.chars.find(x => jaPlain(x.h) === c) : null, all = ja ? JA.words : WORDS, w = (ja ? wSel() : wSel().filter(x => x !== c)).map(h => all.find(x => x.h === h) || (ja ? JA.chars.find(x => x.h === h) : null)).find(x => x && x.h.includes(c) && x !== own), plain = h => ja ? jaPlain(h) : h;
+      const rd = ja ? own?.r || '' : (CH[c]?.py || []).join(', '), mean = ja ? own?.e || '' : CH[c]?.def || '', pr = plain(rd);
+      const sy = ja ? own || w : WORDS.find(x => x.h === c) || w || WORDS.find(x => x.h.includes(c));
+      $('#wpi').innerHTML = `${pr ? `<div><b class="${ja ? 'ja' : ''}">${esc(pr)}</b>${sy ? `<button class="play" aria-label="Послушать">${I.play}</button>` : ''}</div><p>${esc(mean)}</p>` : ''}${w ? `<div class="wrp-w"><span class="${ja ? 'ja' : 'zh'}">${esc(plain(w.h))}</span><i class="${ja ? 'ja' : ''}">${esc(plain(ja ? w.r || '' : w.p))}</i>${!pr && sy ? `<button class="play" aria-label="Послушать">${I.play}</button>` : ''}</div><p>${ja ? jaE(w.e) : esc(w.e)}</p>` : ''}`;
+      const pb = $('#wpi .play'); if (pb) pb.onclick = () => ja ? say(sy.h.replace(PT, '$1'), 'ja', pb) : sayW(sy.h, pb);
+      try { WR.model?.pauseAnimation(); } catch (e) {} const el = $('#wph'); el.innerHTML = '';
+      if (window.HanziWriter && D[c]) { const z = el.clientWidth || 244, cs = getComputedStyle(document.documentElement);
+        WR.model = HanziWriter.create(el, c, {width: z, height: z, padding: z * .07, showCharacter: false, showOutline: true, outlineColor: cs.getPropertyValue('--line').trim(), strokeColor: cs.getPropertyValue('--ink').trim(),
+          strokeAnimationSpeed: 1, delayBetweenStrokes: 220, delayBetweenLoops: 1600, charDataLoader: (ch, ok) => ok({strokes: D[ch].s, medians: D[ch].m, radStrokes: D[ch].r})});
         WR.model.loopCharacterAnimation(); }
-      $('#wkh').classList.toggle('off', !hint());
+      else el.innerHTML = `<i class="${ja ? 'ja' : 'zh'}">${esc(c)}</i>`;
+      $('#wkh').setAttribute('aria-pressed', hint());
     }
     function grid(){
-      const R = Z.getBoundingClientRect(), pad = 16, z = Math.floor((R.width - 2 * pad) / COLS), rws = Math.max(1, Math.floor((R.height - 2 * pad) / z));
+      const R = {width: Z.clientWidth, height: Z.clientHeight}, pad = 34, z = Math.floor((R.width - 2 * pad) / COLS), rws = Math.max(1, Math.floor((R.height - 2 * pad) / z));
       geo = {z, w: R.width, h: R.height, ox: Math.round((R.width - COLS * z) / 2), oy: Math.round((R.height - rws * z) / 2), rws};
-      const c = WR.c, hex = c.codePointAt(0).toString(16); if (CH[c]) symbol(c);
-      const hk = !hint() ? '' : CH[c] ? `<use class="k" href="#c${hex}" x="${z * .08}" y="${z * .08}" width="${z * .84}" height="${z * .84}"/>` : `<text class="k" x="${z / 2}" y="${z * .8}" font-size="${z * .78}" text-anchor="middle">${esc(c)}</text>`;
+      const c = WR.c, hex = (ja ? 'j' : '') + c.codePointAt(0).toString(16); if (D[c]) symbol(c, D, 'c' + hex);
+      const hk = !hint() ? '' : D[c] ? `<use class="k" href="#c${hex}" x="${z * .08}" y="${z * .08}" width="${z * .84}" height="${z * .84}"/>` : `<text class="k" x="${z / 2}" y="${z * .8}" font-size="${z * .78}" text-anchor="middle"${ja ? ' style="font-family:\'Klee One\',var(--zh)"' : ''}>${esc(c)}</text>`;
       G.innerHTML = `<defs><pattern id="wpp" x="${geo.ox}" y="${geo.oy}" width="${z}" height="${z}" patternUnits="userSpaceOnUse">${hk}<line class="g" x1="${z / 2}" y1="0" x2="${z / 2}" y2="${z}"/><line class="g" x1="0" y1="${z / 2}" x2="${z}" y2="${z / 2}"/><rect class="b" x="0" y="0" width="${z}" height="${z}"/></pattern></defs><rect x="${geo.ox}" y="${geo.oy}" width="${COLS * z}" height="${geo.rws * z}" fill="url(#wpp)"/><rect class="b" x="${geo.ox}" y="${geo.oy}" width="${COLS * z}" height="${geo.rws * z}"/>`;
       const dpr = devicePixelRatio || 1; cv.width = Math.round(R.width * dpr); cv.height = Math.round(R.height * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       paint();
@@ -2055,11 +2341,11 @@ function writePage(){
     cv.onpointermove = e => { if (!drawing) return; for (const ev of (e.getCoalescedEvents?.() || [e])) { const q = pt(ev), l = drawing.p[drawing.p.length - 1]; if (Math.hypot(q[0] - l[0], q[1] - l[1]) * geo.z < 1.2) continue; drawing.p.push(q); seg(drawing, drawing.p.length - 1); } };
     const up = () => { if (!drawing) return; const L = ink(), before = cellsOf(L.slice(0, -1)).size; drawing = null; bump(WR.c, cellsOf(L).size - before); };
     cv.onpointerup = up; cv.onpointercancel = up;
-    function pick(c){ if (!c || c === WR.c) return; WR.c = c; list(); info(); grid(); $('.wpr.on')?.scrollIntoView({block: 'nearest'}); }
+    function pick(c){ if (!c || c === WR.c) return; WR.c = c; list(); info(); grid(); $('#wps .on')?.scrollIntoView({block: 'nearest'}); }
     const undo = () => { const L = ink(); if (!L.length) return; const before = cellsOf(L).size; L.pop(); bump(WR.c, cellsOf(L).size - before); paint(); };
-    const clear = () => { WR.ink[WR.c] = []; paint(); };   // what was written stays counted
+    const clear = () => { WR.ink[kc(WR.c)] = []; paint(); };   // what was written stays counted
     const toggleHint = () => { st.wrHint = !hint(); S.setAt = Date.now(); persist(); info(); grid(); };
-    $('#wkh').onclick = toggleHint; $('#wkc').onclick = clear; $('#wke').onclick = back;
+    $('#wkh').onclick = toggleHint; $('#wkc').onclick = clear; $('#wku').onclick = undo; $('#wke').onclick = back; $('#wkx').onclick = () => { S[wSK()] = {list: [], at: Date.now()}; persist(); writePage(); };
     keys(e => {
       if (e.key === 'Escape') { e.preventDefault(); back(); return; }
       if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') { e.preventDefault(); undo(); return; }
@@ -2078,7 +2364,7 @@ let swUntil = 0, swDefer = null;
 const tabs = tab => $$('nav a[data-tab],.hnav a[data-tab]').forEach(a => a.dataset.tab === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
 function route(silent){
   bgStale = false;   // the new page is drawn from the current data anyway
-  document.body.classList.toggle('sess', location.hash === '#s' || (location.hash.startsWith('#t-') && !DESK()));   // computer: the topic page keeps the menu
+  document.body.classList.toggle('sess', location.hash === '#s' && !(S.lang === 'ja' && DESK()) || (location.hash.startsWith('#t-') && !DESK()));   // computer: the topic page keeps the menu
   document.body.classList.toggle('wfull', location.hash === '#write');   // прописи: the whole screen
   window.LB?.ground?.(!document.body.matches('.sess,.wfull'));
   if (!PLAN || switching) return;
@@ -2087,7 +2373,7 @@ function route(silent){
   if (h !== routeCur) { routeLast = routeCur; routeCur = h; }   // Esc on the прописи goes back where you came from
   const tab = /^(lesson|pinyin|review|start|s$|t-|jsheet|jmap)/.test(h) ? 'lessons' : h.startsWith('words') ? 'words' : /^(stats|hard)/.test(h) ? 'stats' : h;
   tabs(tab); if (h === 'home' && routeLast === 'map' && !silent && $('#wslot')) return;   // the map closed: the home page is still there
-  keys(null); busy = false; hideFly(true);
+  keys(null); busy = false;
   if (silent) { first = true; curSec = ''; }
   if (h.startsWith('words')) return wordlist(h.split('-')[1]);
   if (h === 'lessons') return gToday();
@@ -2095,7 +2381,7 @@ function route(silent){
   if (h === 'review' || h === 'start') { location.replace('#s'); return; }
   if (h.startsWith('t-')) return gTopicPage(h.slice(2));
   if (h === 's') return gSession();
-  if (h === 'jsheet') return jgSheet();
+  if (h === 'jsheet') return location.replace('#lessons');
   if (h === 'jmap') return jgMap();
   if (h === 'pinyin') return pinyin();
   if (h === 'stats' || h === 'hard') return stAnki();
@@ -2116,7 +2402,7 @@ Promise.all(['/l/data/plan.json', '/l/data/words.json', '/l/data/lessons.json', 
     if (FROM) need.push(Promise.race([Promise.all([lqLib(), worldJs()]), new Promise(r => setTimeout(r, 1800))]));   // its pieces first, so nothing comes in later
     if (window.LB?.shown) need.push(window.LB.shown);
     const atHome = () => /^#?(home)?$/.test(location.hash), left = () => { introEnd = window.LB.end; const ms = introEnd - performance.now(); return ms > 0 && atHome() ? new Promise(r => { setTimeout(r, ms); addEventListener('hashchange', r, {once: true}); }) : 0; };
-    Promise.all(need).catch(() => {}).then(() => window.LB?.stop ? window.LB.air : 0).then(left).then(() => { if ((FROM || window.LB.end) && atHome()) { QUIET = true; try { route(); } finally { QUIET = false; } first = false; if (FROM) window.LB.panel?.(); } else route(); loadChars(); loadJa(); loadDe(); const sync = () => { akCloudGet(); akSync(); stSync(); };
+    Promise.all(need).catch(() => {}).then(() => window.LB?.stop ? window.LB.air : 0).then(left).then(() => { if ((FROM || window.LB.end) && atHome()) { QUIET = true; try { route(); } finally { QUIET = false; } first = false; if (FROM) window.LB.panel?.(); } else route(); loadChars(); loadJa(); loadDe(); if (atHome() && innerWidth > 860 && !document.prerendering) setTimeout(() => LK.filter(k => k !== S.lang).reduce((a, k) => a.then(() => window.LangWorld?.warm?.(k)), Promise.resolve()).catch(() => {}), 4000); const sync = () => { akCloudGet(); akSync(); stSync(); };
       if (document.prerendering) document.addEventListener('prerenderingchange', () => setTimeout(sync, 900), {once: true}); else if (FROM) setTimeout(sync, 700); else sync(); /* a page that was not prepared ahead is ready in the middle of the flight: it draws itself only when the cards have landed; cave prepares three pages ahead: Anki is asked only by the one that is opened, when its panel has settled */ }); })
   .catch(() => { app.innerHTML = '<p class="mute" style="text-align:center;margin-top:30vh">Не удалось загрузить данные. <a href="#" onclick="location.reload();return false" style="color:var(--ink);text-decoration:underline;text-underline-offset:3px">Обновить страницу</a></p>'; });
 })();
