@@ -1123,8 +1123,8 @@ const akNewCode = () => { const a = new Uint8Array(15); crypto.getRandomValues(a
 const akRpc = (fn, body) => fetch(AK_CLOUD + fn, {method: 'POST', headers: {apikey: AK_KEY, 'Content-Type': 'application/json'}, body: JSON.stringify(body)}).then(r => { if (!r.ok) throw new Error('cloud ' + r.status); return r.text(); }).then(t => t ? JSON.parse(t) : null);
 function akCloudPut(){ if (!akOn()) return; if (!akCode) { akCode = akNewCode(); try { localStorage.setItem('lcm-sync', akCode); } catch (e) {} stDirty = true; stSync(); } akRpc('lcm_put', {p_code: akCode, p_data: AK}).catch(() => {}); }
 async function akCloudGet(){
-  if (!akCode) return;
-  let d = null; try { d = await akRpc('lcm_get', {p_code: akCode}); } catch (e) { return; }
+  if (!akCode || Date.now() - (akCloudGet.t || 0) < 8000) return; akCloudGet.t = Date.now();   // asked a moment ago
+  let d = null; try { d = await akRpc('lcm_get', {p_code: akCode}); } catch (e) { akCloudGet.t = 0; return; }
   if (!d || (AK && AK.at >= d.at)) return;   // the newest Anki data wins, of any day (word states); today's numbers still need akOn()
   AK = d; hardSave(d); try { localStorage.setItem('lcm-anki', JSON.stringify(AK)); } catch (e) {}
   akTime(d.bd); akWords(d);
@@ -1191,7 +1191,7 @@ function bgFlush(){ if (!bgStale) return; bgStale = false; stApplyNow(); }
 function stApply(){ bgRedraw(); }
 function stApplyNow(){ if (!busy && !SS && PLAN && /^#?(home|words.*|lessons)?$/.test(location.hash.replace('#', ''))) { stApplying = true; try { refresh(); } finally { stApplying = false; } } }
 async function stSync(){ const ch = await stPull(); if (ch) stApply(); if (stDirty) stPush(); stUI(); }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') stSync().then(bgFlush); else if (stT) { clearTimeout(stT); stT = null; stPush(); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') Promise.allSettled([stSync(), akCloudGet()]).then(bgFlush); else if (stT) { clearTimeout(stT); stT = null; stPush(); } });
 setInterval(() => { if (document.visibilityState === 'visible' && !stBusy) stSync(); }, 15e3);
 function stJoin(code){
   code = String(code || '').trim().replace(/^.*#sync=/, ''); if (!/^[A-Za-z0-9]{12,64}$/.test(code)) return false;
@@ -1257,6 +1257,7 @@ function akUI(){
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(akSync, window.LB?.from && performance.now() - (window.LB.act || 0) < 900 ? 900 : 0); });
 setInterval(() => { if (document.visibilityState === 'visible') akSync(); }, 5 * 60e3);
+setInterval(() => { if (document.visibilityState === 'visible' && Date.now() - lastAct < 120e3) akCloudGet(); }, 30e3);   // answers from the phone: the Anki add-on puts them in the cloud within a minute
 
 /* ---------- calendar: the days of the plan ---------- */
 const isoD = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -2115,7 +2116,7 @@ Promise.all(['/l/data/plan.json', '/l/data/words.json', '/l/data/lessons.json', 
     if (FROM) need.push(Promise.race([Promise.all([lqLib(), worldJs()]), new Promise(r => setTimeout(r, 1800))]));   // its pieces first, so nothing comes in later
     if (window.LB?.shown) need.push(window.LB.shown);
     const atHome = () => /^#?(home)?$/.test(location.hash), left = () => { introEnd = window.LB.end; const ms = introEnd - performance.now(); return ms > 0 && atHome() ? new Promise(r => { setTimeout(r, ms); addEventListener('hashchange', r, {once: true}); }) : 0; };
-    Promise.all(need).catch(() => {}).then(() => window.LB?.stop ? window.LB.air : 0).then(left).then(() => { if ((FROM || window.LB.end) && atHome()) { QUIET = true; try { route(); } finally { QUIET = false; } first = false; if (FROM) window.LB.panel?.(); } else route(); loadChars(); loadJa(); loadDe(); const sync = () => { akSync(); stSync(); };
+    Promise.all(need).catch(() => {}).then(() => window.LB?.stop ? window.LB.air : 0).then(left).then(() => { if ((FROM || window.LB.end) && atHome()) { QUIET = true; try { route(); } finally { QUIET = false; } first = false; if (FROM) window.LB.panel?.(); } else route(); loadChars(); loadJa(); loadDe(); const sync = () => { akCloudGet(); akSync(); stSync(); };
       if (document.prerendering) document.addEventListener('prerenderingchange', () => setTimeout(sync, 900), {once: true}); else if (FROM) setTimeout(sync, 700); else sync(); /* a page that was not prepared ahead is ready in the middle of the flight: it draws itself only when the cards have landed; cave prepares three pages ahead: Anki is asked only by the one that is opened, when its panel has settled */ }); })
   .catch(() => { app.innerHTML = '<p class="mute" style="text-align:center;margin-top:30vh">Не удалось загрузить данные. <a href="#" onclick="location.reload();return false" style="color:var(--ink);text-decoration:underline;text-underline-offset:3px">Обновить страницу</a></p>'; });
 })();
