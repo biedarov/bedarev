@@ -210,7 +210,7 @@ let QUIET = false;   // true while a refresh repaints the page the user is alrea
 /* a background redraw (cloud sync every 15 s, Anki) keeps every scroll position: the word list must not jump to the top */
 const SCR = '.panel,.gk,.st';
 const refresh = () => {
-  const left = Math.max(introEnd, window.LB?.end || 0) - performance.now(); if (left > 0 && $('.jah')) { clearTimeout(introT); introT = setTimeout(() => refresh(), left + 20); return; }   // never into the middle of the animations
+  const now = performance.now(), left = Math.max($('.jah') ? Math.max(introEnd, window.LB?.end || 0) : 0, MV.until) - now; if (left > 0) { clearTimeout(introT); introT = setTimeout(() => refresh(), left + 20); return; }   // never into the middle of the animations
   const els = () => [document.documentElement, document.body, ...app.querySelectorAll(SCR)];   // the page itself may scroll as html or as body
   const sc = els().map(e => e.scrollTop), hash = location.hash;
   QUIET = true; try { route(true); } finally { QUIET = false; }
@@ -227,18 +227,60 @@ function morph(a, b){
   for (const x of [...b.attributes]) if (a.getAttribute(x.name) !== x.value) a.setAttribute(x.name, x.value);
   const A = [...a.childNodes].filter(n => !n.classList?.contains('mshot')), N = [...b.childNodes]; N.forEach((n, i) => A[i] ? morph(A[i], n) : a.append(n)); A.slice(N.length).forEach(n => n.remove());
 }
+/* ---------- motion ---------- things come one after another, the nearest to the finger first */
+const MV = {at: null, page: '', until: 0, word: 0, rows: 0}, MVE = 'cubic-bezier(.2,.75,.25,1)';
+addEventListener('pointerdown', e => { MV.at = [e.clientX, e.clientY, performance.now()]; }, true); addEventListener('keydown', () => { MV.at = null; }, true);
+/* which page it is: only a change of it is a turn, a new topic on the same page is not */
+const mvKey = () => { const h = decodeURIComponent(location.hash.slice(1)) || 'home'; return /^(t-|lesson)/.test(h) ? S.lang === 'ja' || h === 'lessons' ? 'lessons' : 't' : h === 'hard' ? 'stats' : h === 'map' ? 'home' : h.split('-')[0]; };
+/* the blocks of a page: they stand ready and unseen, the function that is given back lets them go */
+function mvCome(els, {dy = 26, wait = 50, span = 220, dur = 640} = {}){
+  if (calm()) return () => {}; const p = MV.at && performance.now() - MV.at[2] < 1500 ? MV.at : [innerWidth * .72, 60];
+  const L = els.map(e => [e, e.getBoundingClientRect()]).filter(([, b]) => b.width && b.top < innerHeight).map(([e, b]) => [e, Math.hypot((b.left + b.right) / 2 - p[0], (b.top + b.bottom) / 2 - p[1])]), a = Math.min(...L.map(x => x[1])), z = Math.max(...L.map(x => x[1]), a + 1);
+  const A = L.flatMap(([e, d]) => { const t = {delay: wait + span * (d - a) / (z - a), fill: 'backwards'}; return [e.animate([{opacity: .003}, {opacity: 1}], {...t, duration: dur * .45, easing: 'linear'}), e.animate([{transform: `translateY(${dy}px)`}, {transform: 'none'}], {...t, duration: dur, easing: MVE})]; });
+  A.forEach(x => x.pause()); MV.until = performance.now() + wait + span + dur + 200; let gone = false; const go = () => { if (!gone) { gone = true; A.forEach(x => x.play()); } }; setTimeout(go, 600); return go; }
+const mvBlocks = () => { const h = app.querySelector('.jah'), L = h ? [...h.querySelectorAll('.hello h1,.hello .today>:not(#hslot),.me,.board .top,.mshot,.wslot,.lqk,.tcol>.card'), ...h.children].filter(e => !e.matches('.hello,.board')) : [...app.querySelectorAll('.card,.sxhd,.gtop1')].filter(e => !e.parentElement.closest('.card') && !e.matches('.in,.pop')); return L.length || mvKey() === 'lq' ? L : [...app.children]; };
+/* small things in a row: the parts of a word, the rows of a list */
+function mvIn(els, {dy = 10, step = 26, max = 210, dur = 380, wait = 0, from = 0} = {}){ if (!calm()) els.forEach((e, i) => e.animate([{opacity: from, transform: `translateY(${dy}px)`}, {opacity: 1, transform: 'none'}], {duration: dur, delay: wait + Math.min(i * step, max), easing: MVE, fill: 'backwards'})); }
+function mvRows(box, sel){ if (!box) return; const b = box.getBoundingClientRect(); mvIn($$(sel, box).map(e => [e, e.getBoundingClientRect()]).filter(([, q]) => q.height && q.bottom > b.top && q.top < b.bottom).sort((x, y) => x[1].top - y[1].top || x[1].left - y[1].left).map(x => x[0]), {dy: 8, step: 11, max: 190, dur: 340, from: .3}); }
+const mvBars = (box, wait = 0) => { if (box && !calm()) $$('i', box).forEach((e, i) => e.animate([{transform: 'scaleY(0)'}, {transform: 'none'}], {duration: 640, delay: wait + i * 7, easing: MVE, fill: 'backwards'})); }, mvFirst = box => { if (!box || box.dataset.in || QUIET) return; box.dataset.in = 1; mvBars(box, MV.until > performance.now() ? 240 : 0); };
+const mvWord = B => { const t = performance.now(), quick = t - MV.word < 170; MV.word = t; if (quick) return; mvIn([...$$('.wq,.wv-cl>b,.wv-d>b,.wv-p>*,.wv-m>span,.wv-o', B), ...(B.lastElementChild?.matches('svg,.tw') ? [B.lastElementChild] : [])], {step: 18, max: 130, from: .18}); mvIn($$('#wex .wx'), {wait: 40, step: 28, max: 140, from: .18}); };   // an arrow key held down: the words only change
+const mvPop = e => { if (e && !calm()) e.animate([{transform: 'scale(.4)'}, {transform: 'scale(1.18)', offset: .55}, {transform: 'none'}], {duration: 340, easing: 'ease-out'}); };
+/* the chosen one in a switch: its ground slides over from the place where it was before */
+const GL = new Map();
+function glide(){
+  const seen = new Set(); for (const c of $$('.sw,.seg,.hnav')) { if (c.closest('#ff,.gw-q') || c.id === 'ff') continue; const a = [...c.children].find(e => e.matches('.on,[aria-selected=true],[aria-pressed=true],[aria-current=page]')); if (!a || !a.offsetWidth) continue;
+    const k = c.id || (c.matches('.hnav') ? 'hnav' : c.className + (c.getAttribute('aria-label') || '')), n = [a.offsetLeft, a.offsetTop, a.offsetWidth, a.offsetHeight], o = GL.get(k); seen.add(k); GL.set(k, n);
+    if (!o || QUIET || calm() || Math.abs(o[0] - n[0]) < 2 || Math.abs(o[1] - n[1]) > 2) continue; c.querySelector(':scope>i.gls')?.remove(); c.classList.remove('gliding'); c.classList.add('glr');
+    const st = getComputedStyle(a), g = document.createElement('i'); g.className = 'gls'; g.setAttribute('aria-hidden', 'true'); Object.assign(g.style, {left: n[0] + 'px', top: n[1] + 'px', width: n[2] + 'px', height: n[3] + 'px', borderRadius: st.borderRadius, background: st.backgroundColor, boxShadow: st.boxShadow}); const ink = st.color, old = [...c.children].find(e => e !== a && Math.abs(e.offsetLeft - o[0]) < 3 && e !== g), mute = getComputedStyle(old || a).color;
+    c.append(g); c.classList.add('gliding'); a.animate([{color: mute}, {color: ink}], {duration: 220, easing: 'ease-in'}); old?.animate([{color: ink}, {color: mute}], {duration: 220, easing: 'ease-out'}); const m = g.animate([{transform: `translateX(${o[0] - n[0]}px)`, width: o[2] + 'px'}, {transform: 'none', width: n[2] + 'px'}], {duration: 380, easing: MVE}); m.onfinish = m.oncancel = () => { g.remove(); if (c.querySelector(':scope>i.gls')) return; c.classList.remove('gliding'); void a.offsetWidth; c.classList.remove('glr'); }; }
+  for (const k of [...GL.keys()]) if (!seen.has(k)) GL.delete(k); }
+for (const t of ['click', 'keyup']) document.addEventListener(t, () => requestAnimationFrame(glide));
+/* day and night: the other light spreads as the same soft wave from the button he pressed. The old page is a still picture on top, the wave opens it */
+function themeTo(v, b){
+  const H = document.documentElement, set = () => { S.settings.theme = v; S.setAt = Date.now(); theme(); persist(); if (wlOn() && WLC) { $('#wbig').dataset.k = ''; wlShow(WLC, false, true); } }; if ((H.dataset.theme || 'dark') === v || calm() || !document.startViewTransition) return set();
+  const q = b?.getBoundingClientRect(), x = q?.width ? (q.left + q.right) / 2 : innerWidth / 2, y = q?.width ? (q.top + q.bottom) / 2 : 0, R = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)); H.classList.add('vth'); H.style.setProperty('--wx', x + 'px'); H.style.setProperty('--wy', y + 'px'); MV.until = performance.now() + 900; if (window.LB) window.LB.hush = performance.now() + 900;
+  const me = MV.th = {}, vt = document.startViewTransition(set), no = () => { if (MV.th === me) H.classList.remove('vth'); }; vt.finished.then(no, no); vt.updateCallbackDone.catch(() => {}); vt.ready.then(() => H.animate([{'--wr': '-220px'}, {'--wr': R + 'px'}], {duration: 720, easing: 'cubic-bezier(.45,.05,.35,1)', fill: 'both', pseudoElement: '::view-transition-old(root)'}), () => {}); }
+/* the sheet of the writing page: what stood there goes out softly instead of vanishing */
+function mvGhost(els){ if (calm() || !els[0]) return; const g = document.createElement('div'); g.className = 'mvg'; for (const e of els) { const c = e.cloneNode(true); if (e.tagName === 'CANVAS') { c.id = ''; if (e.width) c.getContext('2d').drawImage(e, 0, 0); } else { c.innerHTML = e.innerHTML.replaceAll('wpp', 'wppg'); } g.append(c); } els[0].parentNode.append(g);
+  g.animate([{opacity: 1}, {opacity: 0}], {duration: 300, easing: 'ease', fill: 'forwards'}).onfinish = () => g.remove(); }
+/* the page of the LQ: the dot walks to its place, the bars grow; after a change both go on from where they stood */
+function lqMove(el, was, from, o){ if (calm()) return; if (!was && MV.vt) mvCome($$('.card', el), {wait: document.documentElement.classList.contains('vtp') ? 130 : 0})(); const T = performance.now(); $$('.br u', el).forEach((u, i) => { const n = u.closest('.lrw,.rrw')?.firstElementChild.textContent.split(',')[0] + (u.closest('.card')?.querySelector('.hd b')?.textContent || ''), w = parseFloat(u.style.width) || 0, a = was ? was[n] ?? 0 : 0; if (w && Math.abs(a - w) > .3) u.animate([{transform: `scaleX(${a / w})`}, {transform: 'none'}], {duration: was ? 620 : 900, delay: was ? 0 : 160 + i * 28, easing: MVE, fill: 'backwards'}); });
+  const v = $('.lqb svg', el); if (!v || was && Math.abs(from - o.lq) < .05) return; const b = v.viewBox.baseVal; v.dataset.d = JSON.stringify({w: b.width, h: b.height, x1: +v.dataset.x1, lq: o.lq, pb: 30, pt: 26, up: 34, from: was ? from : 52}); window.LB.lqRun(v.parentNode, T + (was ? 0 : 120)); }
+const lqBars = el => Object.fromEntries($$('.br u', el).map(u => [u.closest('.lrw,.rrw')?.firstElementChild.textContent.split(',')[0] + (u.closest('.card')?.querySelector('.hd b')?.textContent || ''), parseFloat(u.style.width) || 0]));
 function show(html, cls = '', after, sec = ''){
   curSec = sec;
   if (QUIET && html === lastHtml && cls === lastCls) return;   // a background sync brought nothing new for this page: leave it alone
   lastHtml = html; lastCls = cls;
   let painted = false;
+  const had = MV.page, turn = !QUIET && mvKey() !== had, H = document.documentElement; MV.page = mvKey(); if (had && turn) first = false; let come = null;
   const paint = () => { if (painted) return; painted = true; const hn = $('.hnav'), nv = $('nav');
     if (QUIET && cls === 'home' && lastLang === S.lang && $('.jah', app) && hn.parentNode.id === 'hslot') { const o = document.createElement('div'); o.innerHTML = html; app.className = 'home still'; const f = o.firstElementChild; f.normalize(); app.firstElementChild.normalize(); morph(app.firstElementChild, f); return after?.(); }
     lastLang = cls === 'home' ? S.lang : ''; if (hn.parentNode !== nv) nv.insertBefore(hn, nv.lastElementChild);
-    const girl = (QUIET || app.classList.contains('wait')) && $('.peek'); app.className = cls; app.classList.toggle('still', QUIET); app.innerHTML = html; if (girl) { const g = $('.peek'); if (g && g.className === girl.className) g.replaceWith(girl); }   /* the same picture element stays: a new one would blink */ const slot = $('#hslot'); if (slot) slot.appendChild(hn); document.body.classList.toggle('athome', !!slot); after?.(); };
+    const girl = (QUIET || app.classList.contains('wait')) && $('.peek'); app.className = cls; app.classList.toggle('still', QUIET); app.innerHTML = html; if (girl) { const g = $('.peek'); if (g && g.className === girl.className) g.replaceWith(girl); }   /* the same picture element stays: a new one would blink */ const slot = $('#hslot'); if (slot) slot.appendChild(hn); document.body.classList.toggle('athome', !!slot); after?.(); glide(); if (come) come.go = mvCome(mvBlocks()); };
   if (QUIET) return paint();   // a background redraw: no cross-fade, no animations
   if (first || !document.startViewTransition || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) { first = false; return paint(); }
-  try { const vt = document.startViewTransition(paint); vt.updateCallbackDone?.catch(paint); vt.finished?.catch(() => {}); vt.ready?.catch(() => {}); } catch (e) { paint(); }
+  if (turn && innerWidth > 860) { come = {}; H.classList.add('vtp'); }   // the old page goes out, the blocks of the new one come one after another
+  try { const vt = document.startViewTransition(paint), me = MV.vt = {}, off = () => { if (MV.vt === me) H.classList.remove('vtp'); }, go = () => requestAnimationFrame(() => requestAnimationFrame(() => come?.go?.())); vt.updateCallbackDone?.catch(paint); vt.finished?.then(off, off); vt.ready?.then(go, go); if (!come) H.classList.remove('vtp'); } catch (e) { paint(); come?.go?.(); H.classList.remove('vtp'); }
   setTimeout(paint, 400);   // safety net: the page is drawn even if the browser skips the transition
 }
 
@@ -280,7 +322,7 @@ function homePlan(lang){
         : `<div class="task done"><span class="chk">${I.chk}</span><b>Грамматика готова</b><span class="r"><span>${learnedN(lang)} из ${gTopics(lang).length}</span></span></div>`}</div></div></section>`;
 }
 /* the world: one started word = one open cell; the script comes only when it is needed */
-const WORLD = '/lang/world/', WORLD_V = 73; let worldP = null; const worldJs = () => worldP ??= new Promise((ok, no) => { const c = document.createElement('script'); c.src = WORLD + 'world.js?v=' + WORLD_V; c.onload = ok; c.onerror = no; document.head.append(c); });
+const WORLD = '/lang/world/', WORLD_V = 74; let worldP = null; const worldJs = () => worldP ??= new Promise((ok, no) => { const c = document.createElement('script'); c.src = WORLD + 'world.js?v=' + WORLD_V; c.onload = ok; c.onerror = no; document.head.append(c); });
 function world(lang = S.lang){
   const s = $('#wslot'); if (!s || lang === 'ja' && !JA || lang === 'de' && !DE || !s.offsetWidth) return;   // hidden in a narrow window: comes with the resize
   worldJs().then(() => LangWorld.mount(s, wordStats(lang).known, lang, () => !!COVER)).then(v => { if (!v) return; if (COVER) uncover(v); else v.wake(); if (wantMap) { wantMap = false; growMap(v); } }).catch(() => { worldP = null; });
@@ -345,7 +387,7 @@ function tcol(lang){
       <div class="n3">${n3(days.length, 'занятий')}${n3(un(keep, '%'), 'удержание')}${n3(un(best / 60, 'м'), 'рекорд')}</div></a></div>`;
 }
 /* the LQ (site40/lq): his own languages are kept in the settings (they sync); the three of the site count themselves by the words he knows */
-const LQ = '/lang/lq/', LQ_V = 9; let lqP = null;
+const LQ = '/lang/lq/', LQ_V = 10; let lqP = null;
 const LQ0 = [{id: 'ru', lv: 'nat'}, {id: 'uk', lv: 'nat'}, {id: 'en', lv: 'C1'}, {id: 'de', lv: 'auto'}, {id: 'ja', lv: 'auto'}, {id: 'zh', lv: 'auto'}];
 const lqMine = () => { if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return true; try { const O = '6cb182ec-1141-4d99-bff6-c6c9aa7941f2', t = JSON.parse(localStorage.getItem('sb-esaapwjyheyfmxcsndjf-auth-token') || 'null'), m = JSON.parse(localStorage.getItem('cave-self') || 'null'); return t?.user?.id === O || m?.uid === O; } catch (e) { return false; } };   // his own languages are shown to him only, anyone else starts with the three of the site
 const lqRows = () => Array.isArray(S.settings.lq) && S.settings.lq.length ? S.settings.lq : lqMine() ? LQ0 : LQ0.slice(3);
@@ -357,7 +399,7 @@ let lqRun = 0;   // the moment when everything on the page started
 const lqCard = () => { const el = $('#lqk'); if (el && el.offsetWidth) return lqLib().then(() => LangLQ.card(el, lqRows(), lqWords())).then(() => { if (!el.isConnected) return; lqHtml = el.innerHTML; const t = lqRun < 0 ? 0 : Math.max(lqRun, window.LB.t0 || 0); if (t) window.LB.lqRun(el, t); }).catch(() => {}); };
 let lqFit = null;
 function lqPage(){
-  show('<div class="lqpg"></div>', 'axwide', () => { const el = $('.lqpg'); lqLib().then(() => LangLQ.page(el, {rows: lqRows(), words: lqWords(), way: id => { const w = wayOf(id); return w.lv + ', ' + txN(lqWords()[id]) + ' слов'; }, save: r => { S.settings.lq = r.map(x => ({id: x.id, lv: x.lv})); S.setAt = Date.now(); persist(); }})).then(f => lqFit = f).catch(() => { el.innerHTML = '<p class="mute" style="text-align:center;margin-top:20vh">Не удалось загрузить LQ. Обновите страницу.</p>'; }); });
+  show('<div class="lqpg"></div>', 'axwide', () => { const el = $('.lqpg'); lqLib().then(() => LangLQ.page(el, {bars: lqBars, move: lqMove, rows: lqRows(), words: lqWords(), way: id => { const w = wayOf(id); return w.lv + ', ' + txN(lqWords()[id]) + ' слов'; }, save: r => { S.settings.lq = r.map(x => ({id: x.id, lv: x.lv})); S.setAt = Date.now(); persist(); }})).then(f => lqFit = f).catch(() => { el.innerHTML = '<p class="mute" style="text-align:center;margin-top:20vh">Не удалось загрузить LQ. Обновите страницу.</p>'; }); });
 }
 /* phone: the queue shows as many whole rows as the screen holds (desktop: 7) */
 function fitQ(){
@@ -395,7 +437,7 @@ function home(){
     </div>${akCode || !SITE ? '' : '<button class="sybar">Синхронизация с другим устройством не настроена · <u>ввести код</u></button>'}</div>`, 'home', () => {
     if (app.classList.contains('still')) { $$('.pr').forEach(c => c.style.strokeDashoffset = c.dataset.to); $$('[data-count]').forEach(el => el.textContent = el.dataset.count); }
     else together();
-    fitQ(); if (!COVER && !holdWorld && !mapHere(lang)) coverNow(lang)(); coverMap(); if (!holdWorld) world(lang); if (app.classList.contains('still')) lqCard(); shotLater();
+    fitQ(); if (!COVER && !holdWorld && !mapHere(lang)) coverNow(lang)(); coverMap(); if (!holdWorld) { const v = !COVER && !QUIET && mapHere(lang) && LangWorld.here($('#wslot'), W.known, lang, () => !!COVER); if (!v) world(lang); else { v.wake(); if (wantMap) { wantMap = false; growMap(v); } } } if (app.classList.contains('still')) lqCard(); shotLater();
     const tp = $('.top'); let pim = $('.peek img'), pk = $('.pk');
     if (pk) { if (app.classList.contains('still')) pk.classList.add('up'); }   // otherwise together() shows her
     if (tp && pim && matchMedia('(hover:hover)').matches) { tp.onmousemove = e => { const r = tp.getBoundingClientRect(); pim.style.setProperty('--px', ((e.clientX - r.left) / r.width - .5) * -10 + 'px'); pim.style.setProperty('--py', ((e.clientY - r.top) / r.height - .5) * -6 + 'px'); };
@@ -526,10 +568,10 @@ function wordlist(arg){
       row: (x, at) => `<div class="wi ${x.st} ${x.rd ? '' : 'nr'} ${x === WLC ? 'on' : ''} ${wCan(x) && wSel().includes(wKey(x)) ? 'wmk' : ''}" ${at}>${x.word()}${x.rd ? `<span class="wi-r">${x.rd}</span>` : ''}<span class="wi-t">${x.tr}</span>${wCan(x) ? '<button class="wi-k" aria-label="в прописи" title="В прописи"><svg viewBox="0 0 12 12"><path d="M2 6.5 5 9.5 10 3"/></svg></button>' : ''}</div>`,
       at: g => F.q || wlMark(g) });
     L.addEventListener('scroll', () => { if (L.isConnected && !F.q && wlAll(F) && WAT[key()]) WAT[key()].y = L.scrollTop; }, {passive: true});
-    L.onclick = e => { const r = e.target.closest('.wi'); if (!r) { if (e.target.closest('.cat-0 button')) { F.q = q.value = ''; wlNone(F); press(); wlRender(); } return; }
-      const x = CAT.item(r); if (e.target.closest('.wi-k')) { const on = !r.classList.contains('wmk'); r.classList.toggle('wmk', on); wPick(wKey(x), on); const b = $('#ff [data-k=wp]'); if (b) b.disabled = !F.on.wp && !wSel().length; return; } wlShow(x, true); };
-    if ($('#wtb')) $('#wtb').onclick = e => { const b = e.target.closest('[data-tab]'); if (!b || b.dataset.tab === F.tab) return; F.tab = b.dataset.tab; const K = new Set(wlRows(lang, F.tab).flatMap(([, o]) => o.map(k => k[0]))); for (const k in F.on) if (!K.has(k)) delete F.on[k]; press(); WLC = null; wlRender(); };
-    press(); $('#ff').onclick = e => { const b = e.target.closest('button'); if (!b || b.disabled) return; const k = b.dataset.k; F.on[k] = !F.on[k]; b.setAttribute('aria-pressed', F.on[k]); wlRender(); };
+    L.onclick = e => { const r = e.target.closest('.wi'); if (!r) { if (e.target.closest('.cat-0 button')) { F.q = q.value = ''; wlNone(F); press(); MV.rows = 1; wlRender(); } return; }
+      const x = CAT.item(r); if (e.target.closest('.wi-k')) { const on = !r.classList.contains('wmk'); r.classList.toggle('wmk', on); if (on) mvPop($('.wi-k svg', r)); wPick(wKey(x), on); const b = $('#ff [data-k=wp]'); if (b) b.disabled = !F.on.wp && !wSel().length; return; } wlShow(x, true); };
+    if ($('#wtb')) $('#wtb').onclick = e => { const b = e.target.closest('[data-tab]'); if (!b || b.dataset.tab === F.tab) return; F.tab = b.dataset.tab; const K = new Set(wlRows(lang, F.tab).flatMap(([, o]) => o.map(k => k[0]))); for (const k in F.on) if (!K.has(k)) delete F.on[k]; press(); WLC = null; MV.rows = 1; delete $('#fg').dataset.in; wlRender(); };
+    press(); $('#ff').onclick = e => { const b = e.target.closest('button'); if (!b || b.disabled) return; const k = b.dataset.k; F.on[k] = !F.on[k]; b.setAttribute('aria-pressed', F.on[k]); MV.rows = 1; wlRender(); };
     const fg = $('#fg'), over = e => { const b = e.target.closest('button'); wlTell(b ? +b.dataset.g : WLG.on); }; fg.onpointerover = over; fg.onpointerleave = () => wlTell(WLG.on);
     $('#fg').onclick = e => { const b = e.target.closest('button'); if (!b) return; const x = WLL.find(x => x.g === +b.dataset.g); if (x) { CAT.to(x.g); wlShow(x); wlMark(x.g); } };
     q.oninput = () => { F.q = q.value; wlRender(); };
@@ -564,6 +606,7 @@ function wlRender(keep, jump){
   if (!list.length) $('.cat-v').innerHTML = '<div class="cat-0">Ничего не найдено<button>Показать все</button></div>';
   else if (!keep) { if (!q && wlAll(F) && at?.k === WLC.k && at.y != null) { $('#list').scrollTop = at.y; CAT.draw(true); } if (WLC === WLL.find(y => y.g === WLC.g)) CAT.to(WLC.g); else CAT.see(WLC, true); }
   if (WLC) wlShow(WLC, false, true);
+  mvFirst($('#fg')); if (MV.rows) { MV.rows = 0; mvRows($('#list'), '.wi,.cat-g>header'); }
 }
 let WLG = {};   // the lessons of the bars: how many words, how many he knows
 const wlTell = g => { const s = WLG.sum?.get(g), h = $('.wv-g .hd'); if (!s || !h) return; h.firstElementChild.textContent = `${WLG.grp} ${g}`; h.lastElementChild.textContent = `знаю ${s[1]} из ${s[0]}`; };
@@ -573,7 +616,7 @@ function wlShow(x, play, again){
   if (!x) return; const lang = S.lang, was = WLC, B = $('#wbig'); WLC = x; if (!B) return;
   if (was !== x || again) { if (was && was !== x) CAT.row(was)?.classList.remove('on'); const r = CAT.row(x); if (r) { $$('.wi.on').forEach(y => y !== r && y.classList.remove('on')); r.classList.add('on'); }
     if (wlAll(WF[lang]) && !WF[lang].q) WAT[lang + WF[lang].tab] = {k: x.k, y: $('#list').scrollTop};
-    const id = lang + WF[lang].tab + x.k; if (B.dataset.k !== id || !play) { B.dataset.k = id; hwN++; WZW = Math.max(240, B.clientWidth - 48); B.innerHTML = wlBig[lang](x); wlFit(); wlEx(); } }
+    const id = lang + WF[lang].tab + x.k; if (B.dataset.k !== id || !play) { const nw = B.dataset.k && B.dataset.k !== id; B.dataset.k = id; hwN++; WZW = Math.max(240, B.clientWidth - 48); B.innerHTML = wlBig[lang](x); wlFit(); wlEx(); if (nw && !QUIET) mvWord(B); } }
   wlMark(x.g);
   if (play) { wlPlay(); if (lang === 'zh') wlWrite($$('.wq[data-c]', B)); }
 }
@@ -911,7 +954,7 @@ function jWork(id, sess){
     const L = $('#jwl'), q = $('#jwf'), B = $('#gwb'); q.value = JFL.q; jwPlan(gPlanHead()); jwList(); jwShow(JWT, true); jwKeys(); loadAmx('ja'); if (!JA) loadJa().then(() => $('.gwk') && $('#jwl') && jwList());
     document.fonts?.load('600 21px "Klee One"', [...new Set(JSON.stringify(JPX) + JSON.stringify(JG))].filter(c => c > '\u2e00').join('')).then(() => $('.gwk') && jwShow(JWT)).catch(() => {});
     L.onclick = e => { const b = e.target.closest('header button'); if (b) return jwRun(jwRows().find(x => x.n == b.closest('section').dataset.n).ids.filter(i => gMem().cards[i])); const a = e.target.closest('.jw-r'); if (!a || e.ctrlKey || e.metaKey) return; e.preventDefault(); jwGo(a.dataset.id); };
-    const press = e => { const b = e.target.closest('.gw-q button'); if (!b || b.disabled) return; const k = b.dataset.r + b.dataset.k; JFL.on[k] = !JFL.on[k]; jwSift(); L.scrollTop = 0; const a = $(`.jw-r[data-id="${JWT}"]`), f = $('.jw-r:not([hidden])', L); if (f && a.hidden) jwGo(f.dataset.id); else if (f) a.scrollIntoView({block: 'nearest'}); }; $('#jff').onclick = press;
+    const press = e => { const b = e.target.closest('.gw-q button'); if (!b || b.disabled) return; const k = b.dataset.r + b.dataset.k; JFL.on[k] = !JFL.on[k]; jwSift(); L.scrollTop = 0; MV.rows = 1; const a = $(`.jw-r[data-id="${JWT}"]`), f = $('.jw-r:not([hidden])', L); if (f && a.hidden) jwGo(f.dataset.id); else if (f) a.scrollIntoView({block: 'nearest'}); MV.rows = 0; mvRows(L, 'section:not([hidden]) header,.jw-r:not([hidden])'); }; $('#jff').onclick = press;
     q.oninput = () => { JFL.q = q.value; jwSift(); L.scrollTop = 0; if (!q.value) $(`.jw-r[data-id="${JWT}"]`).scrollIntoView({block: 'center'}); };
     q.onkeydown = e => { if (e.key === 'Enter') { const a = $('.jw-r:not([hidden])', L); if (a) { jwGo(a.dataset.id); q.blur(); } } if (e.key === 'Escape') { q.value = ''; q.oninput(); q.blur(); } if (e.key === 'ArrowDown') { e.preventDefault(); q.blur(); const a = $('.jw-r:not([hidden])', L); if (a) jwGo(a.dataset.id); } };
     $('#jf0').onclick = $('.cat-0 button', L).onclick = () => { JFL.q = q.value = ''; JFL.on = {}; jwSift(); $(`.jw-r[data-id="${JWT}"]`).scrollIntoView({block: 'center'}); };
@@ -928,7 +971,7 @@ function jwKeys(){ keys(e => { if (e.ctrlKey || e.metaKey || e.altKey || e.targe
   else if (e.key === ' ') { e.preventDefault(); if (!e.repeat) jwSay(JWN); } else if (e.key === 'Enter' && !e.repeat && !e.target.closest?.('a,button')) { e.preventDefault(); jwAsk(); } }); }
 /* the marks in the list: a green dot is known, a yellow one is being forgotten; the bars of the lessons as in the Word List */
 function jwList(){ jwKnow(); const C = gMem().cards, R = jwRows(), top = Math.max(...R.map(x => x.ids.length)); for (const x of R) { const s = $(`#jwl section[data-n="${x.n}"]`), n = x.ids.filter(i => JZ[i] === 'known').length; $('em', s).textContent = `${n}/${x.ids.length}`; $('button', s).style.visibility = x.ids.some(i => C[i]) ? '' : 'hidden'; for (const i of x.ids) { const a = $(`[data-id="${i}"]`, s); a.classList.toggle('done', JZ[i] === 'known'); a.classList.toggle('due', JZ[i] === 'bad'); } }
-  $('#fg').style.setProperty('--b', '1.5px'); $('#fg').innerHTML = R.map(x => `<button data-g="${x.n}" aria-label="${esc(`Урок ${x.n}, ${x.name}`)}"><i style="height:${Math.round(30 + 70 * x.ids.length / top)}%"><u style="height:${Math.round(x.ids.filter(i => JZ[i] === 'known').length / x.ids.length * 100)}%"></u></i><em>${x.n}</em></button>`).join(''); if (JWT) jwBar(); jwSift(); }
+  $('#fg').style.setProperty('--b', '1.5px'); $('#fg').innerHTML = R.map(x => `<button data-g="${x.n}" aria-label="${esc(`Урок ${x.n}, ${x.name}`)}"><i style="height:${Math.round(30 + 70 * x.ids.length / top)}%"><u style="height:${Math.round(x.ids.filter(i => JZ[i] === 'known').length / x.ids.length * 100)}%"></u></i><em>${x.n}</em></button>`).join(''); if (JWT) jwBar(); jwSift(); mvFirst($('#fg')); }
 const jwTell = g => { const x = jwRows().find(x => x.n === g), h = $('.gwk .wv-g .hd'); if (!x || !h) return; h.firstElementChild.innerHTML = `${g}<i>${esc(x.name)}</i>`; h.lastElementChild.textContent = `${x.ids.filter(i => JZ[i] === 'known').length}/${x.ids.length}`; };
 const jwBar = () => { const les = +JWT.split('.')[0]; $$('#fg button').forEach(b => { const g = +b.dataset.g; b.classList.toggle('on', g === les); b.classList.toggle('nm', (g === 1 || g % 5 === 0) && Math.abs(g - les) > 1); }); jwTell(les); };
 /* what is left in the list: the search and the filters together; in a group one hit is enough, the groups add up; what would leave nothing is switched off.
@@ -996,10 +1039,10 @@ function jwForms(){
     const draw = move => { jwKnow(); R = parts[JFG][1](); G.className = `jf-g jf-m${JFH ? ' hide' : ''}`; G.innerHTML = R.map((x, i) => `<section class="${x.L.length <= 4 ? 'jf-2' : ''}" data-i="${i}"><h2>${x.t}<small>${x.n}</small></h2><div>${x.L.map(([j, e, id]) => `<a href="#t-${id}" class="${JZ[id] || 'new'}"><b>${j}</b><span>${e}</span></a>`).join('')}</div></section>`).join('');
       { const H = $$('.jf-2', G); if (H.length % 2) H.pop().classList.remove('jf-2'); H.forEach((e, i) => e.classList.toggle('jf-a', !(i % 2))); } $$('a', G).forEach(a => { if ([...a.children].some(e => e.scrollWidth > e.clientWidth)) a.classList.add('jf-x'); }); $$('#jfv button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === JMV)); $$('#jfp button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.i === JFG)); $('#jfv').style.visibility = JFG ? 'hidden' : '';
       const N = k => R.flatMap(x => x.L).filter(x => (JZ[x[2]] || 'new') === k).length; $('#jfk').innerHTML = [['known', 'знаю'], ['bad', 'забываю'], ['new', 'новые']].filter(([k]) => k !== 'bad' || N(k)).map(([k, l]) => `<span class="${k}">${l}<b>${N(k)}</b></span>`).join('');
-      $('#jfx').setAttribute('aria-pressed', JFH); tell(0); if (move) G.classList.add('jw-in'); };
+      $('#jfx').setAttribute('aria-pressed', JFH); tell(0); if (move) mvRows(G, 'section'); };
     G.onpointerover = e => { const x = e.target.closest('section'); if (x) tell(+x.dataset.i); };
     $('#jfp').onclick = e => { const b = e.target.closest('button'); if (b) { JFG = +b.dataset.i; draw(true); } }; $('#jfv').onclick = e => { const b = e.target.closest('button'); if (b) { JMV = +b.dataset.v; draw(true); } };
-    $('#jfx').onclick = () => { JFH = !JFH; draw(); };
+    $('#jfx').onclick = () => { JFH = !JFH; G.classList.toggle('hide', JFH); $$('.see', G).forEach(a => a.classList.remove('see')); $('#jfx').setAttribute('aria-pressed', JFH); };
     G.onclick = e => { const a = e.target.closest('a'); if (a && JFH && !a.classList.contains('see')) { e.preventDefault(); a.classList.add('see'); } };
     keys(e => { if (e.ctrlKey || e.metaKey || e.altKey) return; const d = {ArrowRight: 1, ArrowLeft: -1}[e.key], n = M.verbs.length; if (d && !JFG) { e.preventDefault(); JMV = (JMV + d + n) % n; draw(true); } if (e.key === 'Escape') location.hash = 'lessons'; });
     draw(); if (!JA) loadJa().then(() => G.isConnected && draw()); document.fonts?.ready.then(() => G.isConnected && draw());
@@ -2127,7 +2170,7 @@ function sxFill(anim){ const el = $('.sx'), C = sxData(); if (!el || !C) return;
   const opt = [[7, 'неделя'], [30, 'месяц'], [90, '90 дней'], [0, 'всё время']].filter(o => !o[0] || o[0] < P.N), seg = /^(all|w|k|t|z)$/.test(SX.t) && !(SX.t === 'k' && S.lang === 'zh') && opt.length > 1 ? sxTl(opt) : '';
   clearTimeout(SX.go); el.classList.toggle('go', !!anim && !QUIET); if (anim) SX.go = setTimeout(() => el.classList.remove('go'), 1700); el.innerHTML = sxHead(seg) + SXPG[SX.t](P) + '<div class="sxq"></div>';
   if (SX.t === 'h') { sxTable(); sxCard(); const i = $('#sxsr'); i.oninput = () => { SX.q = i.value; SX.pg = 0; sxTable(); }; i.onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); if (SX.q) { SX.q = i.value = ''; sxTable(); } else i.blur(); } }; } sxPaint(); if (anim) el.scrollTop = 0; }
-const sxGo = k => { if (!SXP().some(x => x[0] === k) || k === SX.t) return; SX.t = k; try { sessionStorage.setItem('lcm-stt', k === 'h' ? 'all' : k); } catch (e) {} history.replaceState(history.state, '', k === 'h' ? '#hard' : '#stats'); sxFill(true); $(`.sxhd [data-t="${k}"]`)?.focus({preventScroll: true}); };
+const sxGo = k => { if (!SXP().some(x => x[0] === k) || k === SX.t) return; SX.t = k; try { sessionStorage.setItem('lcm-stt', k === 'h' ? 'all' : k); } catch (e) {} history.replaceState(history.state, '', k === 'h' ? '#hard' : '#stats'); sxFill(true); glide(); mvCome($$('.sx .card').filter(e => !e.parentElement.closest('.card')), {dy: 16, wait: 0, span: 150, dur: 520})(); $(`.sxhd [data-t="${k}"]`)?.focus({preventScroll: true}); };
 document.addEventListener('click', e => { const a = e.target.closest?.('a[data-st]'); if (a) SX.t = a.dataset.st; }, true);
 function stDraw(){ if (!sxHash()) return; const C = sxData(), key = sxKey();
   if ($('.sx.ok') && SX.key === key) { if (SX.C !== C && (TX.fresh || SX.C.td !== C.td || !Object.keys(SX.C.D.rl).length)) sxFill(); return; }
@@ -2249,7 +2292,7 @@ addEventListener('keydown', e => { if (busy || location.hash === '#write' || e.t
 /* ---------- settings ---------- */
 const pop = $('#pop');
 $('#gear').onclick = e => { e.stopPropagation(); if (pop.classList.contains('hide')) { const b = $('#gear').getBoundingClientRect(), n = $('#gear').closest('.hnav')?.getBoundingClientRect() || b, right = Math.max(16, innerWidth - n.right), top = n.bottom + 8; if (b.width && innerWidth > 860) { pop.style.right = right + 'px'; pop.style.top = top + 'px'; pop.style.maxHeight = innerHeight - top - 16 + 'px'; } else pop.removeAttribute('style'); } pop.classList.toggle('hide'); akUI(); };   // opens right under the panel it belongs to
-$$('#th button').forEach(b => b.onclick = () => { S.settings.theme = b.dataset.v; S.setAt = Date.now(); theme(); persist(); if (wlOn() && WLC) { $('#wbig').dataset.k = ''; wlShow(WLC, false, true); } });
+$$('#th button').forEach(b => b.onclick = () => themeTo(b.dataset.v, b));
 $$('#gi button').forEach(b => { b.setAttribute('aria-pressed', (b.dataset.v === '1') === (S.settings.girl !== false)); b.onclick = () => setGirl(b.dataset.v === '1'); });
 document.addEventListener('click', e => { if (!pop.contains(e.target) && e.target.id !== 'gear') pop.classList.add('hide'); });
 document.addEventListener('keydown', e => {
@@ -2345,10 +2388,10 @@ function writePage(){
     cv.onpointermove = e => { if (!drawing) return; for (const ev of (e.getCoalescedEvents?.() || [e])) { const q = pt(ev), l = drawing.p[drawing.p.length - 1]; if (Math.hypot(q[0] - l[0], q[1] - l[1]) * geo.z < 1.2) continue; drawing.p.push(q); seg(drawing, drawing.p.length - 1); } };
     const up = () => { if (!drawing) return; const L = ink(), before = cellsOf(L.slice(0, -1)).size; drawing = null; bump(WR.c, cellsOf(L).size - before); };
     cv.onpointerup = up; cv.onpointercancel = up;
-    function pick(c){ if (!c || c === WR.c) return; WR.c = c; list(); info(); grid(); $('#wps .on')?.scrollIntoView({block: 'nearest'}); }
-    const undo = () => { const L = ink(); if (!L.length) return; const before = cellsOf(L).size; L.pop(); bump(WR.c, cellsOf(L).size - before); paint(); };
-    const clear = () => { WR.ink[kc(WR.c)] = []; paint(); };   // what was written stays counted
-    const toggleHint = () => { st.wrHint = !hint(); S.setAt = Date.now(); persist(); info(); grid(); };
+    function pick(c){ if (!c || c === WR.c) return; mvGhost([G, cv]); WR.c = c; list(); info(); grid(); mvIn([...$('#wpi').children], {step: 40}); [G, cv].forEach(e => e.animate([{opacity: 0}, {opacity: 1}], {duration: 300})); $('#wps .on')?.scrollIntoView({block: 'nearest'}); }
+    const undo = () => { const L = ink(); if (!L.length) return; const before = cellsOf(L).size; mvGhost([cv]); L.pop(); bump(WR.c, cellsOf(L).size - before); paint(); };
+    const clear = () => { if (ink().length) mvGhost([cv]); WR.ink[kc(WR.c)] = []; paint(); };   // what was written stays counted
+    const toggleHint = () => { mvGhost([G]); st.wrHint = !hint(); S.setAt = Date.now(); persist(); info(); grid(); };
     $('#wkh').onclick = toggleHint; $('#wkc').onclick = clear; $('#wku').onclick = undo; $('#wke').onclick = back; $('#wkx').onclick = () => { S[wSK()] = {list: [], at: Date.now()}; persist(); writePage(); };
     keys(e => {
       if (e.key === 'Escape') { e.preventDefault(); back(); return; }
