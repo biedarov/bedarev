@@ -131,7 +131,7 @@ main.home>.stack{flex:none;margin:auto}
 .ring svg{width:100%;height:100%;transform:rotate(-90deg)}
 .ring circle{fill:none;stroke-width:3}
 .ring .tr{stroke:var(--line)} .ring .pr{stroke:var(--ink);stroke-linecap:round;transition:stroke-dashoffset 1.5s var(--soft)}
-main.wait *{animation-play-state:paused!important} main.wait .lqk :is(.ld,.lm){opacity:0} main.wait .lqk .la{clip-path:inset(0 100% 0 0)}   /* home: all stand at their beginning until everything is here, then start in the same frame */
+main.wait .tcol i{animation-play-state:paused!important} .cal2{position:relative} :is(main.wait .cal2,.cal2.run) .cg{visibility:hidden} .cal2>canvas{position:absolute;pointer-events:none} .ring svg{will-change:transform} main.wait .lqk :is(.ld,.lm){opacity:0} main.wait .lqk .la{clip-path:inset(0 100% 0 0)}   /* home: all stand at their beginning until everything is here, then start in the same frame */
 .ring .c{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
 .ring b{font-family:var(--display);font-size:42px;font-weight:800;letter-spacing:-.04em;line-height:1}
 .ring small{font-size:12px;font-weight:700;color:var(--mute);margin-top:6px}
@@ -681,7 +681,7 @@ main.sxm{--z:1}
 .wide .cal2{--g:4px} @media (max-width:1400px){.board .top:not(.nogirl) .cal2{--g:2px}}
 .cal2 .cm span{font-size:9px;text-align:left;font-weight:700;color:var(--dim);letter-spacing:.04em;white-space:nowrap;height:11px;line-height:11px;overflow:visible}
 .cal2 .cg{grid-template-rows:repeat(7,auto);grid-auto-flow:column}
-.cal2 .cg i{aspect-ratio:1;border-radius:min(30%,6px);background:color-mix(in srgb,var(--ink) 5%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 9%,transparent);animation:pop .95s var(--soft) both}   /* cell after cell (the owner did not like the whole field fading in, 23 Dec); starts and ends with the rest */
+.cal2 .cg i{aspect-ratio:1;border-radius:min(30%,6px);background:color-mix(in srgb,var(--ink) 5%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 9%,transparent);}   /* cell after cell (the owner did not like the whole field fading in, 23 Dec); starts and ends with the rest */
 .cg i.out{visibility:hidden} .cg i.miss{background:color-mix(in srgb,var(--bad) 24%,transparent);box-shadow:none}
 .cg i.l1{background:color-mix(in srgb,var(--ok) 32%,transparent);box-shadow:none} .cg i.l2{background:color-mix(in srgb,var(--ok) 56%,transparent);box-shadow:none}
 .cg i.l3{background:color-mix(in srgb,var(--ok) 80%,transparent);box-shadow:none} .cg i.l4{background:var(--ok);box-shadow:none}
@@ -835,12 +835,7 @@ body.wfull .v2sw,body.sess .v2sw{display:none}   /* never over the question scre
    Only transform moves, four steps a second (nobody can see them, the edges are 300 px soft): his screen runs on the processor's own small graphics, and every step paints the page and the map anew (22 Dec: 30 steps took a fifth of it). */
 :root{--mid:#fff;--ln:#e6e6e4;--glow:#cfd1d8} :root[data-theme="dark"]{--mid:#090a0c;--ln:#0e0f12;--glow:#23262f}
 .ground{display:none;position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;contain:strict;background:var(--ln)}
-.ground i{position:absolute;display:block}
-.ground .sh{left:-46vw;top:-10vh;width:40vw;height:120vh;transform:skewX(-20deg);background:linear-gradient(90deg,transparent,var(--glow) 50%,transparent);will-change:transform}
-.ground .sq{inset:0;background:conic-gradient(from 90deg at 1px 1px,var(--bg) 90deg,transparent 0) 0 0/46px 46px}
-.ground .v{background:radial-gradient(closest-side,var(--mid) 34%,transparent);will-change:transform}
-.ground .v1{left:0;top:0;width:70vw;height:96vh} .ground .v2{left:30vw;top:0;width:70vw;height:96vh}
-@media (prefers-reduced-motion:reduce){.ground .sh{display:none}}
+.ground canvas{display:block;width:100%;height:100%}
 @media (min-width:601px){
   body{background-image:none}
   .ground{display:block}
@@ -878,11 +873,9 @@ a.ring{display:block;color:inherit} a.ring .tr{transition:stroke .25s} a.ring:ho
 /* no frame around what has the focus, neither the browser's nor our own (it came up after a click and a key); whoever walks with Tab sees the letters light up */
 :focus,:focus-visible{outline:none!important} nav a:focus-visible{color:var(--ink)}
 /* ---------- motion (24 Dec): the script is at «motion» */
-@property --wr{syntax:'<length>';inherits:true;initial-value:0px}
-html.vtp::view-transition-old(root){animation:mvout .15s linear both;z-index:1;mix-blend-mode:normal} html.vtp::view-transition-new(root){animation:none;mix-blend-mode:normal}
-@keyframes mvout{to{opacity:0}}
-html.vth *{transition:none!important} html.vth :is(nav,.hnav){view-transition-name:none!important} html.vth::view-transition-new(root){animation:none;mix-blend-mode:normal}
-html.vth::view-transition-old(root){animation:none;mix-blend-mode:normal;z-index:1;mask-image:radial-gradient(circle at var(--wx) var(--wy),transparent var(--wr),rgba(0,0,0,.07) calc(var(--wr) + 34px),rgba(0,0,0,.24) calc(var(--wr) + 70px),rgba(0,0,0,.5) calc(var(--wr) + 108px),rgba(0,0,0,.76) calc(var(--wr) + 146px),rgba(0,0,0,.93) calc(var(--wr) + 182px),#000 calc(var(--wr) + 220px))}
+html.vth *{transition:none!important} html.vth :is(nav,.hnav){view-transition-name:none!important} html.vth::view-transition-old(root){animation:none;mix-blend-mode:normal} html.vth::view-transition-image-pair(*){isolation:auto}
+html.vth::view-transition-group(day){animation:none;width:var(--wd)!important;height:var(--wd)!important;left:calc(var(--wx) - var(--wd)/2);top:calc(var(--wy) - var(--wd)/2);transform:scale(.01);will-change:transform;mask:radial-gradient(closest-side,#000 76%,rgba(0,0,0,.93) 79%,rgba(0,0,0,.76) 83.2%,rgba(0,0,0,.5) 87.8%,rgba(0,0,0,.24) 92%,rgba(0,0,0,.07) 96%,transparent)}
+html.vth::view-transition-new(day){animation:none;mix-blend-mode:normal;width:100vw;height:100vh;left:calc(var(--wd)/2 - var(--wx));top:calc(var(--wd)/2 - var(--wy));transform-origin:var(--wx) var(--wy);will-change:transform}
 :where(.sw,.seg,.hnav){position:relative}
 :is(.sw,.seg,.hnav)>i.gls{display:block!important;opacity:1!important;position:absolute;z-index:0;flex:none;min-width:0;margin:0;padding:0;border:0;pointer-events:none} .glr>*{transition:none!important} .gliding>:not(.gls){position:relative;z-index:1} .gliding>:is(.on,[aria-selected=true],[aria-pressed=true],[aria-current=page]){background:transparent!important;box-shadow:none!important}
 #fg i{transform-origin:0 100%} .lqs .br u{transform-origin:0 50%}

@@ -15,7 +15,7 @@
 <link rel="expect" href="#go" blocking="render">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;600;700;800&family=Manrope:wght@500;600;700;800&family=Noto+Serif+SC:wght@600&family=Klee+One:wght@600&display=swap">
-<link rel="stylesheet" href="/lang/app.css?v=305a893b">
+<link rel="stylesheet" href="/lang/app.css?v=1f475ff0">
 </head>
 <body>
 <nav aria-label="Разделы">
@@ -35,7 +35,7 @@
   </div>
   <span></span>
 </nav>
-<div class="ground" aria-hidden="true"><i class="sh"></i><i class="sq"></i><i class="v v1"></i><i class="v v2"></i></div>
+<div class="ground" aria-hidden="true"></div>
 <main id="app"></main>
 <div class="card pop hide" id="pop" role="dialog" aria-label="Настройки"><span class="eye">иллюстрация</span><div class="seg" id="gi"><button data-v="1">Показать</button><button data-v="0">Убрать</button></div><span class="eye">тема</span><div class="seg" id="th"><button data-v="light">Светлая</button><button data-v="dark">Тёмная</button></div><span class="eye">anki</span><div class="aks" id="ak"></div><span class="eye">синхронизация</span><div class="aks" id="sy"></div></div>
 <div id="toast" role="status" aria-live="polite"></div><aside class="card fly gfly" id="gfly" aria-hidden="true"></aside>
@@ -46,12 +46,24 @@
   const from = /\/cave\//.test(D.referrer) || location.search === '?cave'; if (location.search === '?cave') history.replaceState(null, '', location.pathname + location.hash);   // /l/ hands over with ?cave (the session's storage does not reach a page prepared ahead)
   const nav = performance.getEntriesByType('navigation')[0], app = D.getElementById('app'), hn = D.querySelector('.hnav'); H.dataset.l = H.dataset.site || (get('lcm40-state-v2') || {}).lang || 'zh';   // German has no signs to write: no button there, from the first frame
   /* the ground: two patches on their own slow curves (they start where cave's emptiness is and come back there), the band of light every 26 seconds. Nobody at the page for a minute: it rests */
-  { const G = D.querySelector('.ground'), A = [], P = 2 * Math.PI, go = (e, sec, at, n) => A.push(e.animate(Array.from({length: n + 1}, (_, i) => ({transform: at(i / n), easing: `steps(${sec * 4 / n})`})), {duration: sec * 1000, iterations: Infinity}));
-    const drift = (x1, x2, y1, y2, c) => t => `translate3d(${(x1 * Math.sin(P * t) + x2 * Math.sin(2 * P * t)).toFixed(3)}vw,${(y1 * Math.sin(2 * P * t) + y2 * Math.sin(3 * P * t)).toFixed(3)}vh,0) scale(${(1 - c * (1 - Math.cos(2 * P * t)) / 2).toFixed(4)},${(1 - c * (1 - Math.cos(3 * P * t)) / 2).toFixed(4)})`;
-    if (G && innerWidth > 600 && !matchMedia('(prefers-reduced-motion:reduce)').matches) {
-      go(G.querySelector('.v1'), 64, drift(-13, 9, -19, 11, .28), 64); go(G.querySelector('.v2'), 84, drift(14, -10, 17, -13, .28), 84); go(G.querySelector('.sh'), 26, t => `translate3d(${t * 160}vw,0,0) skewX(-20deg)`, 1);
-      let on = true, away = false, rest = 0; const set = () => A.forEach(a => on && !away ? a.playState !== 'running' && a.play() : a.pause()), here = () => { clearTimeout(rest); rest = setTimeout(() => { away = true; set(); }, 60000); if (away) { away = false; set(); } };
-      ['pointermove', 'pointerdown', 'keydown', 'wheel', 'focus'].forEach(k => addEventListener(k, here, {passive: true, capture: true})); here(); B.ground = v => { on = v; set(); }; } }   // questions and handwriting: nothing moves beside them
+  { const G = D.querySelector('.ground'), P = 2 * Math.PI, still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+    /* where a patch is at the second t of its way of n seconds: [x vw, y vh, width, height]; between two whole seconds it goes straight */
+    const drift = (n, x1, x2, y1, y2, c) => s => { const at = t => [x1 * Math.sin(P * t) + x2 * Math.sin(2 * P * t), y1 * Math.sin(2 * P * t) + y2 * Math.sin(3 * P * t), 1 - c * (1 - Math.cos(2 * P * t)) / 2, 1 - c * (1 - Math.cos(3 * P * t)) / 2], i = Math.floor(s), a = at(i / n), b = at((i + 1) / n); return a.map((v, k) => v + (b[k] - v) * (s - i)); };
+    const one = drift(64, -13, 9, -19, 11, .28), two = drift(84, 14, -10, 17, -13, .28);
+    if (G && innerWidth > 600) { const c = D.createElement('canvas'), q = c.getContext('2d', {alpha: false}), tile = D.createElement('canvas'); let s = 0, w = 0, h = 0, d = 1, C = null, grid = null; G.append(c);
+      const ink = () => { const y = getComputedStyle(H), hex = k => { q.fillStyle = '#000'; q.fillStyle = y.getPropertyValue(k).trim(); return q.fillStyle; }; C = {ln: hex('--ln'), bg: hex('--bg'), mid: hex('--mid'), glow: hex('--glow')}; grid = null; };
+      const draw = () => { if (!C) ink(); const W = innerWidth, V = innerHeight; q.setTransform(1, 0, 0, 1, 0, 0); q.fillStyle = C.ln; q.fillRect(0, 0, w, h);
+        if (!still) { const x = -.46 * W + s % 26 / 26 * 1.6 * W, g = q.createLinearGradient(-.2 * W, 0, .2 * W, 0); g.addColorStop(0, C.glow + '00'); g.addColorStop(.5, C.glow); g.addColorStop(1, C.glow + '00'); q.setTransform(d, 0, Math.tan(-20 * Math.PI / 180) * d, d, (x + .2 * W) * d, .5 * V * d); q.fillStyle = g; q.fillRect(-.2 * W, -.6 * V, .4 * W, 1.2 * V); }   // the band of light
+        if (!grid) { const n = Math.round(46 * d), l = Math.max(1, Math.round(d)), t = tile.getContext('2d'); tile.width = tile.height = n; t.fillStyle = C.bg; t.fillRect(l, l, n - l, n - l); grid = q.createPattern(tile, 'repeat'); }
+        q.setTransform(1, 0, 0, 1, 0, 0); q.fillStyle = grid; q.fillRect(0, 0, w, h);   // the cover of squares: the band is seen in the lines between them
+        for (const [x0, v] of [[.35, one(s % 64)], [.65, two(s % 84)]]) { const g = q.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, C.mid); g.addColorStop(.34, C.mid); g.addColorStop(1, C.mid + '00'); q.setTransform(.35 * W * v[2] * d, 0, 0, .48 * V * v[3] * d, (x0 + v[0] / 100) * W * d, (.48 + v[1] / 100) * V * d); q.fillStyle = g; q.fillRect(-1, -1, 2, 2); } };
+      const size = (a, b) => { if (a === w && b === h || !a || !b) return; d = devicePixelRatio || 1; c.width = w = a; c.height = h = b; grid = null; draw(); };
+      size(Math.round(innerWidth * (devicePixelRatio || 1)), Math.round(innerHeight * (devicePixelRatio || 1)));
+      new ResizeObserver(e => { const b = e[e.length - 1].devicePixelContentBoxSize?.[0]; if (b) size(b.inlineSize, b.blockSize); }).observe(c, {box: 'device-pixel-content-box'});
+      new MutationObserver(() => { C = null; draw(); }).observe(H, {attributes: true, attributeFilter: ['data-theme']});
+      let on = true, away = false, rest = 0; const here = () => { clearTimeout(rest); rest = setTimeout(() => { away = true; }, 60000); away = false; };
+      if (!still) setInterval(() => { if (!on || away || D.hidden || D.prerendering || innerWidth <= 600 || performance.now() < (B.hush || 0)) return; s += .25; draw(); }, 250);   // four steps a second, as before; while a page is being turned it waits
+      ['pointermove', 'pointerdown', 'keydown', 'wheel', 'focus'].forEach(k => addEventListener(k, here, {passive: true, capture: true})); here(); B.ground = (v, at) => { on = v; if (at != null) { s = at; draw(); } }; } }   // questions and handwriting: nothing moves beside them
   let shown = false, ready = null;   // ready = the way in that stands waiting for the first frame
   addEventListener('pageswap', e => { const vt = e.viewTransition; if (vt) { vt.ready.catch(() => {}); vt.finished.catch(() => {}); vt.skipTransition(); } });   // the way back to cave has no pictures
   addEventListener('pagereveal', e => { const vt = e.viewTransition, go = ready; if (vt) { vt.ready.catch(() => {}); vt.finished.catch(() => {}); } shown = true; ready = null; if (go) go(vt); else vt?.skipTransition(); });
@@ -68,7 +80,14 @@
     q('.lm').style.cssText = `transform-box:view-box;transform-origin:${me}px ${b}px`;
     an(q('.ld'), (v, i) => ({fillOpacity: 1 - i * 1e-6, opacity: op(i), transform: `translate(${X(v) - me}px,${Y(v) - my}px)`})); an(q('.lm'), (v, i) => ({fillOpacity: 1 - i * 1e-6, opacity: op(i), transform: `translateX(${X(v) - me}px) scaleY(${(b - Y(v) + up) / (b - my + up)})`})); if (q('.you')) an(q('.you'), (v, i) => ({fillOpacity: 1 - i * 1e-6, opacity: op(i), transform: `translate(${X(v) - me}px,${Y(v) - my}px)`})); an(q('.la'), v => ({clipPath: `polygon(0px -20px,${X(v)}px -20px,${X(v)}px ${d.h}px,0px ${d.h}px)`})); };
   B.zero = () => { app.classList.add('still'); app.querySelectorAll('.pr').forEach(c => c.style.strokeDashoffset = c.getAttribute('stroke-dasharray')); app.querySelector('.pk')?.classList.remove('up'); void app.offsetWidth; app.classList.remove('still'); app.classList.add('wait'); };   // all that moves goes to its beginning, unseen
-  B.play = () => { const t0 = B.t0 = performance.now(); app.classList.remove('wait'); B.end = t0 + B.MOVE + 50; app.querySelectorAll('.pr').forEach(c => c.style.strokeDashoffset = c.dataset.to); app.querySelector('.pk')?.classList.add('up'); B.lqRun(app.querySelector('#lqk'), t0); return t0; };
+  /* the calendar: every cell grows out of its middle, one after another (its own delay stands in the HTML), .95 s each */
+  B.cal = (box, t0) => { const g = box && box.querySelector('.cg'), C = g && [...g.children]; if (quiet || !C || !C.length || !g.offsetWidth) return null; const d = devicePixelRatio || 1, M = 4, look = new Map(), c = D.createElement('canvas'), w = g.offsetWidth + M * 2, h = g.offsetHeight + M * 2, gx = g.offsetLeft, gy = g.offsetTop; c.width = Math.round(w * d); c.height = Math.round(h * d); c.style.cssText = `left:${gx - M}px;top:${gy - M}px;width:${w}px;height:${h}px`;
+    const A = C.map(e => { if (e.classList.contains('out')) return null; const k = e.className, a = e.offsetWidth, b = e.offsetHeight; if (!look.has(k)) { const s = getComputedStyle(e), r = Math.min(a / 2, ...s.borderTopLeftRadius.split(/[(,) ]/).filter(x => /^[\d.]+(px|%)$/.test(x)).map(x => parseFloat(x) * (/%/.test(x) ? a / 100 : 1))), n = D.createElement('canvas'), q = n.getContext('2d'); n.width = Math.round((a + M * 2) * d); n.height = Math.round((b + M * 2) * d); q.scale(n.width / (a + M * 2), n.height / (b + M * 2)); q.translate(M, M);
+          const box = (o, x) => { q.roundRect(-o, -o, a + o * 2, b + o * 2, Math.max(0, r + o)); if (x != null) q.roundRect(-x, -x, a + x * 2, b + x * 2, Math.max(0, r + x)); }, fill = (f, ...o) => { q.beginPath(); box(...o); q.fillStyle = f; q.fill('evenodd'); }; fill(s.backgroundColor, 0); const sh = /^((?:rgba?|color|oklab|oklch|lab)\([^)]*\)).*inset$/.exec(s.boxShadow); if (sh) fill(sh[1], 0, -1); if (parseFloat(s.outlineWidth) && s.outlineStyle !== 'none') { const f = parseFloat(s.outlineOffset), z = parseFloat(s.outlineWidth); fill(s.outlineColor, f + z, f); } look.set(k, n); }
+        const n = look.get(k), z = n.width / d, y = n.height / d; return [n, e.offsetLeft - gx + a / 2 + M, e.offsetTop - gy + b / 2 + M, z, y, parseFloat(e.style.animationDelay) || 0]; }).filter(Boolean), q = c.getContext('2d');
+    return () => { box.append(c); box.classList.add('run'); const go = now => { if (!c.isConnected) return; const t = now - t0; if (t >= B.MOVE || !box.classList.contains('run')) { box.classList.remove('run'); c.remove(); return; } q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, c.width, c.height); q.scale(d, d); for (const [n, x, y, z, v, l] of A) { const k = t <= l ? 0 : t >= l + 950 ? 1 : ease(ES, (t - l) / 950); if (k > .004) q.drawImage(n, x - z * k / 2, y - v * k / 2, z * k, v * k); } requestAnimationFrame(go); }; requestAnimationFrame(go); }; };
+  const ES = Float32Array.from({length: 201}, (_, i) => soft(i / 200)), ease = (T, p) => { const x = p * 200, i = x | 0; return i > 199 ? T[200] : T[i] + (T[i + 1] - T[i]) * (x - i); };
+  B.play = () => { const t0 = B.t0 = performance.now(), cal = B.cal(app.querySelector('.cal2'), t0); app.classList.remove('wait'); cal?.(); B.end = t0 + B.MOVE + 50; app.querySelectorAll('.pr').forEach(c => c.style.strokeDashoffset = c.dataset.to); app.querySelector('.pk')?.classList.add('up'); B.lqRun(app.querySelector('#lqk'), t0); return t0; };
   let ran = false;
   B.panel = () => {
     if (ran || hn.parentNode.id !== 'hslot') return; ran = true;
@@ -134,7 +153,7 @@
 </script>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="sprite"></defs></svg>
 <script defer src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.5.0/dist/hanzi-writer.min.js"></script>
-<script src="/lang/app.js?v=f0d9514d"></script>
+<script src="/lang/app.js?v=9fbe7911"></script>
 <i id="go" hidden></i>
 </body>
 </html>

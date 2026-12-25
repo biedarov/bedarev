@@ -228,7 +228,7 @@ function morph(a, b){
   const A = [...a.childNodes].filter(n => !n.classList?.contains('mshot')), N = [...b.childNodes]; N.forEach((n, i) => A[i] ? morph(A[i], n) : a.append(n)); A.slice(N.length).forEach(n => n.remove());
 }
 /* ---------- motion ---------- things come one after another, the nearest to the finger first */
-const MV = {at: null, page: '', until: 0, word: 0, rows: 0}, MVE = 'cubic-bezier(.2,.75,.25,1)';
+const MV = {ms: {} /* how long a page took to be built */, at: null, page: '', until: 0, word: 0, rows: 0}, MVE = 'cubic-bezier(.2,.75,.25,1)';
 addEventListener('pointerdown', e => { MV.at = [e.clientX, e.clientY, performance.now()]; }, true); addEventListener('keydown', () => { MV.at = null; }, true);
 /* which page it is: only a change of it is a turn, a new topic on the same page is not */
 const mvKey = () => { const h = decodeURIComponent(location.hash.slice(1)) || 'home'; return /^(t-|lesson)/.test(h) ? S.lang === 'ja' || h === 'lessons' ? 'lessons' : 't' : h === 'hard' ? 'stats' : h === 'map' ? 'home' : h.split('-')[0]; };
@@ -255,16 +255,18 @@ function glide(){
     c.append(g); c.classList.add('gliding'); a.animate([{color: mute}, {color: ink}], {duration: 220, easing: 'ease-in'}); old?.animate([{color: ink}, {color: mute}], {duration: 220, easing: 'ease-out'}); const m = g.animate([{transform: `translateX(${o[0] - n[0]}px)`, width: o[2] + 'px'}, {transform: 'none', width: n[2] + 'px'}], {duration: 380, easing: MVE}); m.onfinish = m.oncancel = () => { g.remove(); if (c.querySelector(':scope>i.gls')) return; c.classList.remove('gliding'); void a.offsetWidth; c.classList.remove('glr'); }; }
   for (const k of [...GL.keys()]) if (!seen.has(k)) GL.delete(k); }
 for (const t of ['click', 'keyup']) document.addEventListener(t, () => requestAnimationFrame(glide));
+/* cubic-bezier(.45,.05,.35,1) in numbers */
+const WV = p => { let a = 0, b = 1; for (let i = 0; i < 22; i++) { const m = (a + b) / 2; if (1.35 * (1 - m) ** 2 * m + 1.05 * (1 - m) * m * m + m ** 3 < p) a = m; else b = m; } return .15 * (1 - a) ** 2 * a + 3 * (1 - a) * a * a + a ** 3; };
 /* day and night: the other light spreads as the same soft wave from the button he pressed. The old page is a still picture on top, the wave opens it */
 function themeTo(v, b){
   const H = document.documentElement, set = () => { S.settings.theme = v; S.setAt = Date.now(); theme(); persist(); if (wlOn() && WLC) { $('#wbig').dataset.k = ''; wlShow(WLC, false, true); } }; if ((H.dataset.theme || 'dark') === v || calm() || !document.startViewTransition) return set();
-  const q = b?.getBoundingClientRect(), x = q?.width ? (q.left + q.right) / 2 : innerWidth / 2, y = q?.width ? (q.top + q.bottom) / 2 : 0, R = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)); H.classList.add('vth'); H.style.setProperty('--wx', x + 'px'); H.style.setProperty('--wy', y + 'px'); MV.until = performance.now() + 900; if (window.LB) window.LB.hush = performance.now() + 900;
-  const me = MV.th = {}, vt = document.startViewTransition(set), no = () => { if (MV.th === me) H.classList.remove('vth'); }; vt.finished.then(no, no); vt.updateCallbackDone.catch(() => {}); vt.ready.then(() => H.animate([{'--wr': '-220px'}, {'--wr': R + 'px'}], {duration: 720, easing: 'cubic-bezier(.45,.05,.35,1)', fill: 'both', pseudoElement: '::view-transition-old(root)'}), () => {}); }
+  const q = b?.getBoundingClientRect(), x = q?.width ? (q.left + q.right) / 2 : innerWidth / 2, y = q?.width ? (q.top + q.bottom) / 2 : 0, R = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)); H.classList.add('vth'); H.style.setProperty('--wx', Math.round(x) + 'px'); H.style.setProperty('--wy', Math.round(y) + 'px'); H.style.setProperty('--wd', 2 * Math.ceil(R / 8) + 'px'); window.LB?.ground?.(false); MV.until = performance.now() + 900; if (window.LB) window.LB.hush = performance.now() + 900;
+  const me = MV.th = {}, vt = document.startViewTransition(() => { set(); H.style.viewTransitionName = 'day'; }), no = () => { if (MV.th !== me) return; H.classList.remove('vth'); H.style.viewTransitionName = ''; window.LB?.ground?.(!document.body.matches('.sess,.wfull')); }; vt.finished.then(no, no); vt.updateCallbackDone.catch(() => {}); vt.ready.then(() => { const N = 288, K = Array.from({length: N + 1}, (_, i) => Math.max(.012, (-40 + (1.165 * R + 40) * WV(i / N)) / (.11 * R))), run = (k, e) => H.animate(K.map(v => ({transform: `scale(${k(v)})`})), {duration: 720, fill: 'both', pseudoElement: `::view-transition-${e}(day)`}); H.animate([{opacity: 0}, {opacity: 1}], {duration: 200, easing: 'ease-in', fill: 'both', pseudoElement: '::view-transition-group(day)'});   /* so many steps that the picture inside stands still to a tenth of a pixel */ run(v => v, 'group'); run(v => 1 / v, 'new'); }, () => {}); }
 /* the sheet of the writing page: what stood there goes out softly instead of vanishing */
 function mvGhost(els){ if (calm() || !els[0]) return; const g = document.createElement('div'); g.className = 'mvg'; for (const e of els) { const c = e.cloneNode(true); if (e.tagName === 'CANVAS') { c.id = ''; if (e.width) c.getContext('2d').drawImage(e, 0, 0); } else { c.innerHTML = e.innerHTML.replaceAll('wpp', 'wppg'); } g.append(c); } els[0].parentNode.append(g);
   g.animate([{opacity: 1}, {opacity: 0}], {duration: 300, easing: 'ease', fill: 'forwards'}).onfinish = () => g.remove(); }
 /* the page of the LQ: the dot walks to its place, the bars grow; after a change both go on from where they stood */
-function lqMove(el, was, from, o){ if (calm()) return; if (!was && MV.vt) mvCome($$('.card', el), {wait: document.documentElement.classList.contains('vtp') ? 130 : 0})(); const T = performance.now(); $$('.br u', el).forEach((u, i) => { const n = u.closest('.lrw,.rrw')?.firstElementChild.textContent.split(',')[0] + (u.closest('.card')?.querySelector('.hd b')?.textContent || ''), w = parseFloat(u.style.width) || 0, a = was ? was[n] ?? 0 : 0; if (w && Math.abs(a - w) > .3) u.animate([{transform: `scaleX(${a / w})`}, {transform: 'none'}], {duration: was ? 620 : 900, delay: was ? 0 : 160 + i * 28, easing: MVE, fill: 'backwards'}); });
+function lqMove(el, was, from, o){ if (calm()) return; if (!was && MV.vt) mvCome($$('.card', el), {wait: 0})(); const T = performance.now(); $$('.br u', el).forEach((u, i) => { const n = u.closest('.lrw,.rrw')?.firstElementChild.textContent.split(',')[0] + (u.closest('.card')?.querySelector('.hd b')?.textContent || ''), w = parseFloat(u.style.width) || 0, a = was ? was[n] ?? 0 : 0; if (w && Math.abs(a - w) > .3) u.animate([{transform: `scaleX(${a / w})`}, {transform: 'none'}], {duration: was ? 620 : 900, delay: was ? 0 : 160 + i * 28, easing: MVE, fill: 'backwards'}); });
   const v = $('.lqb svg', el); if (!v || was && Math.abs(from - o.lq) < .05) return; const b = v.viewBox.baseVal; v.dataset.d = JSON.stringify({w: b.width, h: b.height, x1: +v.dataset.x1, lq: o.lq, pb: 30, pt: 26, up: 34, from: was ? from : 52}); window.LB.lqRun(v.parentNode, T + (was ? 0 : 120)); }
 const lqBars = el => Object.fromEntries($$('.br u', el).map(u => [u.closest('.lrw,.rrw')?.firstElementChild.textContent.split(',')[0] + (u.closest('.card')?.querySelector('.hd b')?.textContent || ''), parseFloat(u.style.width) || 0]));
 function show(html, cls = '', after, sec = ''){
@@ -272,15 +274,18 @@ function show(html, cls = '', after, sec = ''){
   if (QUIET && html === lastHtml && cls === lastCls) return;   // a background sync brought nothing new for this page: leave it alone
   lastHtml = html; lastCls = cls;
   let painted = false;
-  const had = MV.page, turn = !QUIET && mvKey() !== had, H = document.documentElement; MV.page = mvKey(); if (had && turn) first = false; let come = null;
+  const P = MV.turn; if (P) { if (QUIET) P.run(); else { clearTimeout(P.t); MV.turn = null; if (P.key === 'stats' && mvKey() !== 'stats') SX.wait = null; } }   // he pressed on before the page before had come: that one is not built at all
+  const had = MV.page, turn = !QUIET && (!!P || mvKey() !== had); MV.page = mvKey(); if (had && turn) first = false; let come = null;
   const paint = () => { if (painted) return; painted = true; const hn = $('.hnav'), nv = $('nav');
     if (QUIET && cls === 'home' && lastLang === S.lang && $('.jah', app) && hn.parentNode.id === 'hslot') { const o = document.createElement('div'); o.innerHTML = html; app.className = 'home still'; const f = o.firstElementChild; f.normalize(); app.firstElementChild.normalize(); morph(app.firstElementChild, f); return after?.(); }
     lastLang = cls === 'home' ? S.lang : ''; if (hn.parentNode !== nv) nv.insertBefore(hn, nv.lastElementChild);
     const girl = (QUIET || app.classList.contains('wait')) && $('.peek'); app.className = cls; app.classList.toggle('still', QUIET); app.innerHTML = html; if (girl) { const g = $('.peek'); if (g && g.className === girl.className) g.replaceWith(girl); }   /* the same picture element stays: a new one would blink */ const slot = $('#hslot'); if (slot) slot.appendChild(hn); document.body.classList.toggle('athome', !!slot); after?.(); glide(); if (come) come.go = mvCome(mvBlocks()); };
   if (QUIET) return paint();   // a background redraw: no cross-fade, no animations
-  if (first || !document.startViewTransition || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) { first = false; return paint(); }
-  if (turn && innerWidth > 860) { come = {}; H.classList.add('vtp'); }   // the old page goes out, the blocks of the new one come one after another
-  try { const vt = document.startViewTransition(paint), me = MV.vt = {}, off = () => { if (MV.vt === me) H.classList.remove('vtp'); }, go = () => requestAnimationFrame(() => requestAnimationFrame(() => come?.go?.())); vt.updateCallbackDone?.catch(paint); vt.finished?.then(off, off); vt.ready?.then(go, go); if (!come) H.classList.remove('vtp'); } catch (e) { paint(); come?.go?.(); H.classList.remove('vtp'); }
+  if (first || !document.startViewTransition || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) { first = false; P?.out.forEach(a => a.cancel()); return paint(); }
+  if (turn && innerWidth > 860) { come = {}; MV.vt = {}; const now = performance.now(), hn = $('.hnav'); MV.until = now + 1150; if (window.LB) window.LB.hush = now + 950;   // the map's air waits, the blocks need the video card
+    const out = P?.out || [app, ...(cls === 'home' && hn.parentNode.id !== 'hslot' ? [hn] : [])].map(e => e.animate([{opacity: 1}, {opacity: 0}], {duration: 110, easing: 'linear', fill: 'forwards'})), at = P?.at ?? now;
+    const me = MV.turn = {key: mvKey(), out, at, run: () => { clearTimeout(me.t); if (MV.turn === me) MV.turn = null; const t = performance.now(); try { paint(); } finally { out.forEach(a => a.cancel()); } MV.ms[me.key] = performance.now() - t; requestAnimationFrame(() => requestAnimationFrame(() => come.go?.())); }}; me.t = setTimeout(me.run, Math.max(0, at + Math.max(16, 104 - (MV.ms[me.key] ?? 40)) - now)); return; }
+  try { const vt = document.startViewTransition(paint); vt.updateCallbackDone?.catch(paint); vt.finished?.catch(() => {}); vt.ready?.catch(() => {}); } catch (e) { paint(); }
   setTimeout(paint, 400);   // safety net: the page is drawn even if the browser skips the transition
 }
 
@@ -322,7 +327,7 @@ function homePlan(lang){
         : `<div class="task done"><span class="chk">${I.chk}</span><b>Грамматика готова</b><span class="r"><span>${learnedN(lang)} из ${gTopics(lang).length}</span></span></div>`}</div></div></section>`;
 }
 /* the world: one started word = one open cell; the script comes only when it is needed */
-const WORLD = '/lang/world/', WORLD_V = 74; let worldP = null; const worldJs = () => worldP ??= new Promise((ok, no) => { const c = document.createElement('script'); c.src = WORLD + 'world.js?v=' + WORLD_V; c.onload = ok; c.onerror = no; document.head.append(c); });
+const WORLD = '/lang/world/', WORLD_V = 75; let worldP = null; const worldJs = () => worldP ??= new Promise((ok, no) => { const c = document.createElement('script'); c.src = WORLD + 'world.js?v=' + WORLD_V; c.onload = ok; c.onerror = no; document.head.append(c); });
 function world(lang = S.lang){
   const s = $('#wslot'); if (!s || lang === 'ja' && !JA || lang === 'de' && !DE || !s.offsetWidth) return;   // hidden in a narrow window: comes with the resize
   worldJs().then(() => LangWorld.mount(s, wordStats(lang).known, lang, () => !!COVER)).then(v => { if (!v) return; if (COVER) uncover(v); else v.wake(); if (wantMap) { wantMap = false; growMap(v); } }).catch(() => { worldP = null; });
@@ -349,18 +354,19 @@ async function coverFrom(k){ COVER = coverJw = null; if (window.LB) window.LB.jw
 const mapSoon = (k, ms = 260) => new Promise(r => { const t0 = performance.now(), go = () => mapHere(k) || performance.now() - t0 > ms ? r() : setTimeout(go, 16); go(); });   // the map of the other language is nearly ready (it was begun under the mouse): so it comes in with its card
 let holdWorld = false;   // while the cards are moving the map is not built: it would take the frames
 function shotLater(ms = 4000){ clearTimeout(shotT); shotT = setTimeout(takeShot, ms); }
+let shotW = null; const shotPack = (im, w, h) => new Promise((ok, no) => { shotW ??= new Worker(URL.createObjectURL(new Blob([`onmessage=async e=>{const [im,w,h]=e.data;try{const c=new OffscreenCanvas(w,h),g=c.getContext('2d',{willReadFrequently:true});for(const x of im){g.drawImage(x,0,0,w,h);x.close()}if(g.getImageData(w>>1,h>>1,1,1).data[3]<250)return postMessage('empty');const q=new OffscreenCanvas(24,16).getContext('2d',{willReadFrequently:true});q.drawImage(c,0,0,24,16);const d=q.getImageData(0,0,24,16).data;let lo=765,hi=0;for(let i=0;i<d.length;i+=4){const l=d[i]+d[i+1]+d[i+2];if(l<lo)lo=l;if(l>hi)hi=l}if(hi-lo<36)return postMessage('even');postMessage(new FileReaderSync().readAsDataURL(await c.convertToBlob({type:'image/webp',quality:.82})))}catch(x){postMessage('no')}}`], {type: 'text/javascript'}))); shotW.onmessage = e => ok(e.data); shotW.onerror = no; shotW.postMessage([im, w, h], im); });
 function takeShot(){
   const v = window.LangWorld?.view, s = $('#wslot'), hn = $('.hnav'); if (!s || !app.classList.contains('home') || innerWidth < 861) return;
   if (document.hidden || COVER || $('.mshot') || !v || v.el.parentNode !== s || v.busy() || v.loading() || v.cam.mode !== 'near' || $('.pfly,.bfly') || !hn || hn.parentNode.id !== 'hslot') return shotLater(5000);
-  const lg = S.lang, cs = $$('canvas', s), k = Math.min(1, 1000 / cs[0].width), c = document.createElement('canvas'); c.width = Math.round(cs[0].width * k); c.height = Math.round(cs[0].height * k); const g = c.getContext('2d', {willReadFrequently: true}); let left = 12;
-  const grab = () => { if (!s.isConnected || S.lang !== lg) return; v.put(s, wordStats(S.lang).known); requestAnimationFrame(() => {   // right after the map has drawn its frame: only then its picture can be read
-    g.clearRect(0, 0, c.width, c.height); cs.forEach(x => g.drawImage(x, 0, 0, c.width, c.height)); if (g.getImageData(c.width >> 1, c.height >> 1, 1, 1).data[3] < 250) { if (left--) setTimeout(grab, 30); return; }
-    { const e = document.createElement('canvas'); e.width = 24; e.height = 16; const q = e.getContext('2d'); q.drawImage(c, 0, 0, 24, 16); const d = q.getImageData(0, 0, 24, 16).data; let lo = 765, hi = 0; for (let i = 0; i < d.length; i += 4) { const l = d[i] + d[i + 1] + d[i + 2]; if (l < lo) lo = l; if (l > hi) hi = l; } if (hi - lo < 36) return shotLater(5000); }   // one even colour = the map is not drawn (a very busy video card): such a picture would stand as an empty card at the next visit
+  const lg = S.lang, cs = $$('canvas', s), k = Math.min(1, 1000 / cs[0].width), W = Math.round(cs[0].width * k), H = Math.round(cs[0].height * k); let left = 12;
+  const grab = () => { if (!s.isConnected || S.lang !== lg) return; v.put(s, wordStats(S.lang).known); requestAnimationFrame(async () => { try {   // right after the map has drawn its frame: only then its picture can be taken
+    const im = await Promise.all(cs.map(x => createImageBitmap(x))), src = await shotPack(im, W, H); if (src === 'empty') { if (left--) setTimeout(grab, 30); return; } if (src === 'even') return shotLater(5000);   // one even colour = the map is not drawn (a very busy video card): such a picture would stand as an empty card at the next visit
+    if (src === 'no' || !s.isConnected || S.lang !== lg || MV.turn || COVER || !$('#hslot') || $('.pfly,.bfly')) return;
     const a = app.cloneNode(true), w = a.querySelector('#wslot'); a.querySelectorAll('.mshot').forEach(e => e.remove());   /* a cover still going out must not get into the picture: it would lie over the map */ a.querySelector('#hslot').innerHTML = ''; w.classList.remove('lit'); w.classList.add('cover');
     a.querySelectorAll('img').forEach(i => i.setAttribute('decoding', 'sync')); w.insertAdjacentHTML('beforebegin', '<img class="mshot" alt="" decoding="sync" data-s="@@">');
-    const html = a.innerHTML, sw = $('.v2sw'), o = {v: SHOT_V, k: window.LB.shape, html: html.replace('data-s="@@"', () => 'src="' + c.toDataURL('image/webp', .82) + '"'), sw: sw ? sw.outerHTML : '', css: $('#jw-css')?.textContent || ''};
+    const html = a.innerHTML, sw = $('.v2sw'), o = {v: SHOT_V, k: window.LB.shape, html: html.replace('data-s="@@"', () => 'src="' + src + '"'), sw: sw ? sw.outerHTML : '', css: $('#jw-css')?.textContent || ''};
     try { localStorage.setItem('lcm-shot-' + lg, JSON.stringify(o)); } catch (e) { ['zh', 'ja', 'de'].forEach(l => localStorage.removeItem('lcm-shot-' + l)); }   // no room: only his progress matters
-  }); };
+  } catch (e) {} }); };
   grab();
 }
 /* Map in the panel: the world over the whole screen; closing it (its button, Esc, back) leaves the home page as it stood */
@@ -465,33 +471,40 @@ let charsP; const loadChars = () => charsP ??= fetch('/l/data/chars.json').then(
    set([{g, items}]) draws, to(g) goes to a group, see(item) brings a row into sight, item(row element) = what the row stands for. */
 function catalog(box, o){
   const v = document.createElement('div'); v.className = 'cat-v'; box.replaceChildren(v);
-  let G = [], live = new Map(), was = -1e9, cur = null, fill = 0, wide = 0; const Z = new Map(), SM = new Map();
-  const measure = xs => { if (wide !== box.clientWidth) { Z.clear(); SM.clear(); wide = box.clientWidth; } const need = xs.filter(x => !Z.has(o.key(x))); if (!need.length) return;
-    const m = document.createElement('div'); m.className = 'cat-m'; m.style.width = wide + 'px'; m.innerHTML = need.map(x => o.row(x, '')).join(''); box.append(m); const E = [...m.children]; let H = E.map(e => e.getBoundingClientRect().height);
+  let G = [], live = new Map(), was = -1e9, cur = null, fill = 0, idle = 0, moved = 0; const M = o.mem || {}, Z = M.Z ??= new Map(), SM = M.SM ??= new Map();
+  const width = () => { if (M.wide !== box.clientWidth) { Z.clear(); SM.clear(); M.wide = box.clientWidth; } };
+  const measure = xs => { width(); const need = xs.filter(x => !Z.has(o.key(x))); if (!need.length) return false;   // true: some row is higher than the usual one
+    const m = document.createElement('div'); m.className = 'cat-m'; m.style.width = M.wide + 'px'; m.innerHTML = need.map(x => o.row(x, '')).join(''); box.append(m); const E = [...m.children]; let H = E.map(e => e.getBoundingClientRect().height);
     for (let l = 1; l <= (o.small || 0) && H.some(h => h > o.z + .5); l++) { E.forEach((e, i) => { if (H[i] > o.z + .5) { e.classList.remove('cat-s' + (l - 1)); e.classList.add('cat-s' + l); SM.set(o.key(need[i]), l); } }); H = E.map(e => e.getBoundingClientRect().height); }   // o.small: how many times the letters of a long row may become smaller before the row becomes higher
-    m.remove(); need.forEach((x, i) => Z.set(o.key(x), Math.max(o.z, Math.ceil(H[i])))); };
-  const lay = groups => { measure(groups.flatMap(x => x.items)); let y = 0; G = groups.map(x => { let t = o.hh; const z = x.items.map(i => Z.get(o.key(i))), ys = z.map(q => { const a = t; t += q; return a; }), s = {g: x.g, items: x.items, z, ys, top: y, h: t + (o.gap || 0)}; y += s.h; return s; }); };
+    m.remove(); let odd = false; need.forEach((x, i) => { const z = Math.max(o.z, Math.ceil(H[i])); Z.set(o.key(x), z); if (z !== o.z) odd = true; }); return odd; };
+  const lay = groups => { let y = 0; G = groups.map(x => { let t = o.hh; const z = x.items.map(i => Z.get(o.key(i)) ?? o.z), ys = z.map(q => { const a = t; t += q; return a; }), s = {g: x.g, items: x.items, el: x.el, z, ys, top: y, h: t + (o.gap || 0)}; y += s.h; return s; }); };
+  const where = x => { for (const s of G) { const i = s.items.indexOf(x); if (i >= 0) return [s.top + s.ys[i], s.z[i]]; } return null; };
+  const topRow = () => { const t = box.scrollTop, s = G.findLast?.(s => s.top <= t + 1) || G[0]; if (!s) return null; let i = s.ys.findIndex((y, n) => s.top + y + s.z[n] > t + o.hh); if (i < 0) i = 0; return [s.items[i], t - s.top - (s.ys[i] ?? 0)]; }, back = a => { const p = a && where(a[0]); if (p && Math.abs(box.scrollTop - p[0] - a[1]) > .6) box.scrollTop = p[0] + a[1]; };   // the same row stays at the same place
+  const shift = () => { const a = topRow(); lay(G); for (const s of G) s.el.style.height = s.h + 'px'; for (const [id, e] of live) if (e) { const [n, i] = id.split(':'); e.style.top = G[n].ys[i] + 'px'; e.style.height = G[n].z[i] + 'px'; } back(a); };
+  const band = (a, b) => G.flatMap(s => s.top + s.h < a || s.top > b ? [] : s.items.filter((x, i) => { const y = s.top + s.ys[i]; return y + s.z[i] >= a && y <= b && !Z.has(o.key(x)); }));
+  const sure = near => { for (let n = 0; n < 6; n++) { const t = box.scrollTop, need = band(t - near, t + box.clientHeight + near); if (!need.length) return; if (measure(need)) shift(); } };
+  const rest = (ms = 0) => { clearTimeout(idle); idle = setTimeout(() => (window.requestIdleCallback || (f => setTimeout(() => f({timeRemaining: () => 5}), 30)))(step, {timeout: 1500}), Math.max(40, ms, o.wait?.() || 0)); };
+  const step = dl => { if (!v.isConnected) return; if (performance.now() - moved < 250) return rest(260); let odd = false, more = true; do { const need = []; for (const s of G) { for (const x of s.items) if (!Z.has(o.key(x)) && need.push(x) >= 12) break; if (need.length >= 12) break; } if (!need.length) { more = false; break; } odd = measure(need) || odd; } while (dl.timeRemaining() > 3); if (odd) shift(); if (more) rest(); };
   const draw = force => {
-    const st = box.scrollTop, h = box.clientHeight; let k = 0; while (k < G.length - 1 && G[k + 1].top <= st + 80) k++;   // a name that is about to arrive on top counts already
+    let st = box.scrollTop; const h = box.clientHeight; let k = 0; while (k < G.length - 1 && G[k + 1].top <= st + 80) k++;   // a name that is about to arrive on top counts already
     if (G[k] && G[k].g !== cur) o.at?.(cur = G[k].g);
     if (!force && Math.abs(st - was) < 90) return;
-    const far = !force && Math.abs(st - was) > h * .8, near = far ? 60 : 700; was = st; clearTimeout(fill); if (far) fill = setTimeout(() => v.isConnected && draw(true), 90);   // the slider is dragged fast: only what is seen, the rest when it rests
+    const far = !force && Math.abs(st - was) > h * .8, near = far ? 60 : 700; clearTimeout(fill); if (far) fill = setTimeout(() => v.isConnected && draw(true), 90); sure(near); was = st = box.scrollTop;   // the slider is dragged fast: only what is seen, the rest when it rests
     const a = st - near, b = st + h + near, want = new Set();
     G.forEach((s, n) => { if (s.top + s.h < a || s.top > b) return; let html = '';
       for (let i = 0; i < s.items.length; i++) { const y = s.ys[i]; if (s.top + y + s.z[i] < a) continue; if (s.top + y > b) break; const id = n + ':' + i; want.add(id); if (!live.has(id)) { html += o.row(s.items[i], `data-s="${SM.get(o.key(s.items[i])) || 0}" data-r="${id}" style="top:${y}px;height:${s.z[i]}px"`); live.set(id, 0); } }
       if (html) s.el.insertAdjacentHTML('beforeend', html); });
     for (const id of live.keys()) if (!want.has(id)) { live.get(id)?.remove(); live.delete(id); }
     for (const id of want) if (!live.get(id)) live.set(id, G[id.split(':')[0]].el.querySelector(`[data-r="${id}"]`)); };
-  box.addEventListener('scroll', () => { if (v.isConnected) draw(); }, {passive: true});
-  const again = () => { const t = box.scrollTop, s = G.findLast?.(s => s.top <= t + 1) || G[0]; if (!s) return; let i = s.ys.findIndex((y, n) => s.top + y + s.z[n] > t + o.hh); if (i < 0) i = 0; const x = s.items[i], d = t - s.top - (s.ys[i] ?? 0); api.set(G, true); const p = where(x); if (p) box.scrollTop = p[0] + d; draw(true); };   // the same row stays at the same place
-  const ro = new ResizeObserver(() => { if (!v.isConnected) return ro.disconnect(); wide && wide !== box.clientWidth ? again() : draw(true); }); ro.observe(box);
-  const where = x => { for (const s of G) { const i = s.items.indexOf(x); if (i >= 0) return [s.top + s.ys[i], s.z[i]]; } return null; };
+  box.addEventListener('scroll', () => { moved = performance.now(); if (v.isConnected) draw(); }, {passive: true});
+  const again = () => { const a = topRow(); if (!a) return; api.set(G, true); back(a); draw(true); };
+  const ro = new ResizeObserver(() => { if (!v.isConnected) return ro.disconnect(); M.wide && M.wide !== box.clientWidth ? again() : draw(true); }); ro.observe(box);
   const api = {
-    set(groups, keep){ const st = keep ? box.scrollTop : 0; live = new Map(); cur = null; lay(groups);
+    set(groups, keep, later){ const st = keep ? box.scrollTop : 0; live = new Map(); cur = null; width(); lay(groups);
       v.innerHTML = G.map(s => `<section class="cat-g" style="height:${s.h}px"><header>${o.head(s)}</header></section>`).join(''); G.forEach((s, n) => s.el = v.children[n]);
-      box.scrollTop = st; draw(true); },
+      box.scrollTop = st; if (later) was = -1e9; else draw(true); rest(); },   // later: the one who calls goes to a place at once, it is drawn there
     to(g){ const s = G.find(x => x.g === g); if (s) { box.scrollTop = s.top; draw(true); } return !!s; },
-    see(x, mid){ const p = where(x), h = box.clientHeight, t = box.scrollTop; if (!p) return false; const [y, z] = p; if (y < t + o.hh) box.scrollTop = mid ? y - h * .4 : y - o.hh; else if (y + z > t + h) box.scrollTop = mid ? y - h * .4 : y + z + 8 - h; draw(); return true; },
+    see(x, mid){ let p = where(x); if (!p) return false; const h = box.clientHeight, need = band(p[0] - h, p[0] + h); if (need.length && measure(need)) { shift(); p = where(x); } const t = box.scrollTop; const [y, z] = p; if (y < t + o.hh) box.scrollTop = mid ? y - h * .4 : y - o.hh; else if (y + z > t + h) box.scrollTop = mid ? y - h * .4 : y + z + 8 - h; draw(); return true; },
     fresh(){ Z.clear(); SM.clear(); again(); },   // the fonts have come: the texts may be a little wider
     draw, item: el => { const [n, i] = el.dataset.r.split(':'); return G[n]?.items[i]; }, row: x => { for (const el of live.values()) if (el && G[el.dataset.r.split(':')[0]].items[el.dataset.r.split(':')[1]] === x) return el; } };
   return api;
@@ -563,7 +576,7 @@ function wordlist(arg){
       <div class="card wv-x" id="wex"></div></div></div>`, 'wvm', () => {
     const L = $('#list'), C = $('.wv'), key = () => lang + F.tab, q = $('#fq'); q.value = F.q;
     const press = () => { $('#ff').innerHTML = wlRows(lang, F.tab).map(([n, o]) => `<div class="seg" role="group" aria-label="${n}">${o.map(([k, t, h]) => `<button data-k="${k}" aria-pressed="${!!F.on[k]}"${h ? ` title="${h}"` : ''}>${t}</button>`).join('')}</div>`).join(''); $$('#wtb button').forEach(x => x.setAttribute('aria-selected', x.dataset.tab === F.tab)); };
-    CAT = catalog(L, {z: 36, small: 3, hh: 36, gap: 10, key: x => key() + x.k,
+    CAT = catalog(L, {z: 36, small: 3, hh: 36, gap: 10, mem: WLM, wait: () => MV.until - performance.now(), key: x => key() + x.k,
       head: s => { const ti = A.title(s.g); return `<b>${A.grp} ${s.g}</b>${ti ? `<span>${esc(ti)}</span>` : ''}<em>${s.items.length}</em>`; },
       row: (x, at) => `<div class="wi ${x.st} ${x.rd ? '' : 'nr'} ${x === WLC ? 'on' : ''} ${wCan(x) && wSel().includes(wKey(x)) ? 'wmk' : ''}" ${at}>${x.word()}${x.rd ? `<span class="wi-r">${x.rd}</span>` : ''}<span class="wi-t">${x.tr}</span>${wCan(x) ? '<button class="wi-k" aria-label="в прописи" title="В прописи"><svg viewBox="0 0 12 12"><path d="M2 6.5 5 9.5 10 3"/></svg></button>' : ''}</div>`,
       at: g => F.q || wlMark(g) });
@@ -602,12 +615,13 @@ function wlRender(keep, jump){
   if (!x && q) { const near = x => { const a = [x.h, x.w.h, x.w.r].filter(Boolean).map(y => (lang === 'de' ? deKey(y) : y.toLowerCase())), e = x.w.e?.toLowerCase().split(/[;,(]/).map(y => y.trim().replace(/^to /, '')) || []; if (lang === 'zh') a.push(strip(x.w.p)); return a.some(y => y === qa || y === qb) ? 0 : e.includes(q) ? 1 : a.some(y => y.startsWith(qa) || (qb && y.startsWith(qb))) ? 2 : 3; }; x = list.map(x => [near(x), x]).reduce((a, b) => b[0] < a[0] ? b : a, [9])[1]; }
   if (!x && !q && wlAll(F)) { let g = jump; if (!g) try { g = A.now?.(); } catch (e) {} g = gs.filter(y => y <= g).pop() || gs.find(y => sum.get(y)[1] < sum.get(y)[0] / 2) || gs[0]; x = by.get(g)?.[0]; }
   WLC = x || (keep && WLC) || (list.length ? WLL[0] : WLC);   // a background sync may take the large word out of the filter: it stays large
-  CAT.set(gs.filter(g => by.has(g)).map(g => ({g, items: by.get(g)})), keep);
+  CAT.set(gs.filter(g => by.has(g)).map(g => ({g, items: by.get(g)})), keep, !keep && list.length);
   if (!list.length) $('.cat-v').innerHTML = '<div class="cat-0">Ничего не найдено<button>Показать все</button></div>';
   else if (!keep) { if (!q && wlAll(F) && at?.k === WLC.k && at.y != null) { $('#list').scrollTop = at.y; CAT.draw(true); } if (WLC === WLL.find(y => y.g === WLC.g)) CAT.to(WLC.g); else CAT.see(WLC, true); }
   if (WLC) wlShow(WLC, false, true);
   mvFirst($('#fg')); if (MV.rows) { MV.rows = 0; mvRows($('#list'), '.wi,.cat-g>header'); }
 }
+const WLM = {};   // how high the rows of the list are
 let WLG = {};   // the lessons of the bars: how many words, how many he knows
 const wlTell = g => { const s = WLG.sum?.get(g), h = $('.wv-g .hd'); if (!s || !h) return; h.firstElementChild.textContent = `${WLG.grp} ${g}`; h.lastElementChild.textContent = `знаю ${s[1]} из ${s[0]}`; };
 const wlMark = g => { WLG.on = g; const B = $$('#fg button'), at = WLG.gs?.indexOf(g) ?? -1, near = Math.ceil(16 / (($('#fg')?.clientWidth || 240) / B.length)); B.forEach((b, i) => { b.classList.toggle('on', i === at); b.classList.toggle('nm', i !== at && (i === 0 || +b.dataset.g % 5 === 0) && Math.abs(i - at) >= near && (i > 0 || B.length > 0)); }); wlTell(g); };   // the lesson in the grid: the one on top of the list, in a search the one of the large word
