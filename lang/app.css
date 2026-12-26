@@ -1,15 +1,15 @@
 /* Same visual language as the math site, in black and white: dark ground with a faint square grid,
    heavy wide display type, dash eyebrows, soft-gradient cards. Every view enters with a short staggered rise. */
 :root{
-  --bg:#f2f2f0; --grid:rgba(0,0,0,.05); --c1:#ffffff; --c2:#f4f4f2; --ink:#0b0c0e; --mute:#6d6e74; --dim:#b3b4b9; --line:#e0e0de; --inv:#ffffff;
+  --bg:#f2f2f0; --grid:rgba(0,0,0,.05); --c1:#ffffff; --c2:#f4f4f2; --ink:#0b0c0e;--snd:#5aa3cf;--snds:#4c98c6; --mute:#6d6e74; --dim:#b3b4b9; --line:#e0e0de; --inv:#ffffff;
   --display:"Unbounded","Arial Black",system-ui,sans-serif; --ui:"Manrope",system-ui,sans-serif; --zh:"Noto Serif SC","Songti SC",serif;
   --sh:0 30px 60px -34px rgba(0,0,0,.35); --ease:cubic-bezier(.2,.8,.2,1);
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#07080a; --grid:rgba(255,255,255,.03); --c1:#121317; --c2:#0d0e11; --ink:#f2f3f5; --mute:#8a8c93; --dim:#3c3e45; --line:#1d1f25; --inv:#07080a;
+  --bg:#07080a; --grid:rgba(255,255,255,.03); --c1:#121317; --c2:#0d0e11; --ink:#f2f3f5;--snd:#cdeafc;--snds:#a6dafb; --mute:#8a8c93; --dim:#3c3e45; --line:#1d1f25; --inv:#07080a;
   --sh:0 40px 80px -40px rgba(0,0,0,.95); color-scheme:dark}}
 :root[data-theme="dark"]{
-  --bg:#07080a; --grid:rgba(255,255,255,.03); --c1:#121317; --c2:#0d0e11; --ink:#f2f3f5; --mute:#8a8c93; --dim:#3c3e45; --line:#1d1f25; --inv:#07080a;
+  --bg:#07080a; --grid:rgba(255,255,255,.03); --c1:#121317; --c2:#0d0e11; --ink:#f2f3f5;--snd:#cdeafc;--snds:#a6dafb; --mute:#8a8c93; --dim:#3c3e45; --line:#1d1f25; --inv:#07080a;
   --sh:0 40px 80px -40px rgba(0,0,0,.95); color-scheme:dark}
 *{box-sizing:border-box} [hidden]{display:none!important}
 html,body{height:100%;overflow:hidden}
@@ -571,6 +571,9 @@ body.wfull main{--z:1;max-width:none!important;width:100vw;height:100vh;height:1
 .hardb.wrb{display:flex;width:max-content;margin-top:8px}
 html[data-l="de"] .hnav [data-tab="write"]{display:none!important}
 /* a light line under the words he has to write by hand (words.json: a; in lang 1.0 they had a pencil) */
+.snd{fill:var(--snd)} .wz .snd{fill:var(--snds)}
+.wrp-i .wrp-f{flex-wrap:wrap;gap:2px 12px;margin-top:9px;font-size:13px;font-weight:500;color:var(--mute)} .wrp-i .wrp-f+.wrp-w{margin-top:12px} .wrp-f span{white-space:nowrap} .wrp-f i{font-style:normal;font-size:16px;margin-right:4px} .wrp-f .on{color:var(--snd)}
+#mslot{position:fixed;inset:0;z-index:89;background:var(--bg);overflow:hidden}
 .wz.hww{justify-self:start;padding-bottom:3px;background:linear-gradient(color-mix(in srgb,var(--ink) 45%,transparent),color-mix(in srgb,var(--ink) 45%,transparent)) 0 100%/calc(100% - 1px) 1.5px no-repeat}
 .wv-c.hww::after{content:"";position:absolute;left:2px;top:calc(100% + 5px);width:calc(100% - 4px);height:1.5px;border-radius:2px;background:color-mix(in srgb,var(--ink) 30%,transparent)}
 /* трудные слова: a quiet pill under the date, and a list window */

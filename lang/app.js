@@ -372,6 +372,24 @@ function takeShot(){
 /* Map in the panel: the world over the whole screen; closing it (its button, Esc, back) leaves the home page as it stood */
 const growMap = v => setTimeout(() => { if (location.hash !== '#map' || v.el.classList.contains('full')) return; v.el.querySelector('.big')?.click();
   const o = new MutationObserver(() => { if (v.el.classList.contains('full')) return; o.disconnect(); if (location.hash === '#map') { history.replaceState(null, '', '#home'); routeLast = 'map'; routeCur = 'home'; tabs('home'); } }); o.observe(v.el, {attributes: true, attributeFilter: ['class']}); }, 30);
+let MAPO = null, mapBack = null;   // the open map: its place, the page under it
+const mapTab = () => $('.hnav a[aria-current]')?.dataset.tab;
+function mapOver(){
+  if (MAPO) return; const s = document.createElement('div'), lang = S.lang, back = routeCur === 'map' ? null : routeCur || null, me = MAPO = {s, kh: keyH, tab: mapTab(), done: false}; s.id = 'mslot'; document.body.append(s); if (back) routeLast = back; routeCur = 'map'; mapBack = back; tabs('map'); keys(null); window.LB?.ground?.(false);
+  let sz = null; try { sz = localStorage.getItem('lcm-world-size'); } catch (e) {} const size = () => { try { sz ? localStorage.setItem('lcm-world-size', sz) : localStorage.removeItem('lcm-world-size'); } catch (e) {} };   // the size of the map's card at home stays the one that is known
+  const D = calm() ? 1 : 260, bg = s.animate([{opacity: 0}, {opacity: 1}], {duration: D, delay: back && mapHere(lang) ? 0 : back ? 140 : 0, fill: 'both', easing: 'ease-out'});
+  const esc_ = e => { if (e.key === 'Escape' && !me.v) { e.stopImmediatePropagation(); shut(); } }, gone = () => { if (!me.v) shut(true); }; addEventListener('keydown', esc_, true); addEventListener('hashchange', gone);
+  const shut = away => { if (me.done) return; me.done = true; MAPO = null; removeEventListener('keydown', esc_, true); removeEventListener('hashchange', gone); size(); const v = me.v, f = [s, v?.el].filter(Boolean).map(e => e.animate([{opacity: +getComputedStyle(e).opacity}, {opacity: 0}], {duration: D, fill: 'forwards', easing: 'ease-out'}));
+    const end = () => { f.forEach(a => a.cancel()); s.remove(); }; if (v) { s.remove(); const t0 = performance.now(), w = () => v.el.classList.contains('full') && performance.now() - t0 < 1500 ? requestAnimationFrame(w) : end(); w(); } else { f[0].onfinish = end; if (f[0].playState === 'finished') end(); }
+    window.LB?.ground?.(!document.body.matches('.sess,.wfull'));
+    if (location.hash === '#map') { history.replaceState(null, '', '#' + (back || 'home')); if (back) { routeCur = back; routeLast = 'map'; if (me.tab) tabs(me.tab); keys(me.kh); if (me.stale) refresh(); } else route(); }
+    else if (back && decodeURIComponent(location.hash.slice(1)) === back) { keys(me.kh); if (me.stale) refresh(); } };
+  worldJs().then(() => LangWorld.here(s, wordStats(lang).known, lang) || LangWorld.mount(s, wordStats(lang).known, lang)).then(async () => { const v = window.LangWorld.view, t0 = performance.now(); if (me.done || !v) return shut(); size(); v.el.style.opacity = 0; while (!me.done && v.loading() && performance.now() - t0 < 5000) await new Promise(r => requestAnimationFrame(r)); v.el.style.opacity = ''; if (me.done) return;
+    const b = v.el.querySelector('.big'); b.click(); if (!v.el.classList.contains('full')) return shut(); me.v = v; v.el.animate([{opacity: 0}, {opacity: 1}], {duration: D, easing: 'ease-out'}); v.wake();
+    const o = new MutationObserver(() => { if (b.title.includes('Esc')) return; o.disconnect(); shut(); }); o.observe(b, {attributes: true, attributeFilter: ['title']}); }).catch(() => { worldP = null; shut(); });
+}
+document.addEventListener('pointerover', e => { if (e.target.closest?.('a[data-tab=map]') && innerWidth > 860 && !$('#wslot') && !mapHere(S.lang)) worldJs().then(() => primeMap(S.lang)).catch(() => {}); }, {passive: true});   // under the mouse it is already made ready
+if (innerWidth > 860) setTimeout(() => (window.requestIdleCallback || setTimeout)(() => { if (!$('#wslot') && !document.prerendering) worldJs().then(() => LangWorld.warm(S.lang)).catch(() => {}); }), 2500);   // its files are fetched in a quiet moment, nothing is drawn yet
 function mapPage(){ if (!$('#wslot')) { wantMap = true; return home(); } const v = window.LangWorld?.view; if (v && v.el.isConnected) growMap(v); else { wantMap = true; world(); } }
 /* the narrow column of statistics. Levels: the same numbers as the worlds of words (world/plan.json, world/de|zh/plan.json) */
 const WLV = {ja: [['N5', 800], ['N4', 700], ['N3', 2000], ['N2', 2500], ['N1', 4000]], de: [['A1', 1001], ['A2', 1109], ['B1', 1575], ['B2', 1808], ['C1', 2500], ['C2', 3007]], zh: [['HSK 1', 300], ['HSK 2', 200], ['HSK 3', 500], ['HSK 4', 1000], ['HSK 5', 1600], ['HSK 6', 1800], ['HSK 7–9', 5600]]};
@@ -463,7 +481,7 @@ function symbol(c, D = CH, id = 'c' + c.codePointAt(0).toString(16)){ if (sym.ha
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'symbol'); s.id = id; s.setAttribute('viewBox', '0 0 1024 1024');
   s.innerHTML = `<g transform="translate(0,900) scale(1,-1)">${D[c].s.map(p => `<path d="${p}"/>`).join('')}</g>`; $('#sprite').appendChild(s); }
 const wide = () => matchMedia('(min-width:1500px)').matches;
-let charsP; const loadChars = () => charsP ??= fetch('/l/data/chars.json').then(r => r.json()).then(x => CH = x);
+let charsP, PH = {}; const loadChars = () => charsP ??= Promise.all([fetch('/l/data/chars.json').then(r => r.json()), fetch('/l/data/zh_phon.json').then(r => r.json()).catch(() => ({}))]).then(([x, y]) => { PH = y; return CH = x; });   // PH: the part that tells the sound: [part, its reading, its strokes]
 
 /* ---------- the catalogue: one long list in groups, of which only the rows near the window are in the page ----------
    Knows nothing about words (the storage of bedarev math can take it as it is). box = the scrolling element.
@@ -545,14 +563,15 @@ const wlRows = (l, tab) => [
 const wlFilt = (R, F, B, M) => { const A = R.map(([, o]) => o.filter(k => F.on[k[0]])); return (x, skip) => A.every((o, i) => i === skip || !o.length || o.some(k => k[3](x, B, M))); };
 const stZh = w => AK?.langs?.zh?.st?.[w.h] || 'new';   // the last Anki data, even of an earlier day; never a guess from the plan days
 /* a drawn sign in the list is one line (two when some strokes run the other way round), not a copy of all its strokes: ten times fewer elements, the list turns lighter */
-const zhPs = {}, zhPath = c => zhPs[c] ??= (() => { const w = ['', '']; for (const p of CH[c].s) { const n = p.match(/-?\d+(?:\.\d+)?/g).map(Number); let a = 0; for (let i = 0; i < n.length; i += 2) { const j = (i + 2) % n.length; a += n[i] * n[j + 1] - n[j] * n[i + 1]; } w[a > 0 ? 1 : 0] += p; } return w.filter(Boolean).map(d => `<path transform="matrix(1 0 0 -1 0 900)" d="${d}"/>`).join(''); })();
-const zhWz = (h, hw) => `<b class="wz zh${hw ? ' hww' : ''}"${[...h].length > 3 ? ` style="--s:${Math.floor(96 / [...h].length) - 1}px"` : ''}>${[...h].map(c => CH?.[c] ? `<svg viewBox="0 0 1024 1024">${zhPath(c)}</svg>` : esc(c)).join('')}</b>`;
+const zhSnd = c => { const k = PH[c]?.[2] || [], a = CH[c].s; return k.length ? zhPath(c, a.filter((_, i) => !k.includes(i)), 'r') + `<g class="snd">${zhPath(c, a.filter((_, i) => k.includes(i)), 's')}</g>` : zhPath(c); };   // the sign with its sounding part in blue
+const zhPs = {}, zhPath = (c, S_ = CH[c].s, key = '') => zhPs[c + key] ??= (() => { const w = ['', '']; for (const p of S_) { const n = p.match(/-?\d+(?:\.\d+)?/g).map(Number); let a = 0; for (let i = 0; i < n.length; i += 2) { const j = (i + 2) % n.length; a += n[i] * n[j + 1] - n[j] * n[i + 1]; } w[a > 0 ? 1 : 0] += p; } return w.filter(Boolean).map(d => `<path transform="matrix(1 0 0 -1 0 900)" d="${d}"/>`).join(''); })();
+const zhWz = (h, hw, snd) => `<b class="wz zh${hw ? ' hww' : ''}"${[...h].length > 3 ? ` style="--s:${Math.floor(96 / [...h].length) - 1}px"` : ''}>${[...h].map(c => CH?.[c] ? `<svg viewBox="0 0 1024 1024">${snd ? zhSnd(c) : zhPath(c)}</svg>` : esc(c)).join('')}</b>`;
 const jaPlain = h => h.replace(PT, '').replace(/[~～]/g, '〜').trim();
 const WLA = {
   zh: {grp: 'День', gs: 'Дни', tabs: [['w', 'Слова'], ['c', 'Иероглифы']], load: () => (loadTones(), loadChars()), ok: () => !!CH, title: g => PLAN.days.find(x => x.d === g)?.theme || '', now: () => planCur('zh'),
-    items: tab => { if (tab === 'w') return WORDS.map((w, n) => ({g: w.d, k: w.h, n, h: w.h, w, word: () => zhWz(w.h, w.a), rd: esc(w.p), tr: esc(w.e), st: stZh(w), s: w.h + ' ' + strip(w.p) + ' ' + w.e.toLowerCase()}));
+    items: tab => { if (tab === 'w') return WORDS.map((w, n) => ({g: w.d, k: w.h, n, h: w.h, w, word: () => zhWz(w.h, w.a, 1), rd: esc(w.p), tr: esc(w.e), st: stZh(w), s: w.h + ' ' + strip(w.p) + ' ' + w.e.toLowerCase()}));
       const fd = new Map(), sc = {}; for (const w of WORDS) for (const c of w.h) if (CH[c]) { if (!fd.has(c)) fd.set(c, w.d); const x = stZh(w); sc[c] = sc[c] === 'known' || x === 'known' ? 'known' : sc[c] === 'learning' || x === 'learning' ? 'learning' : 'new'; }
-      return [...fd].map(([c, d]) => ({g: d, k: c, c, h: c, w: {p: (CH[c].py || []).join(', '), e: CH[c].def}, word: () => zhWz(c), rd: esc((CH[c].py || []).join(', ')), tr: esc(CH[c].def), st: sc[c], s: c + ' ' + (CH[c].py || []).map(strip).join(' ') + ' ' + (CH[c].def || '').toLowerCase()})); } },
+      return [...fd].map(([c, d]) => ({g: d, k: c, c, h: c, w: {p: (CH[c].py || []).join(', '), e: CH[c].def}, word: () => zhWz(c, 0, 1), rd: esc((CH[c].py || []).join(', ')), tr: esc(CH[c].def), st: sc[c], s: c + ' ' + (CH[c].py || []).map(strip).join(' ') + ' ' + (CH[c].def || '').toLowerCase()})); } },
   ja: {grp: 'Урок', gs: 'Уроки', tabs: [['w', 'Слова'], ['c', 'Кандзи']], load: () => loadJa(), ok: () => !!JA, title: () => '',
     items: tab => (tab === 'w' ? JA.words : JA.chars).map(w => ({g: w.l, k: w.n, n: w.n, w, word: () => `<b class="wz ja">${esc(jaPlain(tab === 'w' && w.r || w.h))}</b>`, rd: w.r && tab !== 'w' ? `<span class="ja">${esc(jaPlain(w.r))}</span>` : '', tr: jaE(w.e.replace(/ ?\.( ?\.)+/g, '…')), st: w.s, s: w.h + ' ' + (w.r || '') + ' ' + w.e.toLowerCase(), say: w.h.replace(PT, '$1')})) },   // audio keyed by the written form: the voice reads kanji right, kana alone it splits wrongly
   de: {grp: 'Урок', gs: 'Уроки', tabs: [['w', 'Слова']], load: () => loadDe(), ok: () => !!DE, title: g => DE.titles[g] || '',
@@ -642,7 +661,7 @@ let WZW = 499;   // the width of the word's place
 const WQL = '<path class="wl0" d="M512 0V1024M0 512H1024"/>', wlPB = `<button class="play" aria-label="Послушать">${I.play}</button>`, wlSt = x => `<p class="wv-o">${{known: 'знаю', learning: 'учу', new: 'новое'}[x.st]}${x.st === 'known' && x.w.iv ? ` · интервал ${x.w.iv} ${pl(x.w.iv, 'день', 'дня', 'дней')}` : ''}</p>`;
 const wlBig = {
   zh: x => { const cs = [...x.h], lt = x.w.lt || [], hw = !x.c && x.w.a ? ' hww' : '';
-    return `${cs.length > 4 ? wlLine(esc(x.h), 'zh') : `<div class="wv-c${hw}">${cs.map(c => CH[c] ? `<button class="wq" data-c="${c}" title="Показать порядок черт"><svg viewBox="0 0 1024 1024">${WQL}<g class="wg" transform="translate(70 70) scale(.8633)">${zhPath(c)}</g></svg></button>` : `<span class="wq"><i>${esc(c)}</i></span>`).join('')}</div>`}
+    return `${cs.length > 4 ? wlLine(esc(x.h), 'zh') : `<div class="wv-c${hw}">${cs.map(c => CH[c] ? `<button class="wq" data-c="${c}" title="${PH[c] ? `Звук подсказывает ${PH[c][0]} ${PH[c][1]}. ` : ''}Показать порядок черт"><svg viewBox="0 0 1024 1024">${WQL}<g class="wg" transform="translate(70 70) scale(.8633)">${zhSnd(c)}</g></svg></button>` : `<span class="wq"><i>${esc(c)}</i></span>`).join('')}</div>`}
       <div class="wv-p">${AMAP?.w[x.h] ? wlPB : '<span></span>'}<b data-fit="32">${esc(x.w.p)}</b><p class="wv-t">${esc(x.w.e)}</p></div>
       <div class="wv-m">${lt.length > 1 ? lt.map(([c, g]) => `<span${g[0] === '~' ? ' title="взято по звучанию"' : ''}><i class="zh">${esc(c)}</i>${esc(g.replace(/^~/, ''))}</span>`).join('') : ''}</div>${x.c || cs.length > 4 ? '' : toneSvg(x.h)}`; },
   ja: x => { const w = x.w, h = jaPlain(w.h), pt = [...w.h.matchAll(PT)].map(m => m[1].replace(/[~～]/g, '〜')).join(' '), seg = h.match(/[(（][^)）]*[)）]|[\u3005\u3040-\u30ff\u3400-\u9fff]|[^(（\u3005\u3040-\u30ff\u3400-\u9fff]+/g) || [], sq = s => KJ.test(s) && s.length === 1 && s !== '〜', n = seg.filter(sq).length, rest = seg.some(s => !sq(s) && s.trim()), rd = w.r ? jaPlain(w.r) : '';
@@ -658,7 +677,7 @@ function wlFit(){ const T_ = $('#wbig .wv-t'), M = $('#wbig .wv-m'); if (T_) for
 /* the signs are written one after another, stroke by stroke */
 function wlWrite(bs){ if (!window.HanziWriter || matchMedia('(prefers-reduced-motion: reduce)').matches) return; const me = ++hwN, cs = getComputedStyle(document.documentElement), v = n => cs.getPropertyValue(n).trim();
   const ws = bs.map(b => { const c = b.dataset.c, z = b.clientWidth; $('.wg', b)?.remove(); $('.hw', b)?.remove(); const el = document.createElement('span'); el.className = 'hw'; b.append(el);
-    return HanziWriter.create(el, c, {width: z, height: z, padding: z * .0684, showCharacter: false, showOutline: true, outlineColor: v('--line'), strokeColor: v('--ink'), strokeAnimationSpeed: 1.7, delayBetweenStrokes: 70, charDataLoader: (ch, ok) => ok({strokes: CH[ch].s, medians: CH[ch].m, radStrokes: CH[ch].r})}); });
+    return HanziWriter.create(el, c, {width: z, height: z, padding: z * .0684, showCharacter: false, showOutline: true, outlineColor: v('--line'), strokeColor: v('--ink'), strokeAnimationSpeed: 1.7, delayBetweenStrokes: 70, radicalColor: v('--snd'), charDataLoader: (ch, ok) => ok({strokes: CH[ch].s, medians: CH[ch].m, radStrokes: PH[ch]?.[2] || []})}); });
   const go = i => { if (me === hwN && ws[i]) ws[i].animateCharacter({onComplete: () => go(i + 1)}); }; setTimeout(go, 120, 0); }
 /* an example: Chinese with its pinyin above every word, Japanese with the reading above the kanji */
 const wlZh = z => { const N = SENT.zh.names; return z.split('|').map(p => { const w = WORDS_[p] || N[p]; if (!w) return `<b class="wx-o">${esc(p)}</b>`; const y = w.split(' '), cs = [...p]; return `<span class="wx-w ${WLC.h === p || WLC.c && p.includes(WLC.c) ? 'on' : ''}">${y.length === cs.length ? cs.map((c, i) => `<b><i>${esc(y[i])}</i>${c}</b>`).join('') : `<b><i>${esc(w)}</i>${esc(p)}</b>`}</span>`; }).join(''); };
@@ -933,7 +952,7 @@ function gToday(){
 /* ---------- Japanese grammar: one workspace (24 Dec) ----------
    on the left today and every topic, on the right the open topic as ONE page read from top to bottom:
    what it is, what changes, a sentence taken to pieces (it lights up piece by piece while it sounds), the common mistake, one more thing. */
-let JWT = null, JWS = null, JWH = null, JWN = 0, JWK = 0;   // the open topic, the way on (a new topic inside a session), the page's html, the sentence in pieces, the running light
+let JWA = -1e4, JWT = null, JWS = null, JWH = null, JWN = 0, JWK = 0;   // the open topic, the way on (a new topic inside a session), the page's html, the sentence in pieces, the running light
 const jwRows = () => gBooks().flatMap(b => b.rows), jwDue = c => c && (c.relearn || c.due <= dayNo());
 const jwRun = ids => { SS = newSession(shuffle(ids).map(id => ({id, mode: gMem().cards[id].relearn ? 'relearn' : 'review'})), true); SS.lesson = true; SS.phase = 'quiz'; location.hash = 's'; };
 const jwW = (e, max, min) => { let f = max; for (e.style.fontSize = f + 'px'; f > min && e.scrollWidth > e.clientWidth + 1;) e.style.fontSize = --f + 'px'; };
@@ -966,6 +985,7 @@ function jWork(id, sess){
       <div class="card gw-d"><div class="hd"><b>Сегодня</b><span></span></div><div class="jw-n" id="jwn"></div><div id="jwb"></div></div></div></div>`;
   show(JWH, 'wvm', () => {
     const L = $('#jwl'), q = $('#jwf'), B = $('#gwb'); q.value = JFL.q; jwPlan(gPlanHead()); jwList(); jwShow(JWT, true); jwKeys(); loadAmx('ja'); if (!JA) loadJa().then(() => $('.gwk') && $('#jwl') && jwList());
+    if (!QUIET && MV.until <= performance.now()) { mvRows(L, 'section header,.jw-r'); mvIn($$('.gw-f>.sw,#jff h3,#jff .gw-q,.gw-f .wv-g>.hd'), {dy: 7, step: 16, max: 150, dur: 340}); mvIn($$('.gw-d>*'), {dy: 7, step: 30, dur: 340}); }
     document.fonts?.load('600 21px "Klee One"', [...new Set(JSON.stringify(JPX) + JSON.stringify(JG))].filter(c => c > '\u2e00').join('')).then(() => $('.gwk') && jwShow(JWT)).catch(() => {});
     L.onclick = e => { const b = e.target.closest('header button'); if (b) return jwRun(jwRows().find(x => x.n == b.closest('section').dataset.n).ids.filter(i => gMem().cards[i])); const a = e.target.closest('.jw-r'); if (!a || e.ctrlKey || e.metaKey) return; e.preventDefault(); jwGo(a.dataset.id); };
     const press = e => { const b = e.target.closest('.gw-q button'); if (!b || b.disabled) return; const k = b.dataset.r + b.dataset.k; JFL.on[k] = !JFL.on[k]; jwSift(); L.scrollTop = 0; MV.rows = 1; const a = $(`.jw-r[data-id="${JWT}"]`), f = $('.jw-r:not([hidden])', L); if (f && a.hidden) jwGo(f.dataset.id); else if (f) a.scrollIntoView({block: 'nearest'}); MV.rows = 0; mvRows(L, 'section:not([hidden]) header,.jw-r:not([hidden])'); }; $('#jff').onclick = press;
@@ -1013,12 +1033,13 @@ function jwShow(id, move){
   const hd = (t, r) => `<div class="hd"><b>${t}</b>${r ? `<span>${r}</span>` : ''}</div>`;
   W.innerHTML = `<h1>${rich(jwN(id))}</h1><em>${rich(v.s || t.g || '')}</em><div class="gw-a"><button class="gw-k" id="jwk" aria-pressed="${JZ[id] === 'known'}" title="${c ? `Помню ${pct(memOf(c, Date.now()))}%. ` : ''}Отметить самому: знаю или нет">Знаю</button><button class="btn main" id="jwq">Вопросы</button></div><p>${rich(v.d || t.r || '')}</p>`;
   $('#jwk').onclick = () => { const k = JZ[id] !== 'known'; (gMem().own ??= {})[id] = k ? Date.now() : -Date.now(); persist(); jwList(); $('#jwk').setAttribute('aria-pressed', k); };
-  B.className = `gw-b${v.t ? '' : ' not'}`;
-  B.innerHTML = `${v.t ? `<div class="card">${hd(rich(v.T || 'Как меняется'))}<div class="gw-t">${v.t.map(([u, m, d]) => `<div ${ja(m) ? `data-say="${esc(ja(m))}"` : ''}><small>${rich(u)}</small><b>${rich(m)}</b>${d ? `<i>${rich(d)}</i>` : ''}</div>`).join('')}</div></div>` : ''}
+  const kl = `gw-b${v.t ? '' : ' not'}`, bh = `${v.t ? `<div class="card">${hd(rich(v.T || 'Как меняется'))}<div class="gw-t">${v.t.map(([u, m, d]) => `<div ${ja(m) ? `data-say="${esc(ja(m))}"` : ''}><small>${rich(u)}</small><b>${rich(m)}</b>${d ? `<i>${rich(d)}</i>` : ''}</div>`).join('')}</div></div>` : ''}
     ${p ? `<div class="card gw-f1">${hd('Во фразе')}<div class="gw-s" id="gws"></div><div class="gw-x">${p.x.map(([j, r], i) => `<button data-x="${i}"><span class="ja" lang="ja">${jxH(j)}</span><em>${esc(r)}</em></button>`).join('')}</div></div>
     <div class="gw-2${v.n?.length ? '' : ' one'}"><div class="card">${hd('Частая ошибка')}<div class="gw-m"><p class="no"><i>✗</i><span>${rich(p.m[0])}</span></p><p class="yes" ${snd ? `data-say="${esc(snd)}"` : ''}><i>✓</i><span>${rich(p.m[1])}</span></p></div><p class="gw-c">${rich(p.m[2])}</p></div>${v.n?.length ? `<div class="card">${hd('Ещё')}<div class="gw-n">${v.n.map(x => `<p>${rich(x)}</p>`).join('')}</div></div>` : ''}</div>` : ''}`;
+  if (B._h !== bh || !B.firstElementChild) { B.className = kl; B.innerHTML = B._h = bh; } else $('.gw-2', B)?.classList.remove('long');
   { const h = $('h1', W), e = $('em', W); let f = 24; for (h.style.fontSize = f + 'px'; f > 15 && (h.scrollWidth > h.clientWidth + 1 || e.offsetHeight > 24);) h.style.fontSize = --f + 'px'; } $('#jwq').onclick = jwAsk; if ($('#gws')) jwCut(); jwTiles($('.gw-t', B)); { const M = $('.gw-2', B), Q = $$('.gw-m p>span', B), fit = () => Q.forEach(e => jwW(e, 15, 11)); fit(); if (Q.some(e => parseFloat(e.style.fontSize) < 14)) { M.classList.add('long'); fit(); } const n = $('.gw-n', B); if (n) jwHt(n, 12.5, 11, 98); }
-  if (move) [...$$('p', W), ...$$('.card>:not(.hd)', B)].forEach((e, k) => { e.classList.add('jw-in'); e.style.animationDelay = Math.min(k, 5) * .03 + 's'; });
+  const on = performance.now(); if (move) JWA = on; const gone = (on - JWA) / 1000;   // JWA: when the topic began to come in
+  if (gone < .46) [...$$('p', W), ...$$('.card>:not(.hd)', B)].forEach((e, k) => { if (e.classList.contains('jw-in')) return; e.classList.add('jw-in'); e.style.animationDelay = (Math.min(k, 5) * .03 - gone).toFixed(3) + 's'; });
 }
 /* the tiles: all of one size, as many in a row as the longest word allows, the rows even */
 function jwTiles(G){ if (!G) return; const A = [...G.children], n = A.length; G.style.setProperty('--n', n); G.classList.add('fit'); const w = Math.max(...A.map(e => e.offsetWidth)); G.classList.remove('fit'); let k = Math.min(n, 6, Math.max(1, Math.floor((G.clientWidth + 8) / (w + 8)))); let f = k; while (f > 1 && n % f) f--; k = f > 1 && n / f <= 5 ? f : Math.ceil(n / Math.ceil(n / k)); if (n > 2 * k) k = Math.ceil(n / 2); G.style.setProperty('--n', k); for (let z = 16; z > 11 && [...G.querySelectorAll('b')].some(e => e.scrollWidth > e.parentNode.clientWidth - 16);) G.style.setProperty('--fz', --z + 'px'); G.closest('.gw-b')?.classList.toggle('two', n > k); }   // full rows first: a pair stands side by side
@@ -2328,6 +2349,8 @@ function wPick(h, on){ const L = wSel().filter(x => x !== h); if (on) L.push(h);
 const writeBtn = () => { const n = wChars().length; return `<a class="hardb wrb" href="${n ? '#write' : '#words'}"><i class="off"></i>учить иероглифы${n ? `<b>${n}</b>` : ''}</a>`; };
 /* the strokes of the Japanese kanji in the Japanese order (data/ja_chars.json, from the same source as the Anki cards) */
 let JCH = null, jchP; const loadJch = () => jchP ??= fetch('/l/data/ja_chars.json').then(r => r.json()).then(x => JCH = x).catch(() => { jchP = null; });
+/* the family of a sign: the part that tells the sound and the other signs with it, the earliest learned first */
+const sndRow = c => { const p = PH[c]; if (!p) return ''; const L = Object.keys(PH).filter(x => x !== c && x !== p[0] && PH[x][0] === p[0] && CH[x]).sort((a, b) => (CH[a].d || 999) - (CH[b].d || 999)).slice(0, 3); return `<div class="wrp-f" title="Эта часть подсказывает звук. Рядом другие иероглифы с ней"><span class="on"><i class="zh">${p[0]}</i>${esc(p[1])}</span>${L.map(x => `<span><i class="zh">${x}</i>${esc(CH[x].py[0])}</span>`).join('')}</div>`; };
 const WR = {c: null, ink: {}, cur: null, model: null};
 let routeCur = '', routeLast = 'home';
 function writePage(){
@@ -2356,19 +2379,19 @@ function writePage(){
     const cnt = c => (S.wr || {})[kc(c)] || 0;
     const bump = (c, d) => { if (!d) return; (S.wr ??= {})[kc(c)] = Math.max(0, cnt(c) + d); (S.wrT ??= {})[kc(c)] = Date.now(); persist(); list(); };   // wrT: when each count changed (sync keeps the newer)
     function list(){
-      $('#wps').innerHTML = chars.map(c => `<button class="${c === WR.c ? 'on' : ''}" data-c="${c}" title="${cnt(c) ? `написан ${cnt(c)} ${pl(cnt(c), 'раз', 'раза', 'раз')}` : 'ещё не написан'}">${ja ? `<b class="ja">${c}</b>` : zhWz(c)}<em>${cnt(c) || ''}</em></button>`).join('');
+      $('#wps').innerHTML = chars.map(c => `<button class="${c === WR.c ? 'on' : ''}" data-c="${c}" title="${cnt(c) ? `написан ${cnt(c)} ${pl(cnt(c), 'раз', 'раза', 'раз')}` : 'ещё не написан'}">${ja ? `<b class="ja">${c}</b>` : zhWz(c, 0, 1)}<em>${cnt(c) || ''}</em></button>`).join('');
       $$('#wps button').forEach(b => b.onclick = () => pick(b.dataset.c));
     }
     function info(){
       const c = WR.c, own = ja ? JA.chars.find(x => jaPlain(x.h) === c) : null, all = ja ? JA.words : WORDS, w = (ja ? wSel() : wSel().filter(x => x !== c)).map(h => all.find(x => x.h === h) || (ja ? JA.chars.find(x => x.h === h) : null)).find(x => x && x.h.includes(c) && x !== own), plain = h => ja ? jaPlain(h) : h;
       const rd = ja ? own?.r || '' : (CH[c]?.py || []).join(', '), mean = ja ? own?.e || '' : CH[c]?.def || '', pr = plain(rd);
       const sy = ja ? own || w : WORDS.find(x => x.h === c) || w || WORDS.find(x => x.h.includes(c));
-      $('#wpi').innerHTML = `${pr ? `<div><b class="${ja ? 'ja' : ''}">${esc(pr)}</b>${sy ? `<button class="play" aria-label="Послушать">${I.play}</button>` : ''}</div><p>${esc(mean)}</p>` : ''}${w ? `<div class="wrp-w"><span class="${ja ? 'ja' : 'zh'}">${esc(plain(w.h))}</span><i class="${ja ? 'ja' : ''}">${esc(plain(ja ? w.r || '' : w.p))}</i>${!pr && sy ? `<button class="play" aria-label="Послушать">${I.play}</button>` : ''}</div><p>${ja ? jaE(w.e) : esc(w.e)}</p>` : ''}`;
+      $('#wpi').innerHTML = `${pr ? `<div><b class="${ja ? 'ja' : ''}">${esc(pr)}</b>${sy ? `<button class="play" aria-label="Послушать">${I.play}</button>` : ''}</div><p>${esc(mean)}</p>${ja ? '' : sndRow(c)}` : ''}${w ? `<div class="wrp-w"><span class="${ja ? 'ja' : 'zh'}">${esc(plain(w.h))}</span><i class="${ja ? 'ja' : ''}">${esc(plain(ja ? w.r || '' : w.p))}</i>${!pr && sy ? `<button class="play" aria-label="Послушать">${I.play}</button>` : ''}</div><p>${ja ? jaE(w.e) : esc(w.e)}</p>` : ''}`;
       const pb = $('#wpi .play'); if (pb) pb.onclick = () => ja ? say(sy.h.replace(PT, '$1'), 'ja', pb) : sayW(sy.h, pb);
       try { WR.model?.pauseAnimation(); } catch (e) {} const el = $('#wph'); el.innerHTML = '';
       if (window.HanziWriter && D[c]) { const z = el.clientWidth || 244, cs = getComputedStyle(document.documentElement);
         WR.model = HanziWriter.create(el, c, {width: z, height: z, padding: z * .07, showCharacter: false, showOutline: true, outlineColor: cs.getPropertyValue('--line').trim(), strokeColor: cs.getPropertyValue('--ink').trim(),
-          strokeAnimationSpeed: 1, delayBetweenStrokes: 220, delayBetweenLoops: 1600, charDataLoader: (ch, ok) => ok({strokes: D[ch].s, medians: D[ch].m, radStrokes: D[ch].r})});
+          strokeAnimationSpeed: 1, delayBetweenStrokes: 220, delayBetweenLoops: 1600, radicalColor: cs.getPropertyValue('--snd').trim(), charDataLoader: (ch, ok) => ok({strokes: D[ch].s, medians: D[ch].m, radStrokes: !ja && PH[ch]?.[2] || []})});
         WR.model.loopCharacterAnimation(); }
       else el.innerHTML = `<i class="${ja ? 'ja' : 'zh'}">${esc(c)}</i>`;
       $('#wkh').setAttribute('aria-pressed', hint());
@@ -2424,6 +2447,8 @@ function writePage(){
 let swUntil = 0, swDefer = null;
 const tabs = tab => $$('nav a[data-tab],.hnav a[data-tab]').forEach(a => a.dataset.tab === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
 function route(silent){
+  if (location.hash === '#map' && innerWidth > 860 && PLAN && !switching && !$('#wslot')) { if (!silent) mapOver(); else if (MAPO) MAPO.stale = true; return; }
+  if (!silent && mapBack && routeCur === 'map' && decodeURIComponent(location.hash.slice(1)) === mapBack && app.firstElementChild) { const h = mapBack; mapBack = null; routeLast = 'map'; routeCur = h; tabs(h.startsWith('words') ? 'words' : /^(stats|hard)/.test(h) ? 'stats' : /^(lesson|t-|jmap|pinyin)/.test(h) ? 'lessons' : h); return; }   // back from the map: the page is still there
   bgStale = false;   // the new page is drawn from the current data anyway
   document.body.classList.toggle('sess', location.hash === '#s' && !(S.lang === 'ja' && DESK()) || (location.hash.startsWith('#t-') && !DESK()));   // computer: the topic page keeps the menu
   document.body.classList.toggle('wfull', location.hash === '#write');   // прописи: the whole screen
