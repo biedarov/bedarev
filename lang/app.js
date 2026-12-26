@@ -152,7 +152,7 @@ function lexRows(lang){
   } else {
     const w = S.wk?.[lang], cd = planCur(lang), left = w ? Math.max(0, wordNeed(lang, cd) - w.since) : null;
     R.push({id: 'a2', t: 'Anki · новые слова', man: !w, go: '#words', done: w ? left === 0 : tickOn(lang, 'a2'), note: w ? (left ? 'осталось ' + left : 'готово') : ''});
-    if (lang === 'ja' && A && t.jaK) R.push({id: 'a3', t: `Anki · ${t.jaK} ${pl(t.jaK, 'новый кандзи', 'новых кандзи', 'новых кандзи')}`, done: A.kIntro >= t.jaK, note: A.kIntro >= t.jaK ? 'готово' : 'осталось ' + (t.jaK - A.kIntro)});
+    if (lang === 'ja' && A && (A.kNew || A.kIntro)) R.push({id: 'a3', t: 'Anki · новые кандзи', done: A.kLeft != null ? !A.kLeft : !A.kNew, note: A.kLeft ? 'осталось ' + A.kLeft : A.kLeft === 0 || !A.kNew ? 'готово' : ''});
   }
   return R;
 }
@@ -1420,16 +1420,17 @@ async function akSync(){
       if (lang === 'ja') {   // words (not kanji): still new, and introduced today
         L.wNew = (await akCall('findCards', {query: q + ' -note:Kanji is:new'})).length; L.wIntro = (await akCall('findCards', {query: q + ' -note:Kanji introduced:1'})).length;
         L.kNew = (await akCall('findCards', {query: q + ' note:Kanji is:new'})).length; L.kIntro = (await akCall('findCards', {query: q + ' note:Kanji introduced:1'})).length;
+        if (names.includes('Japanese::Japanese: Kanji A')) L.kLeft = Object.values(await akCall('getDeckStats', {decks: ['Japanese::Japanese: Kanji A']})).reduce((a, x) => a + x.new_count, 0);
         L.since = (await akCall('findCards', {query: q + ' introduced:' + span})).length; L.newAll = L.wNew + L.kNew;
       }
       if (lang === 'de') { L.wNew = (await akCall('findCards', {query: q + ' is:new'})).length; L.wIntro = (await akCall('findCards', {query: q + ' introduced:1'})).length; L.since = (await akCall('findCards', {query: q + ' introduced:' + span})).length; L.newAll = L.wNew; }
       // word states by note: zh = Hanzi field; ja words = Kanji or reading, ja kanji = third field of «Kanji» notes
-      const rv = new Set(revN), lr = new Set(lrnN), info = await akNotes(nids), st = {}, kst = {}, od = new Set(lang === 'ja' ? await akCall('findNotes', {query: q + ' note:Kanji prop:ivl>=21'}) : []);
+      const rv = new Set(revN), lr = new Set(lrnN), info = await akNotes(nids), st = {}, kst = {};
       for (const n of info) { if (!n || !n.fields) continue; const f = akFields(n), s = rv.has(n.noteId) ? 'known' : lr.has(n.noteId) ? 'learning' : 'new', get = k => (f.find(x => x[0] === k) || [])[1];
         if (lang === 'zh') { const h = get('Hanzi'); if (h) st[h] = s; }
-        else if (n.modelName === 'Kanji') { const k = f[2]?.[1]; if (k) kst[k] = s === 'known' && (!od.has(n.noteId) || lr.has(n.noteId)) ? 'learning' : s; }   // «знаю» = firm: 21 days and more
+        else if (n.modelName === 'Kanji') { const k = f[2]?.[1]; if (k) kst[k] = s; }
         else { const k = get('Kanji') || get('Back'); if (k) st[k] = s; } }
-      L.st = st; L.mat = matN.length; if (lang === 'ja') L.kst = kst;   // marks: «знаю» = on review in Anki (6 Dec: 21+ days marked only 5 words); 21+ days only counted
+      L.st = st; L.mat = matN.length; if (lang === 'ja') { L.kst = kst; L.kr = 1; }   // marks: «знаю» = on review in Anki (6 Dec: 21+ days marked only 5 words); 21+ days only counted
       L.rd = rd; L.started = new Set([...revN, ...lrnN]).size; L.revd = revN.length;
       try { L.hard = await akHard(q, lang); } catch (e) {}
     }
@@ -1586,7 +1587,7 @@ function akWords(A){ for (const l of ['ja', 'de']) { const x = A?.langs?.[l]; if
 /* word states from Anki override the ones baked into the site */
 function akApply(){
   const ja = AK?.langs?.ja;
-  if (ja && JA) { JA.words.forEach(w => { const s = ja.st?.[w.h]; if (s) w.s = s; }); JA.chars.forEach(c => { const s = ja.kst?.[c.h]; if (s) c.s = s; }); }
+  if (ja && JA) { JA.words.forEach(w => { const s = ja.st?.[w.h]; if (s) w.s = s; }); JA.chars.forEach(c => { const s = ja.kst?.[c.h]; if (s) c.s = s === 'learning' && !ja.kr ? 'known' : s; }); }
   const de = AK?.langs?.de;   // German cards keep the word with its article in «Back»
   if (de?.st && DE) DE.words.forEach(w => { const s = de.st[(w.a ? w.a + ' ' : '') + w.h] || de.st[w.h]; if (s) w.s = s; });
   if ($('.sx.ok') && SX.P?.G && !SX.P.G.snap && AK?.langs?.[S.lang]?.st) sxFill();   // the statistics opened before the first answer of Anki: now with the same count of known words as on the home page
